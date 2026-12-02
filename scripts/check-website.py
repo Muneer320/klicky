@@ -149,7 +149,26 @@ def main():
                 };
             })"""
 
+            def set_hash(page, fragment):
+                # site.js registered its listener first, so it has run when this resolves.
+                page.evaluate(
+                    """(fragment) => new Promise((resolve) => {
+                        addEventListener('hashchange', resolve, {once: true});
+                        location.hash = fragment;
+                    })""",
+                    fragment,
+                )
+
             def check_tabs(page, expected):
+                page.wait_for_function(
+                    """(expected) => {
+                        const shown = [...document.querySelectorAll('[role=tabpanel]')]
+                            .filter((panel) => !panel.hidden).map((panel) => panel.id);
+                        return expected.every((id) => shown.includes(id));
+                    }""",
+                    arg=expected,
+                    timeout=5000,
+                )
                 shown = []
                 for group in page.evaluate(tab_state):
                     assert len(group["shown"]) == 1, group
@@ -170,9 +189,9 @@ def main():
                     assert page.goto(f"{url}#{fragment}").status == 200
                     check_tabs(page, expected)
                     assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
-                page.evaluate("location.hash = '#windows-scoop'")
+                set_hash(page, "windows-scoop")
                 check_tabs(page, ["os-windows", "windows-scoop"])
-                page.evaluate("location.hash = '#linux-source'")
+                set_hash(page, "linux-source")
                 check_tabs(page, ["os-linux", "linux-source"])
                 page.go_back()
                 check_tabs(page, ["os-windows", "windows-scoop"])
@@ -180,7 +199,7 @@ def main():
                 check_tabs(page, ["os-linux", "linux-source"])
                 before = page.evaluate(visible)
                 for other in ["demo", "sounds", "no-such-id", "%E0%A4%A"]:
-                    page.evaluate(f"location.hash = '#{other}'")
+                    set_hash(page, other)
                     assert page.evaluate(visible) == before, other
                 page.locator("#os-linux-tab").focus()
                 page.keyboard.press("ArrowRight")
