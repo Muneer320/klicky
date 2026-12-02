@@ -136,6 +136,43 @@ def main():
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
                     print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
+            visible = """() => [...document.querySelectorAll('[role=tabpanel]')]
+                .filter((panel) => !panel.hidden).map((panel) => panel.id).sort()"""
+            targets = {
+                "macos-homebrew": ["macos-homebrew", "os-macos"],
+                "windows-scoop": ["os-windows", "windows-scoop"],
+                "linux-source": ["linux-source", "os-linux"],
+                "os-macos": ["macos-command", "os-macos"],
+            }
+            for width in [360, 1440]:
+                page.set_viewport_size({"width": width, "height": 1000})
+                for fragment, expected in targets.items():
+                    assert page.goto(url + "guide.html").status == 200
+                    assert page.goto(f"{url}#{fragment}").status == 200
+                    shown = page.evaluate(visible)
+                    assert [p for p in shown if p in expected] == sorted(expected), (fragment, shown)
+                    assert len([p for p in shown if p.startswith("os-")]) == 1, (fragment, shown)
+                    for panel in expected:
+                        tab = page.locator(f"#{panel}-tab")
+                        assert tab.get_attribute("aria-selected") == "true"
+                        assert tab.get_attribute("tabindex") == "0"
+                    assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
+                page.evaluate("location.hash = '#windows-scoop'")
+                assert {"os-windows", "windows-scoop"} <= set(page.evaluate(visible))
+                page.evaluate("location.hash = '#linux-source'")
+                assert {"os-linux", "linux-source"} <= set(page.evaluate(visible))
+                page.go_back()
+                assert {"os-windows", "windows-scoop"} <= set(page.evaluate(visible))
+                page.go_forward()
+                assert {"os-linux", "linux-source"} <= set(page.evaluate(visible))
+                before = page.evaluate(visible)
+                for other in ["demo", "sounds", "no-such-id", "%E0%A4%A"]:
+                    page.evaluate(f"location.hash = '#{other}'")
+                    assert page.evaluate(visible) == before, other
+                page.locator("#os-linux-tab").focus()
+                page.keyboard.press("ArrowRight")
+                assert page.locator("#os-macos-tab").get_attribute("aria-selected") == "true"
+                print(f"PASS {width}px: install links select nested tabs, Back/Forward, other anchors")
             page.emulate_media(reduced_motion="no-preference")
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto(url)
