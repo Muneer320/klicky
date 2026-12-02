@@ -138,6 +138,25 @@ def main():
                     print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
             visible = """() => [...document.querySelectorAll('[role=tabpanel]')]
                 .filter((panel) => !panel.hidden).map((panel) => panel.id).sort()"""
+            tab_state = """() => [...document.querySelectorAll('[data-tabs]')].map((group) => {
+                const tabs = [...group.querySelector(':scope > [role=tablist]').children];
+                const panels = (list) => list.map((tab) => tab.getAttribute('aria-controls'));
+                return {
+                    shown: [...group.children].filter((child) =>
+                        child.getAttribute('role') === 'tabpanel' && !child.hidden).map((child) => child.id),
+                    selected: panels(tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true')),
+                    tabbable: panels(tabs.filter((tab) => tab.tabIndex === 0)),
+                };
+            })"""
+
+            def check_tabs(page, expected):
+                shown = []
+                for group in page.evaluate(tab_state):
+                    assert len(group["shown"]) == 1, group
+                    assert group["shown"] == group["selected"] == group["tabbable"], group
+                    shown += group["shown"]
+                assert set(expected) <= set(shown), (expected, shown)
+
             targets = {
                 "macos-homebrew": ["macos-homebrew", "os-macos"],
                 "windows-scoop": ["os-windows", "windows-scoop"],
@@ -149,22 +168,16 @@ def main():
                 for fragment, expected in targets.items():
                     assert page.goto(url + "guide.html").status == 200
                     assert page.goto(f"{url}#{fragment}").status == 200
-                    shown = page.evaluate(visible)
-                    assert [p for p in shown if p in expected] == sorted(expected), (fragment, shown)
-                    assert len([p for p in shown if p.startswith("os-")]) == 1, (fragment, shown)
-                    for panel in expected:
-                        tab = page.locator(f"#{panel}-tab")
-                        assert tab.get_attribute("aria-selected") == "true"
-                        assert tab.get_attribute("tabindex") == "0"
+                    check_tabs(page, expected)
                     assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
                 page.evaluate("location.hash = '#windows-scoop'")
-                assert {"os-windows", "windows-scoop"} <= set(page.evaluate(visible))
+                check_tabs(page, ["os-windows", "windows-scoop"])
                 page.evaluate("location.hash = '#linux-source'")
-                assert {"os-linux", "linux-source"} <= set(page.evaluate(visible))
+                check_tabs(page, ["os-linux", "linux-source"])
                 page.go_back()
-                assert {"os-windows", "windows-scoop"} <= set(page.evaluate(visible))
+                check_tabs(page, ["os-windows", "windows-scoop"])
                 page.go_forward()
-                assert {"os-linux", "linux-source"} <= set(page.evaluate(visible))
+                check_tabs(page, ["os-linux", "linux-source"])
                 before = page.evaluate(visible)
                 for other in ["demo", "sounds", "no-such-id", "%E0%A4%A"]:
                     page.evaluate(f"location.hash = '#{other}'")
