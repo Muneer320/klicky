@@ -17,7 +17,9 @@ spec = importlib.util.spec_from_file_location("apt", ROOT / "scripts/build-apt-r
 apt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apt)
 PAGE = apt.render_index(
-    "https://muneer320.github.io/klicky", ["0.3.0-1", "0.4.0-1"],
+    # Local preview data, checked against the public archive on 2026-12-03.
+    "https://muneer320.github.io/klicky",
+    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1"],
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
 
