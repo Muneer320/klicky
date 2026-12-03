@@ -57,7 +57,9 @@ def select_checks(paths):
             "scripts/export-omarchy-plugin.py", "scripts/test_omarchy_controller.py",
         }:
             checks["omarchy"] = True
-        elif path.startswith(("src/windows/", "packaging/windows/")) or path.removeprefix("scripts/") in WINDOWS_SCRIPTS:
+        elif path.startswith(("src/windows/", "packaging/windows/")) or (
+            path.startswith("scripts/") and path[len("scripts/"):] in WINDOWS_SCRIPTS
+        ):
             checks["powershell"] = True
         elif path.startswith("tools/windows-qualification/"):
             if path.endswith(".ps1"):
