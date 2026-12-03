@@ -70,7 +70,7 @@ Service commands manage systemd user units on Linux, LaunchAgents on macOS and a
 
 ## Audio-output controls
 
-The audio command group and Windows output picker are not in the stable release v0.7.0. They are available in source builds after v0.7.0; see [which build you have](#which-build-do-you-have). Linux and macOS output selection is not part of either.
+The audio command group and Windows output picker are not in the stable release v0.7.0. They are available in source builds after v0.7.0; see [which build you have](#which-build-do-you-have). This unmerged #207 branch additionally implements macOS Core Audio output selection; Linux remains default-only. These macOS controls are pending physical qualification and are not in the stable release or accepted master.
 
 `klicky audio status` prints the running engine's confirmed audio state as JSON. It reports the requested policy, active endpoint when identifiable, output availability, manual pause and supported operations. It never substitutes saved settings for a live response. Existing `status`, `status --json` and Windows diagnostics retain their formats.
 
@@ -78,7 +78,7 @@ The audio command group and Windows output picker are not in the stable release 
 |---|---|
 | `audio status` | Query audio state without opening a new stream or changing settings. |
 | `audio follow-default` | Save system-default output policy, preserving pack, volume, pause and startup. Works offline for the next start too. |
-| `audio retry` | Request recovery on Windows; check status afterward for actual availability. Does not resume a manually paused session. |
+| `audio retry` | Request recovery on a running Windows or macOS engine. Check `audio status` for availability afterward. Retry preserves manual Pause. |
 | `audio outputs` | Enumerate outputs when the platform adapter advertises `can_enumerate`. |
 | `audio select --backend BACKEND --id ID` | Request a backend-scoped opaque device ID when `can_select` is true. |
 
@@ -86,7 +86,9 @@ Windows supports remembered WASAPI output selection. `audio outputs` returns JSO
 
 Selection confirms the saved/requested policy, while the audio worker opens the stream asynchronously. Check `audio status` for the confirmed active endpoint. If a remembered device disappears, Klicky waits silently for that exact ID and reconnects when it returns. It never falls back to another output, and reconnection never clears manual Pause. A new unavailable/invalid selection is rejected without replacing the preference. On a timeout, check status before retrying because the persistence outcome may be uncertain.
 
-Linux/macOS currently support system-default playback; selection, enumeration and retry return unsupported-operation errors without changing preferences. Stop/start the Unix service to reopen its output. Helpers must inspect capabilities instead of assuming every platform offers every action.
+macOS source builds after v0.7.0 also support `audio outputs`, `audio select --backend core-audio --id "ID"`, `audio follow-default` and `audio retry`. IDs come from Core Audio's stable device UID, not the displayed name. Enumeration and selection work while stopped; retry requires a running engine. A selected device is pinned even if it was the system default when selected. If it disappears, Klicky waits silently and reconnects to that same ID. Pause, volume and sound pack remain separate from output availability. Device work runs on a background worker; an accepted selection confirms saved preferences, not that the stream is already available. Use `audio status` to inspect recovery. The matching macOS helper exposes these controls in **Audio Output** while the engine is running; the CLI also supports stopped-engine enumeration and selection.
+
+Linux currently supports system-default playback; selection, enumeration and retry return unsupported-operation errors without changing preferences. Stop/start its service to reopen the output. Helpers must inspect capabilities instead of assuming every platform offers every action.
 
 Audio JSON schema version 1 contains `requested` (`mode: system_default` or `mode: device` with `backend` and `id`), `active`, `availability`, `manual_paused`, `can_select`, `can_enumerate` and `can_retry`. `requested` is null while preferences have not yet loaded. Availability is `initializing`, `available`, `unavailable`, `recovering` or `inactive`; it is independent of manual pause. `active` is null when no endpoint can be confirmed, including Unix backends that cannot identify their desktop-server route. An open Unix stream is not a measured end-to-end audio-health check. Windows reports the confirmed WASAPI endpoint ID and its display name when available.
 
