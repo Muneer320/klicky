@@ -33,7 +33,9 @@ runs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git/db
-          ${{ inputs.target }}
+          ${{ inputs.target }}/debug
+          ${{ inputs.target }}/release
+          ${{ inputs.target }}/x86_64-pc-windows-msvc
         key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-${{ hashFiles(inputs.lockfile, '.cargo/config*') }}
         restore-keys: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-
     - uses: actions/cache/restore@v6
@@ -42,6 +44,8 @@ runs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git/db
-          ${{ inputs.target }}
+          ${{ inputs.target }}/debug
+          ${{ inputs.target }}/release
+          ${{ inputs.target }}/x86_64-pc-windows-msvc
         key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-${{ hashFiles(inputs.lockfile, '.cargo/config*') }}
         restore-keys: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-
