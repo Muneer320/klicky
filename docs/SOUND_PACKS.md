@@ -143,7 +143,7 @@ Both loaders clip a duration that extends beyond the available audio, but they d
 
 For a recording exactly 1,000 ms long, `"KeyA": [100, 120]` selects a valid slice, and `[900, 200]` is clipped at the recording's end. `[1100, 120]` is rejected on Windows and skipped on Linux/macOS. Do not rely on skipped or empty definitions: give every intended key a nonempty range inside the recording.
 
-Windows also requires:
+Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz, inclusive, plus:
 
 - Between 1 and 512 entries in `defines`, with each key name between 1 and 64 bytes.
 - At most 1 MiB of JSON and 32 MiB of compressed audio.
