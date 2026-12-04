@@ -8,7 +8,8 @@ Item {
   property int refreshes: 0
   property int refreshesBeforeStall: 0
   property bool failed: false
-  readonly property var expectedErrors: ["", "", "update.failed", "update.timeout", "update.older", "update.invalid", "update.invalid"]
+  readonly property var expectedErrors: ["", "", "update.failed", "update.invalid", "update.timeout",
+                                         "update.older", "update.invalid", "update.invalid", ""]
 
   function check(condition, message) {
     if (condition) return true
@@ -25,7 +26,7 @@ Item {
       Qt.quit()
       return
     }
-    if (attempt === 3) refreshesBeforeStall = refreshes
+    if (expectedErrors[attempt] === "update.timeout") refreshesBeforeStall = refreshes
     if (!check(controller.checkForUpdates() && controller.checkingUpdates, "check did not start")) return
     check(!controller.checkForUpdates(), "a duplicate click was accepted")
   }
@@ -49,14 +50,14 @@ Item {
                        "checking changed playback")) return
         if (!root.check(controller.updateError === root.expectedErrors[root.attempt],
                        "unexpected result for attempt " + root.attempt + ": " + controller.updateError)) return
-        if (root.attempt < 2) {
-          const version = root.attempt === 0 ? "0.8.0" : "0.9.0"
+        if (!root.expectedErrors[root.attempt]) {
+          const version = root.attempt === 1 ? "0.9.0" : "0.8.0"
           if (!root.check(controller.updateResult.includes("Latest stable: " + version)
                          && controller.updateResult.includes("Installation: pacman")
                          && controller.updateResult.includes("Check pacman"), "summary or guidance missing")) return
         } else if (!root.check(!controller.updateResult, "failure displayed a stale summary")) return
-        if (root.attempt === 3 && !root.check(root.refreshes > root.refreshesBeforeStall,
-                                           "status polling stopped during the update check")) return
+        if (controller.updateError === "update.timeout" && !root.check(root.refreshes > root.refreshesBeforeStall,
+                                                                      "status polling stopped during the update check")) return
       }
       root.startNext()
     }

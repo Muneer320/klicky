@@ -23,8 +23,8 @@ elif args == ["update", "--check"]:
     if mode == "stalled":
         time.sleep(40)
         sys.exit(1)
-    if mode == "oversize":
-        print("x" * 5000)
+    if mode in ("oversize", "oversize_stderr"):
+        print("x" * 5000, file=sys.stderr if mode == "oversize_stderr" else sys.stdout)
         sys.exit(0)
     if mode == "invalid":
         print("no release summary")

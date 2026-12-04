@@ -74,6 +74,8 @@ Item {
     updateResult = ""
     updateError = ""
     updateOverflow = false
+    updateCheck.output = ""
+    updateCheck.diagnostic = ""
     updateExecutable = executable
     checkingUpdates = true
     updateCheck.command = bounded(["update", "--check"], "25s")
@@ -283,9 +285,24 @@ Item {
   Timer { id: afterAction; interval: 50; onTriggered: root.refresh() }
   Process {
     id: updateCheck
-    stdout: StdioCollector { id: updateOutput; waitForEnd: false; onTextChanged: root.boundUpdateOutput(text) }
-    stderr: StdioCollector { id: updateDiagnostic; waitForEnd: false; onTextChanged: root.boundUpdateOutput(text) }
-    onExited: function(code) { root.acceptUpdate(updateOutput.text, updateDiagnostic.text, code) }
+    // A streaming collector can retain its previous text when a stream is silent.
+    property string output: ""
+    property string diagnostic: ""
+    stdout: StdioCollector {
+      waitForEnd: false
+      onTextChanged: {
+        updateCheck.output = text
+        root.boundUpdateOutput(text)
+      }
+    }
+    stderr: StdioCollector {
+      waitForEnd: false
+      onTextChanged: {
+        updateCheck.diagnostic = text
+        root.boundUpdateOutput(text)
+      }
+    }
+    onExited: function(code) { root.acceptUpdate(output, diagnostic, code) }
   }
   Process {
     id: audioQuery

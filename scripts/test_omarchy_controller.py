@@ -28,7 +28,8 @@ class ControllerTests(unittest.TestCase):
                                     paused=True, autostart=True, volume=0.1,
                                     sound_pack="eg-oreo", packs=["eg-oreo"]))
             (root / "state.json").write_text(state)
-            modes = ["current", "available", "offline", "stalled", "older", "invalid", "oversize"]
+            modes = ["current", "available", "offline", "oversize", "stalled", "older",
+                     "invalid", "oversize_stderr", "current"]
             (root / "update-modes.json").write_text(json.dumps(modes))
             runtime = root / "runtime"
             runtime.mkdir(mode=0o700)
