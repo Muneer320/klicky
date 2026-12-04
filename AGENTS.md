@@ -8,8 +8,8 @@ all project documentation for every task.
 ## Make progress without unnecessary ceremony
 
 - Check Git status/base once, preserve unrelated work, and use a focused `fix/`,
-  `feat/`, `docs/` or `chore/` branch. Do not create new `codex/` branches or rename
-  someone else's PR branch. Recheck when switching worktrees or preparing the diff.
+  `feat/`, `docs/` or `chore/` branch. Do not rename someone else's PR branch.
+  Recheck when switching worktrees or preparing the diff.
 - Carry out the authorized task, including ordinary edits and checks. Make routine
   reversible choices yourself; reuse approval already given for the same action.
   Ask when a missing answer changes the result materially or an action goes beyond
