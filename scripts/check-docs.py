@@ -11,7 +11,25 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_PARTS = {".git", "target", "node_modules"}
-MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\((<[^>\n]*>[^)]*|[^)]+)\)")
+
+
+def _balanced_destination(levels: int) -> str:
+    """A GFM link destination with up to ``levels`` nested parenthesis pairs.
+
+    Backslash-escaped parentheses are atoms, so they do not open or close a pair.
+    """
+    atom = r"(?:[^()\s\\]|\\.)+"
+    pattern = atom
+    for _ in range(levels):
+        pattern = rf"(?:{atom}|\({pattern}\))+"
+    return pattern
+
+
+_TITLE = r'(?:"[^"]*"|\'[^\']*\'|\([^)\n]*\))'
+_DESTINATION = _balanced_destination(3)
+MARKDOWN_LINK = re.compile(
+    rf"\[[^\]]*\]\((<[^>\n]*>(?:\s+{_TITLE})?|{_DESTINATION}(?:\s+{_TITLE})?)\)"
+)
 
 
 def repository_files(pattern: str):
@@ -55,6 +73,7 @@ def check_markdown_links(errors: list[str]) -> None:
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             target = target.split("#", 1)[0]
+            target = target.replace(r"\(", "(").replace(r"\)", ")")
             if target and not (path.parent / unquote(target)).resolve().exists():
                 errors.append(f"broken link: {path.relative_to(ROOT)} -> {target}")
 
