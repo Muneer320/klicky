@@ -42,7 +42,8 @@ copying their inventories or adding nested instruction files without a real need
 
 Choose checks from the diff and the behavior at risk. Start focused while iterating;
 broaden for shared contracts, cross-platform effects or a failure you cannot isolate.
-Required CI checks still apply; local selection does not waive them.
+Required CI checks still apply; local selection does not waive them. Confirm that
+a filtered run actually executes relevant tests.
 
 | Change | Appropriate local verification |
 |---|---|
@@ -87,8 +88,9 @@ In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is support
 
 ## Leave a useful handoff
 
-Update affected docs and `CHANGELOG.md` with issue/PR links. Summarize what changed,
-why, the checks actually run and any meaningful remaining limit. Distinguish local,
+At PR completion, update affected docs and the relevant Unreleased changelog entry
+with issue/PR links. Group related small fixes; do not add an entry for every local
+edit. Summarize what changed, why, checks run and any meaningful remaining limit. Distinguish local,
 hosted, physical, merged and published evidence. For user-facing changes, provide a
 preview/checklist and leave unperformed manual inspection explicit. Keep temporary
 research and verbose logs out of the repository; add durable guidance only for a
