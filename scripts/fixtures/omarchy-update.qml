@@ -8,7 +8,7 @@ Item {
   property int refreshes: 0
   property int refreshesBeforeStall: 0
   property bool failed: false
-  readonly property var expectedErrors: ["", "", "update.failed", "update.invalid", "update.timeout",
+  readonly property var expectedErrors: ["", "update.failed", "update.invalid", "update.timeout", "",
                                          "update.older", "update.invalid", "update.invalid", ""]
 
   function check(condition, message) {
@@ -51,7 +51,7 @@ Item {
         if (!root.check(controller.updateError === root.expectedErrors[root.attempt],
                        "unexpected result for attempt " + root.attempt + ": " + controller.updateError)) return
         if (!root.expectedErrors[root.attempt]) {
-          const version = root.attempt === 1 ? "0.9.0" : "0.8.0"
+          const version = root.attempt === 4 ? "0.9.0" : "0.8.0"
           if (!root.check(controller.updateResult.includes("Latest stable: " + version)
                          && controller.updateResult.includes("Installation: pacman")
                          && controller.updateResult.includes("Check pacman"), "summary or guidance missing")) return
