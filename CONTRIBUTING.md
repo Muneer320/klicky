@@ -100,7 +100,10 @@ Write tests for behavior that can regress:
 
 Do not add tests for trivial delegation or compiler-enforced properties. Hardware behavior needs a real device test and a written environment description.
 
-For Rust changes, run:
+Start with the tests that exercise the changed behavior while iterating. Reuse
+existing regression coverage where it fits. Shared/core Rust changes use the full
+root-crate checks below; an independent helper-only change uses that helper's
+manifest and CI job instead of rebuilding the engine unnecessarily:
 
 ```bash
 cargo fmt --check
@@ -111,7 +114,11 @@ PYTHONUTF8=1 python3 -B scripts/check-docs.py
 
 Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
-For prose-only edits, the documentation check is sufficient locally.
+For prose-only edits, run the documentation and whitespace checks without Rust
+builds/tests/lints. Select local work from the affected behavior; required CI still
+applies. A passing check for unchanged relevant inputs does not need another local
+run solely for reassurance. Rerun when later edits, a failure or an unresolved
+concern affect its result, and report any native platform coverage left to CI.
 
 When a change touches the root, `packaging/linux-tray` or
 `tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,
