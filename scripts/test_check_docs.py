@@ -84,6 +84,22 @@ class MarkdownLinkTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("gone.md", errors[0])
 
+    def test_balanced_parenthesis_filename_resolves(self):
+        self.write("guide(v2).md")
+        self.assertEqual(self.errors_for("[Guide](guide(v2).md)"), [])
+        self.assertEqual(self.errors_for("[Guide](guide(v2).md#usage)"), [])
+        self.assertEqual(self.errors_for('[Guide](guide(v2).md#usage "Usage")'), [])
+
+    def test_nested_and_escaped_parentheses_resolve(self):
+        self.write("file(a(b(c))).md")
+        self.write("guide(v2).md")
+        self.assertEqual(self.errors_for("[Guide](file(a(b(c))).md)"), [])
+        self.assertEqual(self.errors_for(r"[Guide](guide\(v2\).md)"), [])
+
+    def test_missing_balanced_parenthesis_file_is_reported_in_full(self):
+        errors = self.errors_for("[Gone](missing(v2).md)")
+        self.assertEqual(errors, ["broken link: README.md -> missing(v2).md"])
+
 
 if __name__ == "__main__":
     unittest.main()
