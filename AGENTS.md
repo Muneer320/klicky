@@ -48,8 +48,10 @@ guide to trace the existing implementation before proposing a replacement.
 
 ## Keep changes reviewable
 
-- Search existing issues and PRs before starting. Claim an agreed leaf task;
-  [club contributions](docs/CLUB_CONTRIBUTIONS.md) retain their original links.
+- Search existing issues and PRs before starting. For planned or reserved work,
+  claim an agreed leaf task. Straightforward fixes, docs and narrowly scoped tests
+  can go directly to a PR as CONTRIBUTING describes. Keep original issue links
+  for [club contributions](docs/CLUB_CONTRIBUTIONS.md).
 - Broad architecture, bulk deletion, release/publication and final integration
   decisions belong to the maintainer. Cleanup implementation requires an
   explicitly approved inventory and scope; a planning issue is not approval.
@@ -73,12 +75,21 @@ source of truth for native runners, toolchains and additional checks.
 | Change | Local checks and additional evidence |
 |---|---|
 | Shared Rust or platform code | `cargo fmt --check`, `cargo test --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`; relevant native Linux/macOS/Windows CI |
-| Optional Linux tray | The same format/build/test/Clippy checks with `--manifest-path packaging/linux-tray/Cargo.toml`; see `.github/workflows/ci.yml` |
+| Optional Linux tray | Use the independent-manifest commands below; see `.github/workflows/ci.yml` |
 | Docs or contributor guidance | `python3 -B scripts/check-docs.py`; render changed man pages and inspect changed examples/navigation |
 | Python tooling or CI selection | Run the changed tool's test module; checker/scope changes use `python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py`. Validate workflow changes as in CI |
 | Installers, packages or APT | Applicable lifecycle, preservation, failure-recovery and package checks from CI and [packaging](docs/PACKAGING.md)/[APT maintenance](docs/MAINTAINING_APT.md) |
 | Website or branding | [Website preview/browser checks](docs/WEBSITE.md#preview-and-validate); locked branding export and generated-asset comparison when source artwork changes |
 | Native helpers or qualification tooling | Their independent manifest/workflow and platform guide; macOS helper fixtures use `python3 -B scripts/test-macos-menu.py` on macOS |
+
+Optional Linux tray checks:
+
+```bash
+cargo fmt --manifest-path packaging/linux-tray/Cargo.toml --check
+cargo build --locked --manifest-path packaging/linux-tray/Cargo.toml
+cargo test --locked --manifest-path packaging/linux-tray/Cargo.toml
+cargo clippy --locked --manifest-path packaging/linux-tray/Cargo.toml --all-targets -- -D warnings
+```
 
 For Python in PowerShell, set `$env:PYTHONUTF8 = '1'`. A root `.venv/` is ignored
 and excluded from documentation validation; other directories remain checked.
