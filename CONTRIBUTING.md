@@ -2,6 +2,9 @@
 
 Thank you for helping improve Klicky. Small, focused changes are easier to test across input stacks and operating systems than broad rewrites.
 
+The [contributor and agent guide](AGENTS.md) maps repository boundaries, verification
+commands and evidence requirements. Read it alongside the workflow below.
+
 New to the product? Start with the [field guide](https://klicky.muneer320.tech/guide.html). For presentation work, use the [character story](docs/CHARACTER.md) and [artwork and export instructions](docs/WEBSITE.md#artwork); keep instructions technically clear and the mascot recognizable.
 
 For usage questions, try [Discussions Q&A](https://github.com/Muneer320/klicky/discussions/categories/q-a). Use [Ideas](https://github.com/Muneer320/klicky/discussions/categories/ideas) to discuss a proposal before turning it into an implementation issue. The [wiki](https://github.com/Muneer320/klicky/wiki) links to the maintained platform guides.
