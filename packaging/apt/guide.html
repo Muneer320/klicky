@@ -529,7 +529,7 @@ klicky volume 0.5</code></pre>
                 </tr>
                 <tr>
                   <td><code>audio select --backend BACKEND --id ID</code>, <code>audio follow-default</code>, <code>audio retry</code></td>
-                  <td>Remember an output for Klicky only, return to system routing, or ask a running engine to reopen it. v0.8.0 or later.</td>
+                  <td>Where the platform supports selection, remember an output for Klicky only. Also return to system routing, or ask a running engine to reopen it. Linux's ALSA-only fallback plays on the system default and cannot select a device. v0.8.0 or later.</td>
                 </tr>
                 <tr>
                   <td><code>pause</code></td>
@@ -626,9 +626,13 @@ klicky volume 0.5</code></pre>
 volume = 0.8</code></pre>
           <p>
             From v0.8.0 an optional <code>[audio_output]</code> table can also
-            remember an output device. Set it with
-            <code>klicky audio select</code> rather than by hand; leaving it out
-            follows the system default.
+            remember an output device where the platform supports selection.
+            Set it with <code>klicky audio select</code> rather than by hand;
+            leaving it out follows the system default. Linux's ALSA-only
+            fallback supports only the system default, not a remembered device;
+            see the
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>
+            for the fallback boundaries.
           </p>
           <div
             class="table-scroll"
