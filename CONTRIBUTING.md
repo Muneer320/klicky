@@ -2,6 +2,9 @@
 
 Thank you for helping improve Klicky. Small, focused changes are easier to test across input stacks and operating systems than broad rewrites.
 
+The [contributor and agent guide](AGENTS.md) maps repository boundaries, verification
+commands and evidence requirements. Read it alongside the workflow below.
+
 New to the product? Start with the [field guide](https://klicky.muneer320.tech/guide.html). For presentation work, use the [character story](docs/CHARACTER.md) and [artwork and export instructions](docs/WEBSITE.md#artwork); keep instructions technically clear and the mascot recognizable.
 
 For usage questions, try [Discussions Q&A](https://github.com/Muneer320/klicky/discussions/categories/q-a). Use [Ideas](https://github.com/Muneer320/klicky/discussions/categories/ideas) to discuss a proposal before turning it into an implementation issue. The [wiki](https://github.com/Muneer320/klicky/wiki) links to the maintained platform guides.
@@ -23,19 +26,12 @@ Straightforward bug fixes, documentation corrections, and narrowly scoped tests 
 
 All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
 
-## CherryPick club contributions
+## Contribution board
 
-Students participating through CherryPick should submit PRs to
-[the club fork](https://github.com/CherryPick-Student-Projects/klicky), so the club
-can track their contributions. Other contributors can continue using this repository.
-The [shared board](https://github.com/users/Muneer320/projects/1) brings work from
-both repositories together. Link the original issue in the club issue and PR;
-keep each discussion on its source item.
-
-Reviewed club changes reach this repository through a separate, manually merged
-integration PR. Only this repository publishes releases and the website. See the
-[cross-repository contribution guide](docs/CLUB_CONTRIBUTIONS.md) for linking work,
-sync PRs and automation setup.
+Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
+find available work and check its current status. Keep discussion on the original
+issue or pull request and link related work to avoid duplicates. Submit pull
+requests to this repository using the workflow above.
 
 ## Development setup
 
@@ -97,7 +93,10 @@ Write tests for behavior that can regress:
 
 Do not add tests for trivial delegation or compiler-enforced properties. Hardware behavior needs a real device test and a written environment description.
 
-For Rust changes, run:
+Start with the tests that exercise the changed behavior while iterating. Reuse
+existing regression coverage where it fits. Shared/core Rust changes use the full
+root-crate checks below; an independent helper-only change uses that helper's
+manifest and CI job instead of rebuilding the engine unnecessarily:
 
 ```bash
 cargo fmt --check
@@ -108,7 +107,11 @@ PYTHONUTF8=1 python3 -B scripts/check-docs.py
 
 Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
-For prose-only edits, the documentation check is sufficient locally.
+For prose-only edits, run the documentation and whitespace checks without Rust
+builds/tests/lints. Select local work from the affected behavior; required CI still
+applies. A passing check for unchanged relevant inputs does not need another local
+run solely for reassurance. Rerun when later edits, a failure or an unresolved
+concern affect its result, and report any native platform coverage left to CI.
 
 When a change touches the root, `packaging/linux-tray` or
 `tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,
