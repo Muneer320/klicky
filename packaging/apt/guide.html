@@ -524,6 +524,14 @@ klicky volume 0.5</code></pre>
                   <td>Set a finite value from 0.0 (mute) to 1.0.</td>
                 </tr>
                 <tr>
+                  <td><code>audio status</code>, <code>outputs</code></td>
+                  <td>Show Klicky's confirmed audio state; list selectable outputs where the platform supports it. v0.8.0 or later.</td>
+                </tr>
+                <tr>
+                  <td><code>audio select</code>, <code>follow-default</code>, <code>retry</code></td>
+                  <td>Remember an output for Klicky only, return to system routing, or ask a running engine to reopen it. v0.8.0 or later.</td>
+                </tr>
+                <tr>
                   <td><code>pause</code></td>
                   <td>Silence playback without stopping the engine.</td>
                 </tr>
@@ -575,6 +583,17 @@ klicky volume 0.5</code></pre>
             The Windows tray also offers <strong>Check for updates</strong>.
             <a href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#centralized-update-command">Update routes and behavior</a>.
           </p>
+          <p>
+            Pause, mute, Stop and Quit are different.
+            <code>pause</code> silences keypresses and keeps the engine running;
+            <code>volume 0</code> mutes it; <code>stop</code> ends the engine.
+            <strong>Quit</strong> in the macOS menu or optional Linux tray
+            closes only the helper, while <strong>Quit</strong> in the Windows
+            tray exits Klicky. Login startup is a separate choice. A running
+            older engine cannot serve the audio commands and needs an upgrade.
+            Details:
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>.
+          </p>
           <h3>Windows additions</h3>
           <p>
             <code>retry-audio</code> and read-only <code>diagnostics</code>
@@ -602,9 +621,15 @@ klicky volume 0.5</code></pre>
         </section>
         <section id="configuration">
           <h2>Configuration.</h2>
-          <p>Two fields in <code>config.toml</code>:</p>
+          <p>Two everyday fields in <code>config.toml</code>:</p>
           <pre><code>sound_pack = "eg-oreo"
 volume = 0.8</code></pre>
+          <p>
+            From v0.8.0 an optional <code>[audio_output]</code> table can also
+            remember an output device. Set it with
+            <code>klicky audio select</code> rather than by hand; leaving it out
+            follows the system default.
+          </p>
           <div
             class="table-scroll"
             role="region"
