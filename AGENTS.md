@@ -98,5 +98,6 @@ For app or website UI changes, ask the author to embed screenshots or a short
 recording of the changed flow or state in the PR description, not only in comments.
 Use before/after views where useful and label mockups/previews clearly.
 
-Keep temporary research and verbose logs out of the repository; add durable guidance only for a
-recurring pitfall that is still relevant. Keep the final PR focused and current.
+Keep temporary research and verbose logs out of the repository; add durable
+guidance only for a recurring pitfall that is still relevant. Keep the final PR
+focused and current.
