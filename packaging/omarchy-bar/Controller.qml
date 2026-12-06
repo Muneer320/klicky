@@ -22,6 +22,8 @@ Item {
   property string updateError: ""
   property string updateExecutable: ""
   property bool updateOverflow: false
+  property bool updateInFlight: false
+  property bool updateCancelling: false
   property bool updateLegacy: false
   property double updateDeadline: 0
   property bool actionInFlight: false
@@ -54,8 +56,9 @@ Item {
     updateResult = ""
     updateError = ""
     updateExecutable = ""
-    if (checkingUpdates) {
-      checkingUpdates = false
+    checkingUpdates = false
+    if (updateInFlight) {
+      updateCancelling = true
       updateCheck.running = false
     }
     Qt.callLater(root.refresh)
@@ -76,7 +79,7 @@ Item {
   }
 
   function checkForUpdates() {
-    if (checkingUpdates) return false
+    if (checkingUpdates || updateInFlight) return false
     updateResult = ""
     updateError = ""
     updateOverflow = false
@@ -86,6 +89,7 @@ Item {
     checkingUpdates = true
     updateLegacy = false
     updateDeadline = Date.now() + 25000
+    updateInFlight = true
     updateCheck.command = bounded(["update", "--check", "--json"], "25s")
     updateCheck.running = true
     return true
@@ -116,6 +120,7 @@ Item {
             return
           }
           updateCheck.command = root.bounded(["update", "--check"], seconds.toFixed(3) + "s")
+          root.updateInFlight = true
           updateCheck.running = true
         })
         return
@@ -332,7 +337,14 @@ Item {
         root.boundUpdateOutput(text)
       }
     }
-    onExited: function(code) { root.acceptUpdate(output, diagnostic, code) }
+    onExited: function(code) {
+      root.updateInFlight = false
+      if (root.updateCancelling) {
+        root.updateCancelling = false
+        return
+      }
+      root.acceptUpdate(output, diagnostic, code)
+    }
   }
   Process {
     id: audioQuery
