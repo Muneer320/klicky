@@ -15,7 +15,7 @@ pub(crate) struct Listener {
 
 impl Listener {
     #[cfg(target_os = "macos")]
-    pub(crate) fn spawn(sender: crate::listener::KeySender) -> std::io::Result<Self> {
+    pub(crate) fn spawn(sender: crate::listener::BoundedKeySender) -> std::io::Result<Self> {
         Self::spawn_with(move || macos::Tap::open(sender))
     }
 

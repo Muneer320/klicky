@@ -5,7 +5,7 @@ use std::time::Instant;
 use anyhow::{bail, ensure, Result};
 use objc::{class, msg_send, sel, sel_impl};
 
-use crate::listener::{KeyEvent, KeySender};
+use crate::listener::{KeyEvent, BoundedKeySender};
 
 type NativeRef = *mut c_void;
 
@@ -44,7 +44,7 @@ extern "C" {
 }
 
 struct Context {
-    sender: KeySender,
+    sender: BoundedKeySender,
     port: NativeRef,
     recovery_failed: AtomicBool,
 }
@@ -57,7 +57,7 @@ pub(super) struct Tap {
 }
 
 impl Tap {
-    pub(super) fn open(sender: KeySender) -> Result<Self> {
+    pub(super) fn open(sender: BoundedKeySender) -> Result<Self> {
         let mut tap = Self {
             port: std::ptr::null_mut(),
             source: std::ptr::null_mut(),
