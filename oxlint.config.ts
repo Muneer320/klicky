@@ -6,7 +6,6 @@ export default defineConfig({
   env: cloudflare.env,
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
-    'curly': 'off',
     'no-console': 'off',
     'unicorn/prefer-import-meta-properties': 'off',
     'typescript/no-misused-promises': 'off',

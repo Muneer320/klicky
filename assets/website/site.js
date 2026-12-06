@@ -16,7 +16,7 @@ const detectedOS = unsupportedOS
 const tabSelectors = new Map();
 for (const group of document.querySelectorAll("[data-tabs]")) {
   const panels = [...group.children].filter((child) => child.dataset.tabLabel);
-  if (!panels.length) continue;
+  if (!panels.length) {continue;}
   const list = document.createElement("div");
   list.className = "install-tabs";
   list.setAttribute("role", "tablist");
@@ -48,12 +48,12 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
     button.addEventListener("click", () => select(index));
     button.addEventListener("keydown", (event) => {
       let next;
-      if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+      if (event.key === "ArrowRight") {next = (index + 1) % buttons.length;}
       else if (event.key === "ArrowLeft")
-        next = (index - 1 + buttons.length) % buttons.length;
-      else if (event.key === "Home") next = 0;
-      else if (event.key === "End") next = buttons.length - 1;
-      else return;
+        {next = (index - 1 + buttons.length) % buttons.length;}
+      else if (event.key === "Home") {next = 0;}
+      else if (event.key === "End") {next = buttons.length - 1;}
+      else {return;}
       event.preventDefault();
       select(next);
       buttons[next].focus();
@@ -92,8 +92,8 @@ const revealFragment = () => {
   if (found) {
     const hint = document.getElementById("os-hint");
     if (hint)
-      hint.textContent =
-        "Opened from your link. You can choose another system or method.";
+      {hint.textContent =
+        "Opened from your link. You can choose another system or method.";}
     target.scrollIntoView();
   }
 };
@@ -105,11 +105,11 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
   button.addEventListener("click", async () => {
     const code = document.getElementById(button.dataset.copy);
-    if (!code) return;
+    if (!code) {return;}
     try {
       await navigator.clipboard.writeText(code.textContent.trim());
       button.textContent = "Copied";
-      if (copyStatus) copyStatus.textContent = "Command copied.";
+      if (copyStatus) {copyStatus.textContent = "Command copied.";}
     } catch {
       const selection = window.getSelection();
       const range = document.createRange();
@@ -118,8 +118,8 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       selection.addRange(range);
       button.textContent = "Select & copy";
       if (copyStatus)
-        copyStatus.textContent =
-          "Command selected. Use your browser's Copy command.";
+        {copyStatus.textContent =
+          "Command selected. Use your browser's Copy command.";}
     }
     window.setTimeout(() => {
       button.textContent = "Copy";
@@ -137,7 +137,7 @@ const reflectPlayback = () =>
 for (const player of players) {
   player.addEventListener("play", () => {
     for (const other of players) {
-      if (other !== player) other.pause();
+      if (other !== player) {other.pause();}
     }
     reflectPlayback();
   });
