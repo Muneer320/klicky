@@ -1,3 +1,4 @@
+mod settings;
 use std::sync::mpsc;
 use std::thread;
 
@@ -58,10 +59,10 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut player = audio_backend::Player::with_config(&cfg)?;
     player.set_volume(cfg.volume);
 
-    let (ipc_tx, ipc_rx) = mpsc::channel();
+    let (ipc_tx, ipc_rx) = mpsc::sync_channel(8);
     ipc::start_server(ipc_tx)?;
 
-    let (key_tx, key_rx) = mpsc::channel();
+    let (key_tx, key_rx) = mpsc::sync_channel(256);
     let (listener_error_tx, listener_error_rx) = mpsc::channel();
     #[cfg(target_os = "macos")]
     let media_key_tx = key_tx.clone();
@@ -81,10 +82,12 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         cfg.sound_pack, cfg.volume
     );
 
+    let mut settings = settings::Worker::spawn(sound_roots)?;
     let mut playback = PlaybackControl::default();
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
     loop {
+        settings.poll(&mut cfg, &mut pack, &mut player, &mut playback)?;
         {
             refresh_audio(&mut player, &mut playback);
             if let Some((request, response)) = &mut audio_pending {
@@ -137,9 +140,9 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         if let Ok(error) = listener_error_rx.try_recv() {
             return Err(error.context("key listener stopped"));
         }
-        while let Ok(mut request) = ipc_rx.try_recv() {
+        for mut request in ipc_rx.try_iter().take(8) {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            if audio_pending.is_some()
+            if (audio_pending.is_some() || settings.busy())
                 && matches!(
                     request.command,
                     ipc::Command::Switch { .. }
@@ -153,7 +156,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                 )
             {
                 let _ = request
-                    .reject("audio settings change is still in progress; retry after it completes");
+                    .reject("settings change is still in progress; retry after it completes");
                 continue;
             }
             match request.command.clone() {
@@ -164,42 +167,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     }
                     return Ok(());
                 }
-                ipc::Command::Switch { pack: name } => {
-                    let result = switch_pack(
-                        &mut cfg,
-                        &mut pack,
-                        &name,
-                        &sound_roots,
-                        config::Config::save,
-                    );
-                    let response = match &result {
-                        Ok(()) => request.acknowledge(),
-                        Err(error) => request.reject(format!("{error:#}")),
-                    };
-                    if let Err(error) = result {
-                        eprintln!("Failed to switch to '{name}': {error:#}");
-                    } else {
-                        eprintln!("Switched to '{name}'");
-                    }
-                    if let Err(error) = response {
-                        eprintln!("Failed to respond to switch request: {error:#}");
-                    }
-                }
-                ipc::Command::Volume { level } => {
-                    let result = set_config_volume(&mut cfg, level, config::Config::save);
-                    let response = match &result {
-                        Ok(volume) => {
-                            player.set_volume(*volume);
-                            request.acknowledge()
-                        }
-                        Err(error) => request.reject(format!("{error:#}")),
-                    };
-                    if let Err(error) = result {
-                        eprintln!("Failed to set volume: {error:#}");
-                    }
-                    if let Err(error) = response {
-                        eprintln!("Failed to respond to volume request: {error:#}");
-                    }
+                ipc::Command::Switch { .. } | ipc::Command::Volume { .. } => {
+                    settings.submit(request, &cfg)?;
                 }
                 ipc::Command::Pause | ipc::Command::Resume => {
                     player.clear();
@@ -232,7 +201,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
-        while let Ok(key_event) = key_rx.try_recv() {
+        for key_event in key_rx.try_iter().take(64) {
             if !playback.accepts(key_event.timestamp) {
                 continue;
             }
@@ -322,49 +291,43 @@ fn print_latency_summary(latencies: &[f64]) {
     eprintln!("  p99:  {:.2}ms", p99);
 }
 
-fn switch_pack(
-    config: &mut config::Config,
-    pack: &mut soundpack::SoundPack,
-    name: &str,
-    roots: &[std::path::PathBuf],
-    persist: impl FnOnce(&config::Config) -> Result<()>,
-) -> Result<()> {
-    let path = config::resolve_sound_pack(name, roots)
-        .with_context(|| format!("sound pack '{name}' not found"))?;
-    let new_pack = soundpack::SoundPack::load(&path)?;
-    let next = config::Config {
-        sound_pack: name.to_string(),
-        volume: config.volume,
-        audio_output: config.audio_output.clone(),
-    };
-    persist(&next)?;
-    *config = next;
-    *pack = new_pack;
-    Ok(())
-}
-
-fn set_config_volume(
-    config: &mut config::Config,
-    level: f32,
-    save: impl FnOnce(&config::Config) -> Result<()>,
-) -> Result<f32> {
-    if !level.is_finite() || !(0.0..=1.0).contains(&level) {
-        bail!("Volume must be between 0.0 and 1.0");
-    }
-    let next = config::Config {
-        sound_pack: config.sound_pack.clone(),
-        volume: level,
-        audio_output: config.audio_output.clone(),
-    };
-    save(&next)?;
-    *config = next;
-    Ok(level)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio_request::RequestDeadline;
+    use settings::{Change, Prepared};
     use std::path::PathBuf;
+    fn switch_pack(
+        config: &mut config::Config,
+        pack: &mut soundpack::SoundPack,
+        name: &str,
+        roots: &[PathBuf],
+        persist: impl FnOnce(&config::Config) -> Result<()>,
+    ) -> Result<()> {
+        let deadline =
+            RequestDeadline::new(std::time::Instant::now() + std::time::Duration::from_secs(120));
+        if let Prepared::Pack(next, next_pack) =
+            settings::prepare(Change::Pack(name.into()), config, roots, &deadline, persist)?
+        {
+            *config = next;
+            *pack = next_pack;
+        }
+        Ok(())
+    }
+    fn set_config_volume(
+        config: &mut config::Config,
+        level: f32,
+        persist: impl FnOnce(&config::Config) -> Result<()>,
+    ) -> Result<f32> {
+        let deadline =
+            RequestDeadline::new(std::time::Instant::now() + std::time::Duration::from_secs(120));
+        if let Prepared::Volume(next) =
+            settings::prepare(Change::Volume(level), config, &[], &deadline, persist)?
+        {
+            *config = next;
+        }
+        Ok(level)
+    }
 
     #[test]
     fn pause_and_resume_discard_old_events_without_replaying_them() {

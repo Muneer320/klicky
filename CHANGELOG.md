@@ -43,6 +43,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#315](https://github.com/Muneer320/klicky/issues/315)).
 - Bound service-command pipe reads and output after leader exit, retaining process-group ownership through cleanup ([#317](https://github.com/Muneer320/klicky/issues/317)).
+- Prepare Unix pack/volume changes off the control loop with bounded queues, cancellation and serialized settings writes; share Linux/macOS playback dispatch while retaining native recovery ([#316](https://github.com/Muneer320/klicky/issues/316), [#320](https://github.com/Muneer320/klicky/issues/320)).
+
 - Show the failing `config.json` or `sound.ogg` path and the original cause when a sound pack cannot be loaded (fixes [#304](https://github.com/Muneer320/klicky/issues/304)).
 - Run Windows qualification tooling checks when included sound-pack child sources change, preserving the existing native jobs and docs-only exclusions (identified in [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))
