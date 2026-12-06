@@ -108,7 +108,9 @@ stdout/stderr/exit code, before/after pack hashes, config existence/hashes and
 cleanup status. `transcript.txt` is the readable action/result record. Keep both,
 including on failure. The current user's standalone and Store config files are
 hashed without copying their contents; a concurrent edit fails the unchanged
-check and needs investigation. Hash equality is scoped observation, not a trace
+check and needs investigation. If the first config read fails, snapshot fields
+remain null and both evidence files retain the error without running app commands.
+Hash equality is scoped observation, not a trace
 proving absence of all filesystem/network activity. The offline call path has
 no update request or service operation; this is not a dry-run mode.
 

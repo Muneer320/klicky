@@ -114,12 +114,12 @@ $report = [ordered]@{
     feature = 'pack-validate'
     entry_point = 'Windows public CLI validate-pack'
     started_utc = [DateTime]::UtcNow.ToString('o')
-    source_revision = (& git -C $repo rev-parse HEAD | Out-String).Trim()
-    tree_status = @(& git -C $repo status --porcelain=v1)
+    source_revision = $null
+    tree_status = @()
     doctor = $null
     commands = $commands
-    config_before = @(Get-ConfigSnapshot)
-    config_after = @()
+    config_before = $null
+    config_after = $null
     fixture_observations = [Collections.Generic.List[object]]::new()
     scratch = $scratch
     cleanup_complete = $false
@@ -129,6 +129,9 @@ $report = [ordered]@{
 $failure = $null
 $scratchCreated = $false
 try {
+    $report.source_revision = (& git -C $repo rev-parse HEAD | Out-String).Trim()
+    $report.tree_status = @(& git -C $repo status --porcelain=v1)
+    $report.config_before = @(Get-ConfigSnapshot)
     $report.doctor = Test-Doctor
     New-Item -ItemType Directory -Path $scratch -ErrorAction Stop | Out-Null
     $scratchCreated = $true
@@ -162,8 +165,10 @@ catch {
 }
 finally {
     try {
-        $report.config_after = @(Get-ConfigSnapshot)
-        Assert-That (($report.config_before | ConvertTo-Json -Compress) -ceq ($report.config_after | ConvertTo-Json -Compress)) 'Observed config changed during validation'
+        if ($null -ne $report.config_before) {
+            $report.config_after = @(Get-ConfigSnapshot)
+            Assert-That (($report.config_before | ConvertTo-Json -Compress) -ceq ($report.config_after | ConvertTo-Json -Compress)) 'Observed config changed during validation'
+        }
     } catch { $failure = $_; $report.error = $_.Exception.Message; $report.passed = $false }
     try {
         # Delete only this run's exact, verified absolute scratch path.
@@ -175,7 +180,9 @@ finally {
     } catch { $failure = $_; $report.error = $_.Exception.Message; $report.passed = $false }
     $report.finished_utc = [DateTime]::UtcNow.ToString('o')
     $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $evidence 'evidence.json') -Encoding utf8
-    $commands | ForEach-Object { $_ | ConvertTo-Json -Depth 4 } | Set-Content -LiteralPath (Join-Path $evidence 'transcript.txt') -Encoding utf8
+    $transcript = ($commands | ForEach-Object { $_ | ConvertTo-Json -Depth 4 } | Out-String)
+    if ($report.error) { $transcript += "ERROR: $($report.error)`n" }
+    [IO.File]::WriteAllText((Join-Path $evidence 'transcript.txt'), $transcript)
     Write-Output "Evidence: $evidence"
 }
 Assert-That ((Test-Path -LiteralPath (Join-Path $evidence 'evidence.json')) -and (Test-Path -LiteralPath (Join-Path $evidence 'transcript.txt'))) 'Evidence did not survive cleanup'
