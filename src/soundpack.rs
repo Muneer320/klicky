@@ -41,6 +41,7 @@ impl SoundPack {
         let config_path = dir.join("config.json");
         let config_file =
             File::open(&config_path).with_context(|| format!("open {}", config_path.display()))?;
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
         let config: SoundConfig = serde_json::from_reader(config_file)
             .with_context(|| format!("read {}", config_path.display()))?;
 
@@ -140,7 +141,9 @@ fn decode_ogg_cancellable(
     path: &Path,
     cancelled: &impl Fn() -> bool,
 ) -> Result<(Vec<i16>, u16, u32)> {
+    anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
     let file = File::open(path)?;
+    anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
     let mut hint = Hint::new();
