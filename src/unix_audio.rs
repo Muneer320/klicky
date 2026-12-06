@@ -61,6 +61,7 @@ pub(crate) struct Player {
     voices: Arc<AtomicU64>,
     jobs: SyncSender<Job>,
     done: Receiver<()>,
+    worker: Option<thread::JoinHandle<()>>,
     state: State,
     volume: f32,
 }
@@ -85,7 +86,7 @@ impl Player {
         let (finished, done) = mpsc::sync_channel(1);
         let owner = Arc::clone(&shared);
         let initial = state.clone();
-        thread::Builder::new()
+        let worker = thread::Builder::new()
             .name(backend::THREAD_NAME.into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -108,6 +109,7 @@ impl Player {
             voices: Arc::new(AtomicU64::new(0)),
             jobs,
             done,
+            worker: Some(worker),
             state,
             volume: config.volume,
         })
@@ -177,6 +179,12 @@ impl Player {
             .amplify(volume),
         );
     }
+    /// Signal shutdown and silence queued PCM without waiting for native work.
+    pub(crate) fn stop(&mut self) {
+        self.shared.stop.store(true, Ordering::Release);
+        self.shared.route_epoch.fetch_add(1, Ordering::AcqRel);
+        self.clear();
+    }
     pub fn clear(&mut self) {
         self.voices.fetch_add(1, Ordering::AcqRel);
     }
@@ -186,13 +194,17 @@ impl Player {
 }
 impl Drop for Player {
     fn drop(&mut self) {
-        self.shared.stop.store(true, Ordering::Release);
-        self.clear();
+        self.stop();
         if self.done.recv_timeout(Duration::from_secs(3)).is_err() {
             eprintln!(
                 "[klicky] {} shutdown did not finish before the deadline",
                 backend::NAME
             );
+        }
+        // An in-progress settings commit or native call still owns this worker.
+        // A timeout is a diagnostic, never permission to release the lifecycle lease.
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
     }
 }

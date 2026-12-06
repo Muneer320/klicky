@@ -62,6 +62,11 @@ impl Worker {
             thread: Some(thread),
         })
     }
+    pub(super) fn cancel(&self) {
+        if let Some(active) = &self.active {
+            active.deadline.cancel();
+        }
+    }
     pub(super) fn busy(&self) -> bool {
         self.active.is_some()
     }
@@ -151,9 +156,7 @@ impl Worker {
 }
 impl Drop for Worker {
     fn drop(&mut self) {
-        if let Some(active) = &self.active {
-            active.deadline.cancel();
-        }
+        self.cancel();
         self.jobs.take();
         // Keep lifecycle ownership until any save that already began has finished.
         if let Some(thread) = self.thread.take() {
