@@ -4,6 +4,7 @@ use anyhow::{bail, Result};
 mod command;
 
 use command::output as command_output_with_timeout;
+#[cfg(target_os = "linux")]
 use std::io;
 use std::process::Output;
 use std::time::Duration;
