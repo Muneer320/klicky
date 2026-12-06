@@ -3,9 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use anyhow::{bail, ensure, Result};
+use objc::rc::autoreleasepool;
 use objc::{class, msg_send, sel, sel_impl};
 
-use crate::listener::{KeyEvent, BoundedKeySender};
+use crate::listener::{BoundedKeySender, KeyEvent};
 
 type NativeRef = *mut c_void;
 
@@ -99,7 +100,8 @@ impl super::Tap for Tap {
     fn poll(&mut self) -> Result<()> {
         // A timed activation makes stop durable even before the first run-loop
         // activation, without sharing native pointers or adding a polling thread.
-        let result = unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false) };
+        let result =
+            autoreleasepool(|| unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false) });
         ensure!(
             !self.context.recovery_failed.load(Ordering::Acquire),
             "disabled event tap could not be re-enabled"
