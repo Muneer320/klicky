@@ -6,8 +6,14 @@ export default defineConfig({
   env: cloudflare.env,
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
-    'no-console': 'off',
     'unicorn/prefer-import-meta-properties': 'off',
     'typescript/no-misused-promises': 'off',
   },
+  overrides: [
+    {
+      files: ['tools/branding/export.mjs'],
+      // The CLI exporter prints a completion message for its operator.
+      rules: { 'no-console': 'off' },
+    },
+  ],
 });
