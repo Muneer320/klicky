@@ -45,6 +45,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Retain Unix sound packs until cancelled sources release their PCM, reclaim them on the settings worker, and bound pending retirement without blocking playback controls (fixes [#337](https://github.com/Muneer320/klicky/issues/337)).
+
 - Own the macOS supplementary media-key worker and native resources, report nonfatal setup failures, and recover from the correct timeout event (fixes [#327](https://github.com/Muneer320/klicky/issues/327)).
 
 - Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#322](https://github.com/Muneer320/klicky/pull/322), fixes [#315](https://github.com/Muneer320/klicky/issues/315)).
