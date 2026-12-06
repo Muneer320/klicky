@@ -6,7 +6,7 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 
 The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
 
-`src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager.
+`src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager. Explicit checks also offer schema-versioned JSON; the shared Python bar client and Omarchy validate release facts independently of display wording. Compatibility retries are limited to a CLI that explicitly rejects the JSON flag, using the remaining original deadline.
 
 ## Data flow
 
@@ -96,7 +96,7 @@ The included udev rule adds `uaccess` only to devices tagged with `ID_INPUT_KEYB
 
 ### macOS
 
-Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux. The supplementary listener in `src/media_keys.rs` filters system-defined media-key presses, maps them to the shared function-key names and re-enables its event tap after a timeout. The engine applies the function-key gain adjustment within the configured volume limits; mute remains silent. macOS input permissions still apply.
+Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux. The supplementary listener in `src/media_keys.rs` owns its worker and callback context; its native adapter in `src/media_keys/macos.rs` owns the tap and run-loop source. It filters system-defined media-key presses, maps them to the shared function-key names and re-enables disabled taps using the named timeout and user-input reasons. Setup or recovery failure reports a diagnostic while ordinary-key playback continues. Native resources are invalidated and released on their owning thread, including partial setup failure; engine shutdown requests stop and joins that worker before releasing lifecycle ownership. A 100 ms run-loop interval makes stop durable even before the first activation. Restart Klicky to retry failed setup; there are no permission prompts or periodic creation retries. The engine applies the function-key gain adjustment within the configured volume limits; mute remains silent. macOS input permissions still apply.
 
 ### Windows
 
