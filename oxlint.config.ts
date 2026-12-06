@@ -6,14 +6,17 @@ export default defineConfig({
   env: cloudflare.env,
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
-    'unicorn/prefer-import-meta-properties': 'off',
     'typescript/no-misused-promises': 'off',
   },
   overrides: [
     {
       files: ['tools/branding/export.mjs'],
       // The CLI exporter prints a completion message for its operator.
-      rules: { 'no-console': 'off' },
+      rules: {
+        'no-console': 'off',
+        // Building assets independently keeps the existing pre-20.11 Node compatibility.
+        'unicorn/prefer-import-meta-properties': 'off',
+      },
     },
   ],
 });
