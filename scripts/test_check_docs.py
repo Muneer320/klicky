@@ -161,6 +161,26 @@ class MarkdownLinkTests(unittest.TestCase):
             self.assertEqual(self.errors_for("[x](" + tail), [])
         self.assertLess(time.monotonic() - started, 2)
 
+    def test_repeated_unfinished_angle_destinations_finish_quickly(self):
+        started = time.monotonic()
+        self.assertEqual(self.errors_for("[x](<" * 20000), [])
+        self.assertLess(time.monotonic() - started, 2)
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for("[x](<\n" * 100 + "[Gone](<gone.md>)"),
+            ["broken link: README.md -> gone.md"],
+        )
+
+    def test_link_text_inside_a_title_is_not_another_link(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for('[Guide](guide.md "Example: [text](missing.md)")'), []
+        )
+        self.assertEqual(
+            self.errors_for('[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'),
+            ["broken link: README.md -> gone.md"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

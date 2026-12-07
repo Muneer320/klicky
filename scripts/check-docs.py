@@ -23,17 +23,27 @@ def _skip_space(text: str, i: int) -> int:
     return i
 
 
-def _scan_destination(text: str, i: int) -> tuple[str, int] | None:
+_ANGLE_STOP = re.compile(r"[>\n]")
+
+
+def _scan_destination(
+    text: str, i: int, angle_stop: list[int] | None = None
+) -> tuple[str, int] | None:
     """Scan an inline link destination starting at ``i``.
 
     Returns the destination and the index after it, or None when it is not one.
     A bare destination may hold balanced parentheses, and a backslash escapes the
     next character. The scan is linear, so unfinished links cannot stall it.
+    ``angle_stop`` remembers where the last angle destination ended, so many
+    unfinished ``<`` openers share one search instead of each rescanning the text.
     """
     if text.startswith("<", i):
-        j = i + 1
-        while j < len(text) and text[j] not in ">\n":
-            j += 1
+        if angle_stop is None:
+            angle_stop = [-1]
+        if angle_stop[0] < i:
+            found = _ANGLE_STOP.search(text, i + 1)
+            angle_stop[0] = found.start() if found else len(text)
+        j = angle_stop[0]
         if j < len(text) and text[j] == ">":
             return text[i + 1 : j], j + 1
         return None
@@ -80,9 +90,15 @@ def _skip_title(text: str, i: int) -> int | None:
 
 def markdown_link_destinations(text: str):
     """Yield the destination of every inline link in ``text``."""
-    for opening in _LINK_OPEN.finditer(text):
-        i = _skip_space(text, opening.end())
-        scanned = _scan_destination(text, i)
+    angle_stop = [-1]
+    position = 0
+    while True:
+        opening = _LINK_OPEN.search(text, position)
+        if opening is None:
+            return
+        position = opening.end()
+        i = _skip_space(text, position)
+        scanned = _scan_destination(text, i, angle_stop)
         if scanned is None:
             continue
         destination, i = scanned
@@ -94,6 +110,8 @@ def markdown_link_destinations(text: str):
             after = _skip_space(text, titled)
         if after < len(text) and text[after] == ")":
             yield destination
+            # Whatever sits inside this link, such as a quoted title, is not another link.
+            position = after + 1
 
 
 def repository_files(pattern: str):
