@@ -15,6 +15,7 @@ SKIP_PARTS = {".git", "target", "node_modules"}
 
 _LINK_OPEN = re.compile(r"\[[^\]]*\]\(")
 _MAX_NESTING = 32
+_BLANK_LINE = re.compile(r"\n[ \t]*\n")
 
 
 def _skip_space(text: str, i: int) -> int:
@@ -109,6 +110,9 @@ def markdown_link_destinations(text: str):
                 continue
             after = _skip_space(text, titled)
         if after < len(text) and text[after] == ")":
+            # A blank line ends the paragraph, so no link continues across it.
+            if _BLANK_LINE.search(text, opening.end(), after):
+                continue
             yield destination
             # Whatever sits inside this link, such as a quoted title, is not another link.
             position = after + 1

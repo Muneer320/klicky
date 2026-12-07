@@ -181,6 +181,18 @@ class MarkdownLinkTests(unittest.TestCase):
             ["broken link: README.md -> gone.md"],
         )
 
+    def test_a_blank_line_ends_an_unfinished_link(self):
+        self.write("guide.md")
+        for markdown in (
+            '[Guide](guide.md "unfinished\n\n[Gone](gone.md)\n\n")',
+            '[Guide](guide.md\n \n"[Gone](gone.md)")',
+            '[Guide](guide.md "unfinished\\\n\n[Gone](gone.md)\n")',
+        ):
+            self.assertEqual(
+                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+            )
+        self.assertEqual(self.errors_for('[Guide](guide.md "two\nlines")'), [])
+
 
 if __name__ == "__main__":
     unittest.main()
