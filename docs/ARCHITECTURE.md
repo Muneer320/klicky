@@ -8,6 +8,8 @@ The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `pac
 
 `src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager. Explicit checks also offer schema-versioned JSON; the shared Python bar client and Omarchy validate release facts independently of display wording. Compatibility retries are limited to a CLI that explicitly rejects the JSON flag, using the remaining original deadline.
 
+Linux package-ownership probes share a two-second budget and the Unix command module's 64 KiB cap per output stream. Missing tools and ordinary non-owner responses retain manual-route fallback; a deadline or output-limit failure aborts the check with retry guidance rather than guessing the installation owner. The existing curl limits and installation-owner handoffs remain separate.
+
 ## Data flow
 
 ```mermaid
@@ -36,12 +38,12 @@ flowchart LR
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
-| `src/engine/settings.rs` | One bounded Unix preparation/persistence worker, cancellation and commit ownership |
+| `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
 | `src/config.rs` | Shared configuration fields and defaults |
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
 | `src/service.rs` | systemd user service and macOS LaunchAgent management |
-| `src/service/command.rs` | Bounded service subprocess output, deadlines and process-group cleanup |
+| `src/unix_command.rs` | Bounded native lifecycle and update-probe subprocess output, deadlines and process-group cleanup |
 | `src/ipc.rs` | JSON commands over a Unix domain socket |
 | `src/listener.rs` | Shared `KeyEvent` contract and platform backend selection |
 | `src/listener/linux.rs` | Linux device discovery, evdev reading, key mapping, key-down filtering |
@@ -65,7 +67,7 @@ flowchart LR
 | `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
 | `src/windows/desktop.rs` | Native notification-area frontend, asynchronous controls and message loop |
 | `src/windows/desktop/menu.rs` | Immutable menu snapshots and captured command identities across the native menu loop |
-| `src/windows/desktop/pending.rs` | Command-derived receipt kinds, reply expectations and busy state |
+| `src/windows/desktop/pending.rs` | Bounded receipt admission, command-derived reply settlement and pending-state derivation |
 | `src/windows/desktop/startup_worker.rs` | Owned asynchronous shortcut work and native exit confirmation before frontend teardown |
 | `src/windows/session.rs` | Initial unlocked-session verification and lock, disconnect, power and logoff gating |
 | `src/windows/cli.rs` | Windows CLI using verified control transport and ownership-guarded offline configuration |
@@ -144,6 +146,8 @@ macOS uses enumerated Core Audio devices so explicit choices remain pinned, even
 The engine waits up to two seconds for an audio control request. If a native call is still running, the worker retains ownership of it and discards any expired routing change before saving. Volume and pack changes can proceed after cancellation. If a configuration save already started, the client receives a timeout and writes remain serialized until the save finishes. Check status after an uncertain save.
 
 Unix pack decoding/normalization and volume persistence run on one settings worker. The engine activates a successful result, clears voices and fences older key events while preserving manual Pause. One outstanding settings change serializes with routing writes; preparation expires before it may claim a save. Once saving starts, timeout reports an unknown outcome and retains ownership until completion. Stop cancels preparation, clears playback and signals audio shutdown before joining workers. The engine retains the lifecycle lock until both workers exit; a filesystem operation already inside the kernel cannot be forcibly cancelled. Input admission is nonblocking with 256 pending key events, and IPC admission holds at most eight commands. Each loop processes at most eight commands and 64 key events. Overflow input is dropped and excess commands receive a busy response.
+
+The Unix settings worker retains the active pack and up to two old packs. Pack activation replaces an engine handle, while the worker releases PCM only after the engine and mixer sources have released their references, including aliases within a pack. If all retirement slots are occupied, another pack switch receives a retryable busy response; volume, Pause, audio routing and Stop retain their existing admission rules. The worker sleeps while only the active pack remains and checks old references at 100 ms intervals during retirement. Shutdown closes audio and releases the engine's active-pack handle before draining completions and joining the settings worker, keeping final PCM reclamation on that worker.
 
 Requested buffer sizes are not measured physical-to-audible latency.
 

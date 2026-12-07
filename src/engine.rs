@@ -1,5 +1,5 @@
 mod settings;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
@@ -50,9 +50,10 @@ pub fn run(benchmark: bool) -> Result<()> {
     run_daemon(cfg, benchmark)
 }
 
-// Field order and Drop keep audio silent before either worker is joined.
+// Drop audio, then the active handle, before joining the PCM-owning worker.
 struct Resources {
     player: audio_backend::Player,
+    pack: Arc<soundpack::SoundPack>,
     settings: settings::Worker,
     #[cfg(target_os = "macos")]
     media_keys: Option<media_keys::Listener>,
@@ -73,10 +74,11 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
 
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
-    let mut pack = soundpack::SoundPack::load(&pack_path)?;
+    let pack = Arc::new(soundpack::SoundPack::load(&pack_path)?);
     let mut resources = Resources {
         player: audio_backend::Player::with_config(&cfg)?,
-        settings: settings::Worker::spawn(sound_roots)?,
+        settings: settings::Worker::spawn(sound_roots, Arc::clone(&pack))?,
+        pack,
         #[cfg(target_os = "macos")]
         media_keys: None,
     };
@@ -117,57 +119,58 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
     loop {
-        resources
-            .settings
-            .poll(&mut cfg, &mut pack, &mut resources.player, &mut playback)?;
-        {
-            refresh_audio(&mut resources.player, &mut playback);
-            if let Some((request, response)) = &mut audio_pending {
-                match response.try_recv() {
-                    Ok(result) => {
-                        refresh_audio(&mut resources.player, &mut playback);
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        let response = match result {
-                            Ok(audio_backend::Reply::Outputs(list)) => {
-                                request.map(|mut request| request.outputs(list))
-                            }
-                            Ok(audio_backend::Reply::Changed(next)) => {
-                                cfg = next;
-                                request.map(|mut request| {
-                                    request.audio(resources.player.status(playback.paused))
-                                })
-                            }
-                            Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
+        resources.settings.poll(
+            &mut cfg,
+            &mut resources.pack,
+            &mut resources.player,
+            &mut playback,
+        )?;
+        refresh_audio(&mut resources.player, &mut playback);
+        if let Some((request, response)) = &mut audio_pending {
+            match response.try_recv() {
+                Ok(result) => {
+                    refresh_audio(&mut resources.player, &mut playback);
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    let response = match result {
+                        Ok(audio_backend::Reply::Outputs(list)) => {
+                            request.map(|mut request| request.outputs(list))
+                        }
+                        Ok(audio_backend::Reply::Changed(next)) => {
+                            cfg = next;
+                            request.map(|mut request| {
                                 request.audio(resources.player.status(playback.paused))
-                            }),
-                            Err(error) => request.map(|mut request| request.reject(error)),
-                        };
-                        if let Some(Err(error)) = response {
-                            eprintln!("Failed to respond to audio request: {error:#}");
+                            })
                         }
+                        Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
+                            request.audio(resources.player.status(playback.paused))
+                        }),
+                        Err(error) => request.map(|mut request| request.reject(error)),
+                    };
+                    if let Some(Err(error)) = response {
+                        eprintln!("Failed to respond to audio request: {error:#}");
                     }
-                    Err(mpsc::TryRecvError::Disconnected) => {
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        if let Some(mut request) = request {
-                            let _ = request.reject("Audio worker stopped");
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
-                        let cancelled = response.cancel();
-                        let mut request = request.take().expect("pending IPC request");
-                        if cancelled {
-                            audio_pending = None;
-                            let _ = request.reject("Audio request timed out");
-                        } else {
-                            // A settings write already started. Bound the IPC wait,
-                            // but serialize writes until the worker reports its result.
-                            let _ = request.reject(
-                                "Audio request timed out while applying settings; check status",
-                            );
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Empty) => (),
                 }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    if let Some(mut request) = request {
+                        let _ = request.reject("Audio worker stopped");
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
+                    let cancelled = response.cancel();
+                    let mut request = request.take().expect("pending IPC request");
+                    if cancelled {
+                        audio_pending = None;
+                        let _ = request.reject("Audio request timed out");
+                    } else {
+                        // A settings write already started. Bound the IPC wait,
+                        // but serialize writes until the worker reports its result.
+                        let _ = request.reject(
+                            "Audio request timed out while applying settings; check status",
+                        );
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) => (),
             }
         }
         if let Ok(error) = listener_error_rx.try_recv() {
@@ -243,6 +246,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             if !playback.accepts(key_event.timestamp) {
                 continue;
             }
+            let pack = &resources.pack;
             let Some(samples) = pack.samples.get(key_event.key_name) else {
                 continue;
             };
@@ -275,7 +279,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
-        // Small sleep to avoid busy-spinning
         thread::sleep(std::time::Duration::from_micros(500));
     }
 }
@@ -339,7 +342,7 @@ mod tests {
     use std::path::PathBuf;
     fn switch_pack(
         config: &mut config::Config,
-        pack: &mut soundpack::SoundPack,
+        pack: &mut Arc<soundpack::SoundPack>,
         name: &str,
         roots: &[PathBuf],
         persist: impl FnOnce(&config::Config) -> Result<()>,
@@ -407,7 +410,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let old_channels = pack.channels;
         let old_rate = pack.sample_rate;
         let old_keys = pack
@@ -443,7 +446,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let mut persisted_name = None;
 
         switch_pack(

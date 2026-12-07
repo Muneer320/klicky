@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add a shared [Klicky verification skill](.agents/skills/verify-klicky/SKILL.md) with an executable offline pack-validation journey, retained evidence and a Windows desktop feature map ([#339](https://github.com/Muneer320/klicky/pull/339)).
+
 - Add optional versioned JSON for explicit update checks and compatible structured bar consumers, preserving human output and installation-owner handoff (fixes [#328](https://github.com/Muneer320/klicky/issues/328)).
 
 - Add Windows `klicky validate-pack DIRECTORY`, an offline check of a sound-pack folder that reuses the bounded loader and changes nothing ([#311](https://github.com/Muneer320/klicky/pull/311), fixes [#306](https://github.com/Muneer320/klicky/issues/306))
@@ -21,12 +23,18 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Mark post-v0.8.0 CLI status and desktop-helper update controls as Unreleased in the user guides ([#344](https://github.com/Muneer320/klicky/issues/344)).
+
+- Keep Windows tray receipt admission, confirmation deadlines, reply settlement and busy/loading derivation in one module while retaining native timers and presentation in the desktop adapter ([#342](https://github.com/Muneer320/klicky/pull/342), fixes [#338](https://github.com/Muneer320/klicky/issues/338)).
+
+- Lint website and branding JavaScript with the Cloudflare Oxlint preset in local development and relevant CI jobs ([#335](https://github.com/Muneer320/klicky/pull/335)).
+
 - Return Windows license and source-file inventory explicitly to the portable builder, retaining its existing admission and provenance checks (fixes [#329](https://github.com/Muneer320/klicky/issues/329)).
 
 - Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#325](https://github.com/Muneer320/klicky/pull/325), fixes [#318](https://github.com/Muneer320/klicky/issues/318) and [#319](https://github.com/Muneer320/klicky/issues/319)).
 
 - Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#324](https://github.com/Muneer320/klicky/pull/324), fixes [#321](https://github.com/Muneer320/klicky/issues/321)).
-- Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)).
+- Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)). Follow-up cleanup removes redundant Unix polling and Windows menu scopes ([#343](https://github.com/Muneer320/klicky/pull/343)).
 - Add the released v0.8.0 audio-output commands, the optional `[audio_output]` setting and a short Pause, mute, Stop and Quit summary to the field guide's CLI and configuration sections, and stack the four guide tables' rows on narrow screens instead of scrolling sideways ([#223](https://github.com/Muneer320/klicky/issues/223)).
 - Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).
 - Use Windows Known Folders through the existing Windows bindings to reduce dependencies while preserving data paths and update routing ([#308](https://github.com/Muneer320/klicky/pull/308), part of [#251](https://github.com/Muneer320/klicky/issues/251)).
@@ -44,6 +52,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Validate stable releases before protected APT promotion, audit the independent Windows qualification lockfile and refresh its yanked development dependency ([#269](https://github.com/Muneer320/klicky/pull/269))
 
 ### Fixed
+
+- Retain Unix sound packs until cancelled sources release their PCM, reclaim them on the settings worker, and bound pending retirement without blocking playback controls ([#341](https://github.com/Muneer320/klicky/pull/341), fixes [#337](https://github.com/Muneer320/klicky/issues/337)).
+
+- Bound Linux update ownership probes with one two-second budget, capped output and owned process cleanup; report limit failures with retry guidance instead of guessing an installation route ([#340](https://github.com/Muneer320/klicky/pull/340), fixes [#336](https://github.com/Muneer320/klicky/issues/336)).
 
 - Own the macOS supplementary media-key worker and native resources, report nonfatal setup failures, and recover from the correct timeout event (fixes [#327](https://github.com/Muneer320/klicky/issues/327)).
 
