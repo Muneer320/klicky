@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SKIP_PARTS = {".git", "target", "node_modules"}
 
 
-_LINK_OPEN = re.compile(r"\[[^\]]*\]\(")
+# Match only where a label closes, so brackets inside it cannot hide the link.
+# An odd number of backslashes escapes the "]", which then closes nothing.
+_LINK_OPEN = re.compile(r"(?<!\\)(?:\\\\)*\]\(")
 _MAX_NESTING = 32
 # HTML block tags can interrupt a paragraph; inline tags such as <em> cannot.
 _BLOCK_HTML_TAGS = (
