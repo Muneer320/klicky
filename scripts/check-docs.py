@@ -15,7 +15,11 @@ SKIP_PARTS = {".git", "target", "node_modules"}
 
 _LINK_OPEN = re.compile(r"\[[^\]]*\]\(")
 _MAX_NESTING = 32
-_BLANK_LINE = re.compile(r"\n[ \t]*\n")
+_BLOCK_BREAK = re.compile(
+    r"\n(?:[ \t]*\n| {0,3}(?:#{1,6}(?:[ \t]|$)|>|"
+    r"(?:[-+*]|1[.)])[ \t]+(?=\S)|`{3,}|~{3,}|[-=]+[ \t]*$))",
+    re.MULTILINE,
+)
 
 
 def _skip_space(text: str, i: int) -> int:
@@ -29,10 +33,10 @@ _ANGLE_STOP = re.compile(r"[>\n]")
 
 def _scan_destination(
     text: str, i: int, angle_stop: list[int] | None = None
-) -> tuple[str, int] | None:
+) -> tuple[int, int, int] | None:
     """Scan an inline link destination starting at ``i``.
 
-    Returns the destination and the index after it, or None when it is not one.
+    Returns destination bounds and the next index, or None when it is not one.
     A bare destination may hold balanced parentheses, and a backslash escapes the
     next character. The scan is linear, so unfinished links cannot stall it.
     ``angle_stop`` remembers where the last angle destination ended, so many
@@ -46,7 +50,7 @@ def _scan_destination(
             angle_stop[0] = found.start() if found else len(text)
         j = angle_stop[0]
         if j < len(text) and text[j] == ">":
-            return text[i + 1 : j], j + 1
+            return i + 1, j, j + 1
         return None
     depth = 0
     j = i
@@ -68,7 +72,7 @@ def _scan_destination(
         j += 1
     if depth != 0 or j == i:
         return None
-    return text[i:j], j
+    return i, j, j
 
 
 def _skip_title(text: str, i: int) -> int | None:
@@ -102,7 +106,7 @@ def markdown_link_destinations(text: str):
         scanned = _scan_destination(text, i, angle_stop)
         if scanned is None:
             continue
-        destination, i = scanned
+        start, end, i = scanned
         after = _skip_space(text, i)
         if after > i:
             titled = _skip_title(text, after)
@@ -110,10 +114,10 @@ def markdown_link_destinations(text: str):
                 continue
             after = _skip_space(text, titled)
         if after < len(text) and text[after] == ")":
-            # A blank line ends the paragraph, so no link continues across it.
-            if _BLANK_LINE.search(text, opening.end(), after):
+            # A title cannot consume links in a following Markdown block.
+            if _BLOCK_BREAK.search(text, opening.end(), after):
                 continue
-            yield destination
+            yield text[start:end]
             # Whatever sits inside this link, such as a quoted title, is not another link.
             position = after + 1
 
