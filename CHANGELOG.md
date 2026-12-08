@@ -53,7 +53,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Check Markdown link targets behind linked images and labels containing nested or escaped brackets, which the documentation checker skipped.
+- Check Markdown link targets behind linked images and labels containing nested or escaped brackets, which the documentation checker skipped ([#352](https://github.com/Muneer320/klicky/pull/352)).
 - Update `serde_json` to 1.0.157 in all three Rust lockfiles, including the qualification tool's exact pin, to resolve RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 ([#346](https://github.com/Muneer320/klicky/issues/346)).
 - Check inline Markdown links with balanced or escaped parentheses without truncating their destinations, and keep malformed links from hiding later targets or causing repeated suffix copies ([#273](https://github.com/Muneer320/klicky/issues/273)).
 
