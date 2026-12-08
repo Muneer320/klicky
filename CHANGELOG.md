@@ -8,7 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash`.
+- Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
 
 ### Changed
 
