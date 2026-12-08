@@ -15,10 +15,21 @@ SKIP_PARTS = {".git", "target", "node_modules"}
 
 _LINK_OPEN = re.compile(r"\[[^\]]*\]\(")
 _MAX_NESTING = 32
+# HTML block tags can interrupt a paragraph; inline tags such as <em> cannot.
+_BLOCK_HTML_TAGS = (
+    "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|"
+    "dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|"
+    "frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|"
+    "nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|"
+    "td|tfoot|th|thead|title|tr|track|ul"
+)
 _BLOCK_BREAK = re.compile(
     r"\n(?:[ \t]*\n| {0,3}(?:#{1,6}(?:[ \t]|$)|>|"
-    r"(?:[-+*]|1[.)])[ \t]+(?=\S)|`{3,}|~{3,}|[-=]+[ \t]*$))",
-    re.MULTILINE,
+    r"(?:[-+*]|1[.)])[ \t]+(?=\S)|`{3,}|~{3,}|=+[ \t]*$|"
+    r"(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$|(?:-[ \t]*){3,}$|"
+    r"<!--|<\?|(?-i:<![A-Z])|(?-i:<!\[CDATA\[)|</?(?:script|pre|style|textarea)(?:[ \t>]|$)|"
+    rf"</?(?:{_BLOCK_HTML_TAGS})(?:[ \t]|/?>|$)))",
+    re.MULTILINE | re.IGNORECASE,
 )
 
 
