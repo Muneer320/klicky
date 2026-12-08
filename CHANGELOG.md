@@ -23,7 +23,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Link Linux tray/bar setup, shared bar-client maintenance and AUR preparation from the documentation index ([#256](https://github.com/Muneer320/klicky/issues/256)).
+- Link Linux tray/bar setup, shared bar-client maintenance and AUR preparation from the documentation index, and document the full helper-icon export sequence ([#256](https://github.com/Muneer320/klicky/issues/256)).
 
 - Mark post-v0.8.0 CLI status and desktop-helper update controls as Unreleased in the user guides ([#344](https://github.com/Muneer320/klicky/issues/344)).
 
