@@ -23,6 +23,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Link Linux tray/bar setup, shared bar-client maintenance and AUR preparation from the documentation index, and document the full helper-icon export sequence ([#256](https://github.com/Muneer320/klicky/issues/256)).
+
 - Mark post-v0.8.0 CLI status and desktop-helper update controls as Unreleased in the user guides ([#344](https://github.com/Muneer320/klicky/issues/344)).
 
 - Keep Windows tray receipt admission, confirmation deadlines, reply settlement and busy/loading derivation in one module while retaining native timers and presentation in the desktop adapter ([#342](https://github.com/Muneer320/klicky/pull/342), fixes [#338](https://github.com/Muneer320/klicky/issues/338)).
@@ -54,6 +56,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Check Markdown link targets behind linked images and labels containing nested or escaped brackets, which the documentation checker skipped ([#352](https://github.com/Muneer320/klicky/pull/352)).
+- Preserve LF bytes for SVG branding sources in Windows checkouts so helper-icon provenance hashes match the committed artwork ([#254](https://github.com/Muneer320/klicky/issues/254)).
+
 - Update `serde_json` to 1.0.157 in all three Rust lockfiles, including the qualification tool's exact pin, to resolve RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 ([#346](https://github.com/Muneer320/klicky/issues/346)).
 - Check inline Markdown links with balanced or escaped parentheses without truncating their destinations, and keep malformed links from hiding later targets or causing repeated suffix copies ([#273](https://github.com/Muneer320/klicky/issues/273)).
 
