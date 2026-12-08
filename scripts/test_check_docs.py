@@ -211,6 +211,15 @@ class MarkdownLinkTests(unittest.TestCase):
     def test_escaped_closing_bracket_label_end_is_not_a_link(self):
         self.assertEqual(self.errors_for("[not a label\\](gone.md)"), [])
 
+    def test_stray_label_end_cannot_hide_a_link_in_its_title(self):
+        self.write("guide.md")
+        for before in ("see ", "[done] see ", "an open [ bracket\n\nsee "):
+            self.assertEqual(
+                self.errors_for(before + '](guide.md "[Gone](gone.md)")'),
+                ["broken link: README.md -> gone.md"],
+                before,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
