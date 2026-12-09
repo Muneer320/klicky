@@ -109,40 +109,60 @@ revealFragment();
 window.addEventListener("hashchange", revealFragment);
 
 const copyStatus = document.getElementById("copy-status");
+let announcementTimer;
+let latestCopy = 0;
+
+const announceCopy = (message, request) => {
+  if (!copyStatus || request !== latestCopy) {
+    return;
+  }
+  window.clearTimeout(announcementTimer);
+  copyStatus.textContent = "";
+  // Give repeated messages a distinct live-region update.
+  announcementTimer = window.setTimeout(() => {
+    if (request === latestCopy) {
+      copyStatus.textContent = message;
+    }
+  }, 60);
+};
+
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
-  const copyCommand = async () => {
+  let labelTimer;
+  const command = button.getAttribute("aria-label")?.replace(/^Copy\s+/i, "") || "Command";
+  const copyCommand = async (request) => {
     const code = document.getElementById(button.dataset.copy);
     if (!code) {
       return;
     }
     try {
       await navigator.clipboard.writeText(code.textContent.trim());
-      button.textContent = "Copied";
-      if (copyStatus) {
-        copyStatus.textContent = "Command copied.";
+      if (request !== latestCopy) {
+        return;
       }
+      button.textContent = "Copied";
+      announceCopy(`${command} copied.`, request);
     } catch {
+      if (request !== latestCopy) {
+        return;
+      }
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(code);
       selection.removeAllRanges();
       selection.addRange(range);
       button.textContent = "Select & copy";
-      if (copyStatus) {
-        copyStatus.textContent =
-          "Command selected. Use your browser's Copy command.";
-      }
+      announceCopy(`${command} selected. Use your browser's Copy command.`, request);
     }
-    window.setTimeout(() => {
+    window.clearTimeout(labelTimer);
+    labelTimer = window.setTimeout(() => {
       button.textContent = "Copy";
     }, 2200);
   };
   button.addEventListener("click", () => {
-    copyCommand().catch(() => {
-      if (copyStatus) {
-        copyStatus.textContent = "Copy unavailable. Select the command manually.";
-      }
+    const request = ++latestCopy;
+    copyCommand(request).catch(() => {
+      announceCopy("Copy unavailable. Select the command manually.", request);
     });
   });
 }
