@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Name the command in website copy feedback and announce repeated copies without moving focus ([#364](https://github.com/Muneer320/klicky/issues/364)).
+
 - Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
 
 ### Changed
