@@ -179,6 +179,22 @@ def check_site(site: Path):
                     shown += group["shown"]
                 assert set(expected) <= set(shown), (expected, shown)
 
+            def check_os_hint(page, name):
+                hint = page.locator("#os-hint").inner_text()
+                assert hint.startswith(f"{name} selected."), hint
+
+            # Use a consistent platform to verify detection even when CI runs on Linux.
+            page.add_init_script('Object.defineProperty(navigator, "userAgentData", {value: {platform: "Windows"}})')
+            assert page.goto(url).status == 200
+            check_tabs(page, ["os-windows", "windows-store"])
+            check_os_hint(page, "Windows")
+            page.locator("#os-linux-tab").click()
+            check_tabs(page, ["os-linux", "linux-command"])
+            check_os_hint(page, "Linux")
+            page.keyboard.press("ArrowRight")
+            check_tabs(page, ["os-macos", "macos-command"])
+            check_os_hint(page, "macOS")
+
             targets = {
                 "macos-homebrew": ["macos-homebrew", "os-macos"],
                 "windows-scoop": ["os-windows", "windows-scoop"],
@@ -191,6 +207,8 @@ def check_site(site: Path):
                     assert page.goto(url + "guide.html").status == 200
                     assert page.goto(f"{url}#{fragment}").status == 200
                     check_tabs(page, expected)
+                    os_panel = next(panel for panel in expected if panel.startswith("os-"))
+                    check_os_hint(page, page.locator(f"#{os_panel}-tab").inner_text())
                     assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
                 set_hash(page, "windows-scoop")
                 check_tabs(page, ["os-windows", "windows-scoop"])
@@ -208,6 +226,10 @@ def check_site(site: Path):
                 page.keyboard.press("ArrowRight")
                 assert page.locator("#os-macos-tab").get_attribute("aria-selected") == "true"
                 print(f"PASS {width}px: install links select nested tabs, Back/Forward, other anchors")
+            assert page.goto(f"http://127.0.0.1:{server.server_port}/#windows-scoop").status == 200
+            check_tabs(page, ["os-windows", "windows-scoop"])
+            check_os_hint(page, "Windows")
+            page.locator("#install").screenshot(path=str(output / "install-hint-windows-scoop.png"))
             page.emulate_media(reduced_motion="no-preference")
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto(url)
