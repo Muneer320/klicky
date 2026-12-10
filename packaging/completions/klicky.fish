@@ -86,7 +86,14 @@ complete -c klicky -n '__fish_klicky_using update' -l check -d 'Check without op
 complete -c klicky -n '__fish_klicky_using update; and contains -- --check (commandline -opc); and not contains -- --yes (commandline -opc)' -l json -d 'Print structured update check'
 complete -c klicky -n '__fish_klicky_using update; and not contains -- --json (commandline -opc)' -l yes -d 'Accept the update handoff without prompting'
 # Handle separate values explicitly instead of Fish's flag-shaped-ID heuristic.
-set -l unix_backends 'core-audio pipe-wire pulse-audio alsa'
-complete -c klicky -n __fish_klicky_select_option -l backend -a $unix_backends -d 'Unix audio backend'
-complete -c klicky -n '__fish_klicky_expects --backend' -a $unix_backends -d 'Unix audio backend'
+# Determine the platform once when loading, without querying audio devices.
+set -l unix_backends
+switch (uname -s)
+    case Linux
+        set unix_backends pulse-audio
+    case Darwin
+        set unix_backends core-audio
+end
+complete -c klicky -n __fish_klicky_select_option -l backend -a "$unix_backends" -d 'Unix audio backend'
+complete -c klicky -n '__fish_klicky_expects --backend' -a "$unix_backends" -d 'Unix audio backend'
 complete -c klicky -n __fish_klicky_select_option -l id -d 'Opaque output ID from audio outputs'

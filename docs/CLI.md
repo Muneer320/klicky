@@ -24,6 +24,8 @@ Completions offer the Unix commands, nested commands and their flags. They do no
 run Klicky, discover devices, read your packs, change settings or contact the
 network. Type pack names, volume values and device IDs yourself. Windows uses a
 different CLI and is not covered by this file.
+The file checks the OS once when loaded: backend suggestions are `pulse-audio`
+on Linux (including PipeWire's PulseAudio interface) and `core-audio` on macOS.
 
 To remove the installed copy, run
 `rm ~/.config/fish/completions/klicky.fish` (adjust for `XDG_CONFIG_HOME` if set),
