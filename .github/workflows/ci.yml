@@ -156,9 +156,9 @@ jobs:
         run: test "$SCOPE_RESULT" = success
       - uses: actions/checkout@v7
         if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
-      - name: Install shell linter
+      - name: Install shell linters
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck fish
       - name: Install Linux dependencies
         if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
         run: sudo apt-get install -y libasound2-dev libpulse-dev
@@ -205,6 +205,7 @@ jobs:
         run: |
           for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
           shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
+          fish -n packaging/completions/klicky.fish
       - name: Check macOS menu bar helper
         if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'
         run: |
