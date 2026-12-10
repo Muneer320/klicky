@@ -6,6 +6,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
+
 ### Fixed
 
 - Name the command in website copy feedback and announce repeated copies without moving focus ([#364](https://github.com/Muneer320/klicky/issues/364)).
