@@ -12,6 +12,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
 
+- Include the affected sound pack directory in Unix pack-listing errors while preserving the original filesystem error ([#365](https://github.com/Muneer320/klicky/issues/365)).
+
 ### Changed
 
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
