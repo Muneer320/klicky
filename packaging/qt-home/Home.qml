@@ -79,6 +79,7 @@ ApplicationWindow {
     component ActionButton: Button {
         id: action
         property bool primary: false
+        opacity: enabled ? 1 : 0.45
         implicitHeight: 40
         horizontalPadding: 14
         font.bold: true
@@ -86,7 +87,6 @@ ApplicationWindow {
             text: action.text
             font: action.font
             color: action.enabled && action.primary ? (window.lightAppearance ? "#fff8ff" : "#292035") : window.ink
-            opacity: action.enabled ? 1 : 0.45
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -421,7 +421,6 @@ ApplicationWindow {
                                 border.color: parent.visualFocus ? "#fff7ef" : "transparent"
                             }
                             enabled: window.canPreview
-                            opacity: enabled ? 1 : 0.45
                             onClicked: window.preview(window.selectedPack.id)
                         }
                         Label {

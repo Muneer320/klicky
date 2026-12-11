@@ -23,12 +23,9 @@ Item {
         }
 
         notice = ""
-        const endpoint = controller.previewEndpoint
-        if (route !== endpoint) {
-            // Older Qt versions keep the existing audio sink when audioDevice changes.
-            sink.active = false
-            route = endpoint
-        }
+        // A reconnected device can retain its ID but require a new audio sink.
+        sink.active = false
+        route = controller.previewEndpoint
         sink.active = true
         sink.item.audioDevice = device
         sink.item.volume = percent / 100
