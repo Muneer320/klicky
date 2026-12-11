@@ -385,7 +385,8 @@ Ui.Panel {
             visible: root.engine.updateHandoffInFlight || root.engine.updateHandoffError.length > 0 || root.engine.updateHandoffResult.length > 0
             text: root.engine.updateHandoffInFlight ? strings.t("update.launching")
                 : root.engine.updateHandoffResult ? strings.t(root.engine.updateHandoffResult)
-                : root.engine.updateHandoffError
+                : root.engine.updateHandoffError === "update.launchFailed"
+                    ? strings.t("update.launchFailed") : root.engine.updateHandoffError
             color: root.engine.updateHandoffError.length ? Commons.Color.urgent : root.foreground
             font.pixelSize: Commons.Style.font.caption
             onHeightChanged: Qt.callLater(root.reveal, updateButton, updateHandoffFeedback)
