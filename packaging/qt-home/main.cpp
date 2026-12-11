@@ -1,3 +1,4 @@
+#include <QAudioDevice>
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -5,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMediaDevices>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -28,6 +30,7 @@ class Home : public QObject {
     Q_PROPERTY(bool canChooseOutput MEMBER canChooseOutput NOTIFY changed)
     Q_PROPERTY(QVariantList outputs MEMBER outputs NOTIFY changed)
     Q_PROPERTY(QString outputKey MEMBER outputKey NOTIFY changed)
+    Q_PROPERTY(QString previewEndpoint MEMBER previewEndpoint NOTIFY changed)
     Q_PROPERTY(int volume MEMBER volume NOTIFY changed)
 public:
     explicit Home(QString executable) : executable(std::move(executable)) {
@@ -49,6 +52,15 @@ public:
             args->flags |= 0x08000000;
         });
 #endif
+    }
+
+    Q_INVOKABLE QVariant previewDevice() const {
+        if (previewEndpoint.isEmpty() || writing) return {};
+        const auto id = previewEndpoint.toUtf8();
+        for (const auto &device : QMediaDevices::audioOutputs()) {
+            if (device.id() == id) return QVariant::fromValue(device);
+        }
+        return {};
     }
 
 public slots:
@@ -117,6 +129,7 @@ private:
     bool canChooseOutput = false, outputsRequested = false;
     QVariantList outputs = {QVariantMap{{"name", tr("System default")}, {"key", QString()}}};
     QString outputKey;
+    QString previewEndpoint;
     QString lastOutput;
     int volume = 0;
     int previousAudibleVolume = 55;
@@ -163,6 +176,7 @@ private:
         pending.clear();
         playback = tr("Engine state unavailable");
         outputAvailable = false;
+        previewEndpoint.clear();
         canRetry = false;
         canChooseOutput = false;
         outputsRequested = false;
@@ -257,7 +271,12 @@ private:
                     ? policy["backend"].toString() + ":" + policy["id"].toString() : QString();
         playback = paused ? tr("Paused") : level.toDouble() == 0 ? tr("Muted") : tr("Playback enabled");
         pack = snapshot["sound_pack"].toString();
-        const auto endpoint = data["active"].toObject()["name"].toString();
+        const auto active = data["active"].toObject();
+        const auto endpoint = active["name"].toString();
+#ifdef Q_OS_WIN
+        previewEndpoint = outputAvailable && active["backend"] == "wasapi"
+                          ? active["id"].toString() : QString();
+#endif
         if (outputAvailable) {
             output = endpoint.isEmpty() ? tr("Available. Device name unavailable.") : endpoint;
             lastOutput = output;

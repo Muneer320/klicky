@@ -11,7 +11,7 @@ cmake --build build/qt-home --config Release
 
 Run the resulting `klicky-home` executable with `klicky` on PATH, or pass `--cli` with the absolute path to the installed CLI. Windows developer builds can use the Qt environment to load the matching Qt libraries and QML modules.
 
-Pack previews use short clips from the published prototype, converted to PCM WAV for Qt SoundEffect. They play on the system output at the confirmed volume, or at the prototype’s 55% default when the engine is unavailable. Choosing an output changes Klicky’s engine route. The preview does not start the engine or request keyboard access.
+Pack previews use short clips from the published prototype, converted to PCM WAV for Qt SoundEffect. On Windows, previews use the engine-confirmed WASAPI endpoint and confirmed volume. Preview requires a confirmed endpoint and is unavailable on platforms where an exact device match is unverified. The preview does not start the engine or request keyboard access.
 
 The window refreshes state while visible. Playback controls become available after the engine confirms its state. A failed or timed-out write triggers a fresh read before another change can be sent. Closing the window ends its queries while leaving the existing engine running.
 

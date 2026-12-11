@@ -31,10 +31,13 @@ ApplicationWindow {
         return previewPack === id && previewLoader.item && previewLoader.item.playing
     }
 
+    readonly property bool canPreview: home.previewEndpoint !== "" && !home.writing
+
     function preview(id) {
+        if (!canPreview) return
         previewPack = id
         if (previewLoader.item)
-            previewLoader.item.playPack(id, home.confirmed ? home.volume : 55)
+            previewLoader.item.playPack(id, home.volume)
         else
             previewLoader.active = true
     }
@@ -44,7 +47,10 @@ ApplicationWindow {
         active: false
         asynchronous: true
         source: "qrc:/PreviewPlayer.qml"
-        onLoaded: item.playPack(window.previewPack, home.confirmed ? home.volume : 55)
+        onLoaded: {
+            item.controller = home
+            if (window.canPreview) item.playPack(window.previewPack, home.volume)
+        }
     }
     color: lightAppearance ? "#fcf7f1" : "#1d1b22"
     palette.text: ink
@@ -68,7 +74,7 @@ ApplicationWindow {
                                          : (lightAppearance ? "#954411" : "#ffc692")
     FontLoader { id: nunito; source: "qrc:/Nunito.ttf" }
     readonly property bool canControl: home.confirmed && !home.writing
-    onVisibilityChanged: home.setVisible(visible && visibility !== Window.Minimized)
+    onVisibilityChanged: home.setVisible(window.visible && window.visibility !== Window.Minimized)
 
     component ActionButton: Button {
         id: action
@@ -138,6 +144,7 @@ ApplicationWindow {
             ActionButton {
                 text: window.previewPlaying(card.pack.id) ? qsTr("Playing") : qsTr("Preview")
                 Accessible.name: qsTr("Preview %1").arg(card.pack.name)
+                enabled: window.canPreview
                 onClicked: window.preview(card.pack.id)
             }
         }
@@ -413,13 +420,16 @@ ApplicationWindow {
                                 color: parent.down ? "#ddc3ff" : "#f2dbff"
                                 border.color: parent.visualFocus ? "#fff7ef" : "transparent"
                             }
+                            enabled: window.canPreview
                             onClicked: window.preview(window.selectedPack.id)
                         }
                         Label {
                             Layout.fillWidth: true
                             visible: Boolean(window.selectedPack) || previewLoader.status === Loader.Error
                             text: previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.")
-                                  : qsTr("Previews follow Volume and play through your system output.")
+                                  : previewLoader.item && previewLoader.item.notice ? previewLoader.item.notice
+                                  : window.canPreview ? qsTr("Previews follow Volume and play through Klicky’s confirmed output.")
+                                  : qsTr("Preview needs a confirmed Klicky output.")
                             color: "#f3e5f4"
                             font.pixelSize: 12
                             wrapMode: Text.WordWrap

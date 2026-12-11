@@ -14,6 +14,6 @@ qt_add_resources(klicky-home previews PREFIX "/" FILES
     samples/cherrymx-blue-abs.wav samples/cherrymx-black-abs.wav)
 qt_add_resources(klicky-home artwork PREFIX "/" BASE ../../assets/branding
     FILES ../../assets/branding/mascot-resting.png)
-target_link_libraries(klicky-home PRIVATE Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(klicky-home PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia)
 install(FILES ../../LICENSE NUNITO-OFL.txt DESTINATION share/licenses/klicky-home)
 install(TARGETS klicky-home RUNTIME DESTINATION bin)
