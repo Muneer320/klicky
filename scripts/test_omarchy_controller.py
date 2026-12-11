@@ -289,11 +289,17 @@ Item {
             self.assertNotEqual(duplicate.returncode, 0)
             self.assertIn("already open", duplicate.stderr)
 
-            time.sleep(1.6)
-            retry = subprocess.run(
-                [sys.executable, str(helper), "--launch", str(cli)],
-                env=env, text=True, capture_output=True, timeout=8,
-            )
+            retry_deadline = time.monotonic() + 5
+            retry = None
+            while time.monotonic() < retry_deadline:
+                retry = subprocess.run(
+                    [sys.executable, str(helper), "--launch", str(cli)],
+                    env=env, text=True, capture_output=True, timeout=8,
+                )
+                if retry.returncode == 0 or "already open" not in retry.stderr:
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(retry, "retry was not attempted")
             self.assertEqual(retry.returncode, 0, retry.stderr)
 
     def test_interactive_updater_finishes_signal_cleanup_before_reporting(self):
@@ -335,10 +341,13 @@ Item {
                 env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             deadline = time.monotonic() + 5
-            while not process_info.exists() and time.monotonic() < deadline:
-                time.sleep(0.02)
-            self.assertTrue(process_info.exists(), "interactive updater did not start")
-            process = json.loads(process_info.read_text())
+            process = None
+            while process is None and time.monotonic() < deadline:
+                try:
+                    process = json.loads(process_info.read_text())
+                except (OSError, json.JSONDecodeError):
+                    time.sleep(0.02)
+            self.assertIsNotNone(process, "interactive updater did not publish valid process info")
             os.killpg(process["pgid"], signal.SIGINT)
             _stdout, stderr = supervisor.communicate(timeout=8)
             self.assertNotEqual(supervisor.returncode, 0)
