@@ -8,7 +8,8 @@ On first setup, choose **Left side**, **Right side**, **Left of clock** or **Rig
 
 - Omarchy 4.5/Quattro with its Quickshell bar and native plugin support.
 - Klicky 0.6.0 or later with `klicky status --json` schema 1, `pause`, `resume` and `service autostart` commands, plus its user systemd service.
-- Bash, GNU coreutils (`timeout`) and util-linux (`flock`), included in Omarchy.
+- Bash, GNU coreutils (`timeout`), util-linux (`flock`) and Python 3, included in Omarchy.
+- A desktop terminal launcher: `xdg-terminal-exec` is preferred; `x-terminal-emulator -e` is used only when the preferred launcher is unavailable.
 
 Klicky v0.5.0 does **not** provide these Unix control APIs. The plugin is published separately from the engine. Installing the plugin does not install the engine, change input permissions or enable playback automatically.
 
@@ -99,5 +100,7 @@ omarchy plugin remove io.github.muneer320.klicky-bar
 This uses Omarchy's own confirmation/removal flow and preserves the engine and sound settings. Restore the legacy layout if needed.
 
 The existing legacy Omarchy toggle remains available through `scripts/install-omarchy-toggle.sh`. Use one integration at a time; removing a bar widget preserves the engine, configuration and other bar modules.
+
+**Check for updates** remains read-only. Select **Update** to open the configured Klicky CLI's existing `klicky update` flow in a visible terminal. Review its installation-channel guidance and confirm there yourself; the bar never adds `--yes` or installs in the background. The handoff passes the executable as a separate argument, resolves relative paths, and tracks the updater independently of the terminal launcher. It is packaged with the plugin and does not require the optional Linux tray helper. A second handoff is blocked while one is active.
 
 Update checks prefer `update --check --json` and preserve compatibility with a CLI that explicitly rejects `--json`; malformed results, failures and timeouts do not repeat a check. See the [structured check contract](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#structured-update-check).
