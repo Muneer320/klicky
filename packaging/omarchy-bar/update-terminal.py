@@ -163,18 +163,24 @@ def confirm(socket_value, cli_value):
             lock = receive_lock_descriptor(connection)
             connection.settimeout(None)
             previous_handlers = {}
+            pending_signals = []
 
-            # The terminal sends Ctrl+C to the foreground process group. Let
-            # the updater receive it and perform its own cleanup, while this
-            # supervisor records the signal without raising KeyboardInterrupt.
-            def remember_signal(_signum, _frame):
-                return None
+            # The terminal sends Ctrl+C to the foreground process group. Record
+            # signals here so a signal arriving during Popen is not lost; once
+            # the updater exists, forward any pending signal to its process.
+            def remember_signal(signum, _frame):
+                pending_signals.append(signum)
 
             try:
                 for signum in (signal.SIGINT, signal.SIGTERM):
                     previous_handlers[signum] = signal.signal(signum, remember_signal)
                 try:
                     process = subprocess.Popen([cli, "update"], close_fds=True)
+                    for signum in pending_signals:
+                        try:
+                            process.send_signal(signum)
+                        except ProcessLookupError:
+                            pass
                     code = process.wait()
                 except OSError as error:
                     print(f"Could not run Klicky update: {error}", file=sys.stderr)
