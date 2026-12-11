@@ -7,26 +7,39 @@ on:
       - CONTRIBUTORS.md
       - scripts/sync-contributor-avatars.py
       - .github/workflows/contributor-avatars.yml
+  pull_request:
+    paths:
+      - CONTRIBUTORS.md
+      - scripts/sync-contributor-avatars.py
+      - scripts/test_contributor_avatars.py
+      - .github/workflows/contributor-avatars.yml
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: contributor-avatar-sync
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
   sync:
+    if: github.event_name != 'pull_request'
+    needs: test
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
           ref: master
-      - name: Test generator
-        run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
       - name: Generate avatars
         run: python3 -B scripts/sync-contributor-avatars.py
       - name: Open or refresh synchronization PR
