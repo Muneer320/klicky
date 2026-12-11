@@ -149,15 +149,15 @@ First separate the tray controller from the audio engine:
 ```sh
 klicky status
 pgrep -a klicky-tray
-gnome-extensions list --enabled
+gnome-extensions list
 gnome-shell --version
 ```
 
 - If `klicky status` reports the engine stopped, start it for this session with `klicky service start`. A missing icon does not itself mean the engine stopped.
-- If `klicky-tray` is absent, launch **Klicky controls** from the application menu or start the helper using the command shown in the [Linux tray guide](LINUX_TRAY.md#build-and-install).
+- If `klicky-tray` is absent, launch **Klicky controls** from the application menu if installed. To install the optional helper, follow the [Linux tray guide](LINUX_TRAY.md#build-and-install), then launch it from that menu; installation does not start it. For a visible terminal session, run the installed helper directly: `~/.local/bin/klicky-tray --cli "/absolute/path/to/klicky"` (replace the CLI path with the executable used by your installation).
 - If the helper is running but its icon is absent, check whether the GNOME session has an enabled, compatible **AppIndicator and KStatusNotifierItem Support** extension. Your distribution may already package or enable one; check its GNOME integration documentation before installing anything.
 - If the extension is missing, disabled or marked incompatible, follow your distribution's supported extension installation/update instructions only if you choose to. Compare its supported GNOME versions with `gnome-shell --version`, then sign out and back in if the extension requires a session restart.
-- If the icon appears but the menu does not open or actions do not update, reopen the helper and inspect its terminal output. Check the engine separately with `klicky status`; a visible icon is not proof that the engine is responsive.
+- If the icon appears but the menu does not open or actions do not update, launch the helper from a terminal using the direct-run command above and inspect its output. The application-menu launcher uses `Terminal=false`, so it does not show terminal output. Check the engine separately with `klicky status`; a visible icon is not proof that the engine is responsive.
 
 Do not install a GNOME extension or rewrite GNOME settings as an automatic troubleshooting step. The shared helper has not been qualified on every GNOME release or extension version. See the [GNOME validation checklist](LINUX_TRAY.md#gnome-shell) and report the distribution, GNOME Shell version, session type, extension/version and helper version when asking for support.
 
