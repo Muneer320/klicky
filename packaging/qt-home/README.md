@@ -1,6 +1,6 @@
 # Optional Qt Home window
 
-The standalone window displays confirmed Klicky playback and output state and offers Pause, Resume and volume. It uses the existing CLI for each request. Open the window after starting Klicky through its usual desktop or service controls.
+The standalone window displays confirmed Klicky playback and output state and offers Pause, Resume, Mute and volume. When the engine reports an unavailable output and supports retry, Home offers Retry output while keeping manual Pause independent. It uses the existing CLI for each request. Open the window after starting Klicky through its usual desktop or service controls.
 
 Build with a C++17 compiler, CMake 3.21 or later and Qt 6.4 or later with Qt Quick and Qt Quick Controls 2:
 

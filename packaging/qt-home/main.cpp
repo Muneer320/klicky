@@ -21,6 +21,8 @@ class Home : public QObject {
     Q_PROPERTY(bool confirmed MEMBER confirmed NOTIFY changed)
     Q_PROPERTY(bool paused MEMBER paused NOTIFY changed)
     Q_PROPERTY(bool writing MEMBER writing NOTIFY changed)
+    Q_PROPERTY(bool outputAvailable MEMBER outputAvailable NOTIFY changed)
+    Q_PROPERTY(bool canRetry MEMBER canRetry NOTIFY changed)
     Q_PROPERTY(int volume MEMBER volume NOTIFY changed)
 public:
     explicit Home(QString executable) : executable(std::move(executable)) {
@@ -62,6 +64,14 @@ public slots:
         if (confirmed) request({paused ? "resume" : "pause"});
     }
 
+    void retryOutput() {
+        if (confirmed && canRetry && !outputAvailable) request({"audio", "retry"});
+    }
+
+    void toggleMute() {
+        setVolume(volume == 0 ? previousAudibleVolume : 0);
+    }
+
     void setVolume(int value) {
         if (confirmed && value >= 0 && value <= 100)
             request({"volume", QString::number(value / 100.0, 'f', 2)});
@@ -78,7 +88,10 @@ private:
     QString pack;
     QString notice;
     bool confirmed = false, paused = false, writing = false;
+    bool outputAvailable = false, canRetry = false;
+    QString lastOutput;
     int volume = 0;
+    int previousAudibleVolume = 55;
     QString executable;
     QProcess process;
     QTimer timeout, poll;
@@ -121,7 +134,10 @@ private:
         writing = false;
         pending.clear();
         playback = tr("Engine state unavailable");
-        output = tr("Output unconfirmed");
+        outputAvailable = false;
+        canRetry = false;
+        output = lastOutput.isEmpty() ? tr("Output unconfirmed")
+                                     : tr("Last confirmed: %1").arg(lastOutput);
         pack.clear();
         notice = writeFailure.isEmpty() ? reason : writeFailure + " " + reason;
         writeFailure.clear();
@@ -180,16 +196,23 @@ private:
 #endif
         paused = pausedValue.toBool();
         volume = qRound(level.toDouble() * 100);
+        if (volume > 0) previousAudibleVolume = volume;
+        outputAvailable = availability == "available";
+        canRetry = data["can_retry"].toBool();
         playback = paused ? tr("Paused") : level.toDouble() == 0 ? tr("Muted") : tr("Playback enabled");
         pack = snapshot["sound_pack"].toString();
         const auto endpoint = data["active"].toObject()["name"].toString();
-        if (availability == "available")
+        if (outputAvailable) {
             output = endpoint.isEmpty() ? tr("Available. Device name unavailable.") : endpoint;
+            lastOutput = output;
+        }
         else if (availability == "recovering" || availability == "initializing")
             output = tr("Waiting for output");
         else
             output = availability == "inactive" ? tr("Output inactive") : tr("Selected output unavailable");
         if (policy["mode"] == "system_default") output += tr(" · Follow system default");
+        if (!outputAvailable && !lastOutput.isEmpty())
+            output += "\n" + tr("Last confirmed: %1").arg(lastOutput);
         confirmed = true;
         if (!pending.isEmpty()) {
             sendPending();

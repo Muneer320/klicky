@@ -10,12 +10,21 @@ ApplicationWindow {
     minimumHeight: 420
     visible: true
     title: qsTr("Klicky Home")
-    color: "#1d1b22"
-    readonly property color ink: "#faf3ee"
-    readonly property color muted: "#c5b9cf"
+    property bool lightAppearance: false
+    color: lightAppearance ? "#faf6fc" : "#1d1b22"
+    font.family: nunito.name
+    font.pixelSize: 15
+    readonly property color ink: lightAppearance ? "#30223a" : "#faf3ee"
+    readonly property color muted: lightAppearance ? "#665575" : "#c5b9cf"
+    readonly property color panel: lightAppearance ? "#f2eaf6" : "#252129"
+    readonly property color hover: lightAppearance ? "#e9daef" : "#392d43"
     readonly property color accent: "#dfc1fa"
-    readonly property color line: "#3c3443"
-    readonly property color statusColor: home.confirmed ? "#b8dec1" : "#ffc692"
+    readonly property color line: lightAppearance ? "#dacde3" : "#3c3443"
+    readonly property color focusRing: lightAppearance ? "#633481" : "#fff3fa"
+    readonly property color statusColor: home.outputAvailable
+                                         ? (lightAppearance ? "#326543" : "#b8dec1")
+                                         : (lightAppearance ? "#954411" : "#ffc692")
+    FontLoader { id: nunito; source: "qrc:/Nunito.ttf" }
     readonly property bool canControl: home.confirmed && !home.writing
     onVisibilityChanged: home.setVisible(visible && visibility !== Window.Minimized)
 
@@ -37,14 +46,14 @@ ApplicationWindow {
             radius: 10
             color: action.primary && action.enabled
                    ? (action.down ? "#c6a3e7" : window.accent)
-                   : (action.hovered ? "#392d43" : "#252129")
-            border.color: action.visualFocus ? "#fff3fa" : window.line
+                   : (action.hovered ? window.hover : window.panel)
+            border.color: action.visualFocus ? window.focusRing : window.line
             border.width: action.visualFocus ? 2 : 1
         }
     }
 
     header: Rectangle {
-        implicitHeight: 58
+        implicitHeight: 49
         color: window.color
         Rectangle {
             anchors.bottom: parent.bottom
@@ -76,6 +85,11 @@ ApplicationWindow {
                 text: qsTr("Refresh status")
                 onClicked: home.refresh()
             }
+            ActionButton {
+                text: "◐"
+                Accessible.name: window.lightAppearance ? qsTr("Use dark appearance") : qsTr("Use light appearance")
+                onClicked: window.lightAppearance = !window.lightAppearance
+            }
         }
     }
 
@@ -89,32 +103,61 @@ ApplicationWindow {
         ColumnLayout {
             id: body
             x: 24
-            y: 22
+            y: 16
             width: scroll.availableWidth - 48
             spacing: 16
 
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 3
-                Label {
-                    text: qsTr("Home")
-                    color: window.ink
-                    font.pixelSize: 36
-                    font.bold: true
-                    Accessible.role: Accessible.Heading
-                }
-                Label {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: qsTr("Your sound, playback and output.")
-                    color: window.muted
-                    wrapMode: Text.WordWrap
+                    spacing: 2
+                    Label {
+                        text: qsTr("Home")
+                        color: window.ink
+                        font.pixelSize: 36
+                        font.weight: Font.Black
+                        Accessible.role: Accessible.Heading
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Your sound, playback and output.")
+                        color: window.muted
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Rectangle {
+                    implicitWidth: status.implicitWidth + 32
+                    implicitHeight: 28
+                    radius: height / 2
+                    color: "transparent"
+                    border.color: window.line
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 7
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: window.statusColor
+                        }
+                        Label {
+                            id: status
+                            text: home.confirmed && !home.outputAvailable ? qsTr("Output unavailable") : home.playback
+                            color: window.statusColor
+                            font.pixelSize: 12
+                            font.weight: Font.ExtraBold
+                            Accessible.name: text
+                        }
+                    }
                 }
             }
 
             GridLayout {
                 id: panels
                 Layout.fillWidth: true
-                columns: body.width >= 620 ? 2 : 1
+                columns: window.width > 710 ? 2 : 1
                 columnSpacing: 16
                 rowSpacing: 16
 
@@ -162,13 +205,20 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: home.pack || qsTr("Sound pack unconfirmed")
-                            color: window.ink
-                            font.pixelSize: panels.columns === 2 ? 40 : 30
-                            font.bold: true
+                            text: home.pack === "eg-oreo" ? qsTr("Oreo") : home.pack || qsTr("Sound pack unconfirmed")
+                            color: "#fff7ef"
+                            font.pixelSize: panels.columns === 2 ? 42 : 32
+                            font.weight: Font.Black
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.Heading
                             Accessible.name: qsTr("Sound pack: %1").arg(text)
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: home.pack === "eg-oreo"
+                            text: qsTr("A rounded tap with a soft return.")
+                            color: "#f3e5f4"
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
@@ -176,13 +226,13 @@ ApplicationWindow {
                 Frame {
                     id: controls
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 250
+                    Layout.preferredWidth: 222
                     Layout.alignment: Qt.AlignTop
                     Layout.minimumHeight: panels.columns === 2 ? 346 : 0
-                    padding: 16
+                    padding: 12
                     background: Rectangle {
                         radius: 16
-                        color: "#252129"
+                        color: window.panel
                         border.color: window.line
                     }
                     contentItem: ColumnLayout {
@@ -196,17 +246,31 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: home.playback
-                            color: window.statusColor
+                            text: !home.confirmed ? qsTr("Refresh status before using playback controls.")
+                                  : !home.outputAvailable ? qsTr("Keyboard playback is waiting for an audio output.")
+                                  : home.paused ? qsTr("Keyboard playback is paused.")
+                                  : home.volume === 0 ? qsTr("Keyboard playback is muted.")
+                                  : qsTr("Keyboard playback is enabled.")
+                            color: window.muted
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
-                        ActionButton {
+                        RowLayout {
                             Layout.fillWidth: true
-                            primary: true
-                            text: home.paused ? qsTr("Resume") : qsTr("Pause")
-                            enabled: window.canControl
-                            onClicked: home.togglePause()
+                            spacing: 7
+                            ActionButton {
+                                Layout.fillWidth: true
+                                primary: home.outputAvailable
+                                text: home.paused ? qsTr("Resume") : qsTr("Pause")
+                                enabled: window.canControl && (!home.paused || home.outputAvailable)
+                                onClicked: home.togglePause()
+                            }
+                            ActionButton {
+                                Layout.fillWidth: true
+                                text: home.confirmed && home.volume === 0 ? qsTr("Unmute") : qsTr("Mute")
+                                enabled: window.canControl
+                                onClicked: home.toggleMute()
+                            }
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -253,7 +317,7 @@ ApplicationWindow {
                                 implicitHeight: 16
                                 radius: 8
                                 color: window.accent
-                                border.color: volume.visualFocus ? "#fff3fa" : "#705488"
+                                border.color: volume.visualFocus ? window.focusRing : "#705488"
                                 border.width: volume.visualFocus ? 3 : 1
                             }
                         }
@@ -274,18 +338,34 @@ ApplicationWindow {
                             font.bold: true
                             Accessible.role: Accessible.Heading
                         }
-                        Label {
+                        Frame {
                             Layout.fillWidth: true
-                            text: home.output
-                            color: window.muted
-                            wrapMode: Text.Wrap
-                            Accessible.name: qsTr("Output: %1").arg(text)
+                            padding: 9
+                            background: Rectangle {
+                                radius: 9
+                                color: window.color
+                                border.color: window.line
+                            }
+                            contentItem: Label {
+                                text: home.output
+                                color: window.ink
+                                wrapMode: Text.Wrap
+                                Accessible.name: qsTr("Output: %1").arg(text)
+                            }
+                        }
+                        ActionButton {
+                            Layout.fillWidth: true
+                            visible: home.confirmed && home.canRetry && !home.outputAvailable
+                            primary: true
+                            text: qsTr("Retry output")
+                            enabled: window.canControl
+                            onClicked: home.retryOutput()
                         }
                         Label {
                             Layout.fillWidth: true
                             visible: text.length > 0
                             text: home.notice
-                            color: "#ffc692"
+                            color: window.statusColor
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
