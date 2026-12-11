@@ -183,7 +183,7 @@ for (const player of players) {
 }
 
 const contributorWindow = document.querySelector(".contributor-window");
-if (contributorWindow && "ResizeObserver" in window) {
+if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {
   const track = contributorWindow.querySelector(".contributor-track");
   const portraits = track.querySelector(".contributor-faces");
   const repeat = portraits.cloneNode(true);
