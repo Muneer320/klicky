@@ -93,13 +93,13 @@ KDE Plasma and LXQt provide compatible tray hosts. GNOME Shell can use the same 
 The shared helper registers a standard StatusNotifierItem and D-BusMenu; it does not add a GNOME Shell extension. GNOME Shell may therefore run Klicky normally while showing no tray icon until a compatible AppIndicator/StatusNotifier extension is available and enabled.
 
 1. Check whether your distribution already provides tray integration. Review its GNOME desktop packages and extension settings, or inspect the installed extensions with:
-   `gnome-extensions list --enabled`
-   Use `gnome-extensions info EXTENSION_UUID` to inspect an installed extension's version and state.
+   `gnome-extensions list`
+   Use `gnome-extensions info EXTENSION_UUID` to inspect the selected extension's state and version.
 2. Look for **AppIndicator and KStatusNotifierItem Support** (often packaged under a distribution-specific name). Check the extension's supported GNOME Shell versions against the version shown by **Settings → About** or `gnome-shell --version`.
 3. If it is missing or disabled, use your distribution's documented package/extension route or the GNOME Extensions website only if you choose to install it. Do not run an installer command copied from another distribution, and do not change GNOME settings or install an extension without your approval.
 4. Sign out and back in, or restart the GNOME Shell session using the method supported by your session. Then open **Klicky controls** and check the menu.
 
-If your distribution already enables a compatible extension, no additional extension installation should be necessary. A listed extension is not proof that it is enabled or compatible: confirm its enabled state and its declared support for the running GNOME Shell release. If the extension is incompatible, update it through the distribution-supported route or use another supported tray host; Klicky does not provide a GNOME-specific extension fallback.
+If your distribution already enables a compatible extension, no additional extension installation should be necessary. A listed extension is not proof that it is enabled or compatible: use `gnome-extensions info EXTENSION_UUID` to confirm its state and declared support for the running GNOME Shell release. If you choose to enable an already-installed extension, use your distribution's supported settings UI or run `gnome-extensions enable EXTENSION_UUID` after checking the UUID. If the extension is incompatible, update it through the distribution-supported route or use another supported tray host; Klicky does not provide a GNOME-specific extension fallback.
 
 #### GNOME validation record
 
