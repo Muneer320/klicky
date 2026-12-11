@@ -71,7 +71,8 @@ def render(issues, pulls):
     lines = [START, f"**{count} open issues** · **{len(groups['Assigned issues'])} assigned** · **{len(groups['Available first contributions'])} unassigned first-contribution tasks**", "",
              "Unassigned is not a reservation: read the issue's latest comments and linked work, then wait for assignment before starting. Planning and blocked items need agreement or a dependency first.", ""]
     for name, items in groups.items():
-        lines += ["<details>", f"<summary><strong>{name} ({len(items)})</strong></summary>", ""]
+        details = "<details open>" if name == "Available first contributions" else "<details>"
+        lines += [details, f"<summary><strong>{name} ({len(items)})</strong></summary>", ""]
         if not items:
             lines += ["None currently.", ""]
         else:
