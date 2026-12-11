@@ -4,7 +4,6 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 
 ## People behind Klicky
 
-These summaries describe the areas people have contributed to; the history links show the individual changes. The initial list follows authored commit counts as of 11 December 2026. New contributors append their entries without reordering anyone else.
 
 | Contributor | Contribution summary | History |
 |---|---|---|
@@ -24,12 +23,8 @@ These summaries describe the areas people have contributed to; the history links
 | [Yurii201811](https://github.com/Yurii201811) | Accurate display of quiet volume settings | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AYurii201811) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Yurii201811) |
 | zgy (Git author name) | Percent-encoded local link handling in the documentation checker | [retained contribution](https://github.com/Muneer320/klicky/commit/c6cebb5d6960b8318da8b20fb8e4f1fbb76e2778) |
 
-## Add or correct a credit
+## Join the contributors
 
-Add your first entry or expand an existing summary in the same PR as your work, following [Contributor credit](CONTRIBUTING.md#contributor-credit). Keep one entry per person; the linked histories provide the individual PR and commit details. Completed testing, design, sound work and other non-code contributions are welcome too.
+New contributors are welcome! Append your entry at the end of the table, or update your own existing entry. Keep one row per contributor. See the [contribution guide](CONTRIBUTING.md#contributor-credit) for details.
 
-If I have missed a contribution, or you want a credit corrected or removed, open a documentation PR or [start a discussion](https://github.com/Muneer320/klicky/discussions) with the relevant work.
-
-Want to help next? Read the [contribution guide](CONTRIBUTING.md) and browse the [available tasks and assignments](https://github.com/Muneer320/klicky/issues/396).
-
-Sound recordings, artwork and third-party components have their own [acknowledgements and notices](ACKNOWLEDGEMENTS.md). The README avatars load from the linked GitHub profiles; profile artwork remains its respective owner's work.
+[Find a task](https://github.com/Muneer320/klicky/issues/396) · [Acknowledgements and third-party credits](ACKNOWLEDGEMENTS.md)
