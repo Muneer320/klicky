@@ -96,6 +96,10 @@ In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is support
 
 ## Leave a useful handoff
 
+Follow [Contributor credit](CONTRIBUTING.md#contributor-credit) when preparing a
+first-time human contributor's PR, or updating an existing contributor's summary
+for work in a new area. Credit the human contributor, not the assisting tool.
+
 At PR completion, update affected docs and the relevant Unreleased changelog entry
 with issue/PR links. Group related small fixes; do not add an entry for every local
 edit. Summarize what changed, why, checks run and any meaningful remaining limit. Distinguish local,
