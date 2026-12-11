@@ -512,8 +512,6 @@ details > p:last-child {
   --edge-fade: clamp(48px, 10vw, 120px);
   overflow-x: auto;
   margin-bottom: 24px;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
 }
 .contributor-track {
   display: flex;
@@ -548,6 +546,8 @@ details > p:last-child {
 }
 .contributor-window.is-overflowing {
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
 }
 .is-overflowing .contributor-track {
   animation: contributor-drift 65s linear infinite;
