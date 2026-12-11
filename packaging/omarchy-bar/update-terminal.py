@@ -190,6 +190,15 @@ def confirm(socket_value, cli_value):
     finally:
         if lock is not None:
             os.close(lock)
+        socket_path = Path(socket_value)
+        try:
+            socket_path.unlink()
+        except FileNotFoundError:
+            pass
+        try:
+            socket_path.parent.rmdir()
+        except OSError:
+            pass
 
 
 def main():
