@@ -60,6 +60,8 @@ Item {
     updateError = ""
     updateExecutable = ""
     checkingUpdates = false
+    updateHandoffError = ""
+    updateHandoffResult = ""
     if (updateInFlight) {
       updateCancelling = true
       updateCheck.running = false
