@@ -188,7 +188,9 @@ if (contributorWindow && "ResizeObserver" in window) {
   const portraits = track.querySelector(".contributor-faces");
   const repeat = portraits.cloneNode(true);
   repeat.setAttribute("aria-hidden", "true");
-  for (const link of repeat.querySelectorAll("a")) link.tabIndex = -1;
+  for (const link of repeat.querySelectorAll("a")) {
+    link.tabIndex = -1;
+  }
   track.append(repeat);
   const resizePortraits = () => {
     const overflow = portraits.scrollWidth > contributorWindow.clientWidth;
