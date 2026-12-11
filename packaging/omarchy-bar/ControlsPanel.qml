@@ -350,6 +350,8 @@ Ui.Panel {
             objectName: "klickyCheckUpdates"
             text: strings.t("update.check")
             focusable: true; bordered: true
+            enabled: !root.engine.updateHandoffInFlight
+            Accessible.name: strings.t("update.check")
             Accessible.description: root.engine.checkingUpdates ? strings.t("update.checking") : ""
             onActiveFocusChanged: root.reveal(this, updateFeedback)
             onClicked: root.engine.checkForUpdates()
@@ -364,6 +366,29 @@ Ui.Panel {
             color: root.engine.updateError ? Commons.Color.urgent : root.foreground
             font.pixelSize: Commons.Style.font.caption
             onHeightChanged: Qt.callLater(root.reveal, checkUpdates, updateFeedback)
+          }
+          Ui.Button {
+            id: updateButton
+            objectName: "klickyUpdate"
+            text: strings.t("update.install")
+            focusable: true; bordered: true
+            enabled: !root.engine.updateHandoffInFlight && !root.engine.checkingUpdates && !root.engine.updateInFlight
+            opacity: enabled ? 1 : 0.4
+            Accessible.name: strings.t("update.install")
+            Accessible.description: strings.t("update.install.detail")
+            onActiveFocusChanged: root.reveal(this, updateHandoffFeedback)
+            onClicked: root.engine.startInteractiveUpdate()
+          }
+          PanelText {
+            id: updateHandoffFeedback
+            Layout.fillWidth: true
+            visible: root.engine.updateHandoffInFlight || root.engine.updateHandoffError.length > 0 || root.engine.updateHandoffResult.length > 0
+            text: root.engine.updateHandoffInFlight ? strings.t("update.launching")
+                : root.engine.updateHandoffResult ? strings.t(root.engine.updateHandoffResult)
+                : root.engine.updateHandoffError
+            color: root.engine.updateHandoffError.length ? Commons.Color.urgent : root.foreground
+            font.pixelSize: Commons.Style.font.caption
+            onHeightChanged: Qt.callLater(root.reveal, updateButton, updateHandoffFeedback)
           }
         }
       }
