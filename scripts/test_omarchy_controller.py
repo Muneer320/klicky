@@ -174,7 +174,8 @@ Item {
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("status 23", failed.stderr)
             env["KLICKY_HANDOFF_EXIT"] = "130"
-            cancelled = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],\n                                       env=env, text=True, capture_output=True, timeout=10)
+            cancelled = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],
+                                       env=env, text=True, capture_output=True, timeout=10)
             self.assertNotEqual(cancelled.returncode, 0)
             self.assertIn("status 130", cancelled.stderr)
 
