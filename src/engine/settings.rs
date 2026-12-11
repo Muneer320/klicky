@@ -241,8 +241,8 @@ pub(super) fn prepare(
         Change::Pack(name) => {
             let path = config::resolve_sound_pack(&name, roots).with_context(|| {
                 format!(
-        "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
-    )
+                    "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
+                )
             })?;
             let pack = SoundPack::load_cancellable(&path, &|| deadline.expired())?;
             next.sound_pack = name;
