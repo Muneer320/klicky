@@ -14,7 +14,7 @@ Item {
         if (sink.item) sink.item.stop()
     }
 
-    function playPack(pack, percent) {
+    function playPack(pack, level) {
         cancel()
         const device = controller.previewDevice()
         if (!device) {
@@ -28,7 +28,7 @@ Item {
         route = controller.previewEndpoint
         sink.active = true
         sink.item.audioDevice = device
-        sink.item.volume = percent / 100
+        sink.item.volume = level
         sink.item.source = "qrc:/samples/" + pack + ".wav"
         requested = true
         playIfReady()

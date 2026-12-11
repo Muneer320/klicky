@@ -14,6 +14,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantList>
+#include <limits>
 #include <utility>
 
 class Home : public QObject {
@@ -32,6 +33,7 @@ class Home : public QObject {
     Q_PROPERTY(QString outputKey MEMBER outputKey NOTIFY changed)
     Q_PROPERTY(QString previewEndpoint MEMBER previewEndpoint NOTIFY changed)
     Q_PROPERTY(int volume MEMBER volume NOTIFY changed)
+    Q_PROPERTY(double volumeLevel MEMBER volumeLevel NOTIFY changed)
 public:
     explicit Home(QString executable) : executable(std::move(executable)) {
         timeout.setSingleShot(true);
@@ -106,12 +108,12 @@ public slots:
     }
 
     void toggleMute() {
-        setVolume(volume == 0 ? previousAudibleVolume : 0);
+        if (confirmed) writeVolume(volumeLevel == 0 ? previousAudibleVolume : 0);
     }
 
     void setVolume(int value) {
         if (confirmed && value >= 0 && value <= 100)
-            request({"volume", QString::number(value / 100.0, 'f', 2)});
+            writeVolume(value / 100.0);
     }
 
 signals:
@@ -132,7 +134,8 @@ private:
     QString previewEndpoint;
     QString lastOutput;
     int volume = 0;
-    int previousAudibleVolume = 55;
+    double volumeLevel = 0;
+    double previousAudibleVolume = 0.55;
     QString executable;
     QProcess process;
     QTimer timeout, poll;
@@ -154,6 +157,10 @@ private:
 #else
         begin(Stage::Playback, {"status", "--json"});
 #endif
+    }
+
+    void writeVolume(double value) {
+        request({"volume", QString::number(value, 'g', std::numeric_limits<double>::max_digits10)});
     }
 
     void request(const QStringList &arguments) {
@@ -270,14 +277,15 @@ private:
         }
 #endif
         paused = pausedValue.toBool();
-        volume = qRound(level.toDouble() * 100);
-        if (volume > 0) previousAudibleVolume = volume;
+        volumeLevel = level.toDouble();
+        volume = qRound(volumeLevel * 100);
+        if (volumeLevel > 0) previousAudibleVolume = volumeLevel;
         outputAvailable = availability == "available";
         canRetry = data["can_retry"].toBool();
         canChooseOutput = data["can_select"].toBool() && data["can_enumerate"].toBool();
         outputKey = policy["mode"] == "device"
                     ? policy["backend"].toString() + ":" + policy["id"].toString() : QString();
-        playback = paused ? tr("Paused") : level.toDouble() == 0 ? tr("Muted") : tr("Playback enabled");
+        playback = paused ? tr("Paused") : volumeLevel == 0 ? tr("Muted") : tr("Playback enabled");
         pack = snapshot["sound_pack"].toString();
         const auto active = data["active"].toObject();
         const auto endpoint = active["name"].toString();

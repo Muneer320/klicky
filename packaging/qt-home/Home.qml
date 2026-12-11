@@ -37,7 +37,7 @@ ApplicationWindow {
         if (!canPreview) return
         previewPack = id
         if (previewLoader.item)
-            previewLoader.item.playPack(id, home.volume)
+            previewLoader.item.playPack(id, home.volumeLevel)
         else
             previewLoader.active = true
     }
@@ -49,7 +49,7 @@ ApplicationWindow {
         source: "qrc:/PreviewPlayer.qml"
         onLoaded: {
             item.controller = home
-            if (window.canPreview) item.playPack(window.previewPack, home.volume)
+            if (window.canPreview) item.playPack(window.previewPack, home.volumeLevel)
         }
     }
     color: lightAppearance ? "#fcf7f1" : "#1d1b22"
@@ -463,7 +463,7 @@ ApplicationWindow {
                             text: !home.confirmed ? qsTr("Refresh status before using playback controls.")
                                   : !home.outputAvailable ? qsTr("Keyboard playback is waiting for an audio output.")
                                   : home.paused ? qsTr("Preview sounds while keyboard playback is paused.")
-                                  : home.volume === 0 ? qsTr("Keyboard playback is muted.")
+                                  : home.volumeLevel === 0 ? qsTr("Keyboard playback is muted.")
                                   : qsTr("Keyboard playback is enabled.")
                             color: window.muted
                             wrapMode: Text.WordWrap
@@ -481,7 +481,7 @@ ApplicationWindow {
                             }
                             ActionButton {
                                 Layout.fillWidth: true
-                                text: home.confirmed && home.volume === 0 ? qsTr("Unmute") : qsTr("Mute")
+                                text: home.confirmed && home.volumeLevel === 0 ? qsTr("Unmute") : qsTr("Mute")
                                 enabled: window.canControl
                                 onClicked: home.toggleMute()
                             }
