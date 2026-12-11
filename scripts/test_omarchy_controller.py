@@ -173,6 +173,10 @@ Item {
                                      env=env, text=True, capture_output=True, timeout=10)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("status 23", failed.stderr)
+            env["KLICKY_HANDOFF_EXIT"] = "130"
+            cancelled = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],\n                                       env=env, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(cancelled.returncode, 0)
+            self.assertIn("status 130", cancelled.stderr)
 
             # The fallback is used only when xdg-terminal-exec is absent.
             launcher.rename(bin_dir / "xdg-terminal-exec.disabled")
