@@ -338,8 +338,8 @@ fn change(command: Command) -> Result<()> {
                 Command::Switch { pack } => {
                     paths.resolve_sound_pack(&pack)?.with_context(|| {
                         format!(
-        "Sound pack '{pack}' not found. Run 'klicky list' to see available sound packs."
-    )
+                            "Sound pack '{pack}' not found. Run 'klicky list' to see available sound packs."
+                        )
                     })?;
                     store.update(|config| {
                         config.sound_pack = pack;
