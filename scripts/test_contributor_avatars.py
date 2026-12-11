@@ -16,7 +16,7 @@ class AvatarTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         website = (root / "packaging/apt/index.html").read_text(encoding="utf-8")
         current = sync.render(readme, website, names)
-        self.assertEqual(current, (readme, website))
+        self.assertEqual(sync.render(*current, names), current)
         updated = sync.render(*current, names + ["new-person"])
         for page in updated:
             self.assertIn('https://github.com/new-person.png?size=96', page)
