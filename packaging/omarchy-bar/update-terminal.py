@@ -183,9 +183,10 @@ def confirm(socket_value, cli_value):
             connection.sendall(struct.pack("!i", code))
         except OSError:
             pass
+        if lock is not None:
+            os.close(lock)
+            lock = None
         return code
-    if lock is not None:
-        os.close(lock)
 
 
 def main():
