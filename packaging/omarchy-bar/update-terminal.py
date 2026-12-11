@@ -156,37 +156,40 @@ def receive_lock_descriptor(connection):
 def confirm(socket_value, cli_value):
     cli = resolve_executable(cli_value)
     lock = None
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(START_TIMEOUT)
-        connection.connect(socket_value)
-        lock = receive_lock_descriptor(connection)
-        connection.settimeout(None)
-        previous_handlers = {}
-        # The terminal sends Ctrl+C to the foreground process group. Let the
-        # updater receive it and perform its own cleanup, while this supervisor
-        # records the signal without raising KeyboardInterrupt and killing it.
-        def remember_signal(_signum, _frame):
-            return None
-        try:
-            for signum in (signal.SIGINT, signal.SIGTERM):
-                previous_handlers[signum] = signal.signal(signum, remember_signal)
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(START_TIMEOUT)
+            connection.connect(socket_value)
+            lock = receive_lock_descriptor(connection)
+            connection.settimeout(None)
+            previous_handlers = {}
+
+            # The terminal sends Ctrl+C to the foreground process group. Let
+            # the updater receive it and perform its own cleanup, while this
+            # supervisor records the signal without raising KeyboardInterrupt.
+            def remember_signal(_signum, _frame):
+                return None
+
             try:
-                process = subprocess.Popen([cli, "update"], close_fds=True)
-                code = process.wait()
-            except OSError as error:
-                print(f"Could not run Klicky update: {error}", file=sys.stderr)
-                code = 127
-        finally:
-            for signum, handler in previous_handlers.items():
-                signal.signal(signum, handler)
-        try:
-            connection.sendall(struct.pack("!i", code))
-        except OSError:
-            pass
+                for signum in (signal.SIGINT, signal.SIGTERM):
+                    previous_handlers[signum] = signal.signal(signum, remember_signal)
+                try:
+                    process = subprocess.Popen([cli, "update"], close_fds=True)
+                    code = process.wait()
+                except OSError as error:
+                    print(f"Could not run Klicky update: {error}", file=sys.stderr)
+                    code = 127
+            finally:
+                for signum, handler in previous_handlers.items():
+                    signal.signal(signum, handler)
+            try:
+                connection.sendall(struct.pack("!i", code))
+            except OSError:
+                pass
+            return code
+    finally:
         if lock is not None:
             os.close(lock)
-            lock = None
-        return code
 
 
 def main():
