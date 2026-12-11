@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Recognize completed contributor work with linked credits and a README avatar section ([#400](https://github.com/Muneer320/klicky/issues/400)).
+
 - Keep the pinned contributor tracker current with open tasks, labels, assignments and pull requests ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
