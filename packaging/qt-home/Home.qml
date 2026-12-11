@@ -421,6 +421,7 @@ ApplicationWindow {
                                 border.color: parent.visualFocus ? "#fff7ef" : "transparent"
                             }
                             enabled: window.canPreview
+                            opacity: enabled ? 1 : 0.45
                             onClicked: window.preview(window.selectedPack.id)
                         }
                         Label {
@@ -476,7 +477,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 primary: home.outputAvailable
                                 text: home.paused ? qsTr("Resume") : qsTr("Pause")
-                                enabled: window.canControl && (!home.paused || home.outputAvailable)
+                                enabled: window.canControl
                                 onClicked: home.togglePause()
                             }
                             ActionButton {

@@ -246,6 +246,14 @@ private:
         }
         const auto level = snapshot["volume"];
         const auto policy = data["requested"].toObject();
+        const auto mode = policy["mode"].toString();
+        const bool knownPolicy = mode == "system_default"
+            || (mode == "device" && !policy["backend"].toString().isEmpty()
+                && !policy["id"].toString().isEmpty());
+        if (!knownPolicy) {
+            unavailable(tr("Audio output policy is not confirmed yet."));
+            return;
+        }
         const auto availability = data["availability"].toString();
         const auto pausedValue = data["manual_paused"];
         if (!level.isDouble() || level.toDouble() < 0 || level.toDouble() > 1
