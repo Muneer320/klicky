@@ -6,10 +6,12 @@ process to report the actual updater's exit status. The terminal launcher may
 detach or exit before the updater finishes.
 """
 import argparse
+import array
 import fcntl
 import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import stat
 import struct
@@ -107,7 +109,7 @@ def launch(cli_value):
                 if status is not None and status != 0:
                     raise RuntimeError(f"Update terminal launcher exited with status {status}")
         with connection:
-            connection.sendall(ACK)
+            connection.sendmsg([ACK], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [lock]))])
             response = bytearray()
             while len(response) < 4:
                 chunk = connection.recv(4 - len(response))
@@ -132,22 +134,58 @@ def launch(cli_value):
         os.close(lock)
 
 
+def receive_lock_descriptor(connection):
+    message, ancillary, flags, _ = connection.recvmsg(
+        1, socket.CMSG_SPACE(array.array("i").itemsize)
+    )
+    if message != ACK or flags & getattr(socket, "MSG_CTRUNC", 0):
+        raise RuntimeError("The Klicky Bar is no longer waiting for this update")
+    descriptors = []
+    for level, kind, data in ancillary:
+        if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+            received = array.array("i")
+            received.frombytes(data[:len(data) - (len(data) % received.itemsize)])
+            descriptors.extend(received.tolist())
+    if len(descriptors) != 1:
+        for descriptor in descriptors:
+            os.close(descriptor)
+        raise RuntimeError("The Klicky Bar did not transfer update lock ownership")
+    return descriptors[0]
+
+
 def confirm(socket_value, cli_value):
     cli = resolve_executable(cli_value)
+    lock = None
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(START_TIMEOUT)
         connection.connect(socket_value)
-        if connection.recv(1) != ACK:
-            raise RuntimeError("The Klicky Bar is no longer waiting for this update")
+        lock = receive_lock_descriptor(connection)
         connection.settimeout(None)
+        previous_handlers = {}
+        # The terminal sends Ctrl+C to the foreground process group. Let the
+        # updater receive it and perform its own cleanup, while this supervisor
+        # records the signal without raising KeyboardInterrupt and killing it.
+        def remember_signal(_signum, _frame):
+            return None
         try:
-            result = subprocess.run([cli, "update"], check=False)
-            code = result.returncode
-        except OSError as error:
-            print(f"Could not run Klicky update: {error}", file=sys.stderr)
-            code = 127
-        connection.sendall(struct.pack("!i", code))
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                previous_handlers[signum] = signal.signal(signum, remember_signal)
+            try:
+                process = subprocess.Popen([cli, "update"], close_fds=True)
+                code = process.wait()
+            except OSError as error:
+                print(f"Could not run Klicky update: {error}", file=sys.stderr)
+                code = 127
+        finally:
+            for signum, handler in previous_handlers.items():
+                signal.signal(signum, handler)
+        try:
+            connection.sendall(struct.pack("!i", code))
+        except OSError:
+            pass
         return code
+    if lock is not None:
+        os.close(lock)
 
 
 def main():
