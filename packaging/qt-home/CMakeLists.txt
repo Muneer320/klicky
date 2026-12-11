@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.21)
+project(klicky_home LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Quick QuickControls2)
+qt_standard_project_setup()
+qt_add_executable(klicky-home WIN32 main.cpp)
+qt_add_resources(klicky-home home PREFIX "/" FILES Home.qml)
+qt_add_resources(klicky-home artwork PREFIX "/" BASE ../../assets/branding
+    FILES ../../assets/branding/mascot-resting.png)
+target_link_libraries(klicky-home PRIVATE Qt6::Quick Qt6::QuickControls2)
+install(TARGETS klicky-home RUNTIME DESTINATION bin)
