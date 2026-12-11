@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: contributor-avatar-sync
+  group: contributor-avatar-${{ github.event.pull_request.number || 'sync' }}
   cancel-in-progress: false
 
 jobs:
@@ -49,6 +49,12 @@ jobs:
           set -eu
           branch=automation/contributor-avatars
           if git diff --quiet -- README.md packaging/apt/index.html; then
+            number=$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')
+            if [ -n "$number" ]; then
+              gh pr close "$number" --comment "Contributor avatars are already synchronized; closing obsolete update." --delete-branch
+            elif [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+              git push origin --delete "$branch"
+            fi
             echo "Avatars already synchronized."
             exit 0
           fi
