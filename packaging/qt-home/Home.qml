@@ -11,15 +11,57 @@ ApplicationWindow {
     visible: true
     title: qsTr("Klicky Home")
     property bool lightAppearance: false
-    color: lightAppearance ? "#faf6fc" : "#1d1b22"
+    property string previewPack: ""
+    readonly property var packs: [
+        { id: "eg-oreo", name: qsTr("Oreo"), type: qsTr("Tactile"), code: "OR", tint: "#ccc0d8", note: qsTr("A rounded tap with a soft return.") },
+        { id: "eg-crystal-purple", name: qsTr("Crystal Purple"), type: qsTr("Tactile"), code: "CP", tint: "#d3b6ed", note: qsTr("A brighter tap with a crisp release.") },
+        { id: "cherrymx-red-pbt", name: qsTr("Cherry MX Red"), type: qsTr("Linear · PBT"), code: "RD", tint: "#f0a5ac", note: qsTr("A smooth press and a light bottom-out.") },
+        { id: "cherrymx-brown-pbt", name: qsTr("Cherry MX Brown"), type: qsTr("Tactile · PBT"), code: "BR", tint: "#d7aa94", note: qsTr("A quiet bump with a rounded finish.") },
+        { id: "cherrymx-blue-pbt", name: qsTr("Cherry MX Blue"), type: qsTr("Clicky · PBT"), code: "BL", tint: "#a6c6ee", note: qsTr("A clear click on the downstroke.") },
+        { id: "cherrymx-black-pbt", name: qsTr("Cherry MX Black"), type: qsTr("Linear · PBT"), code: "BK", tint: "#ccc0d8", note: qsTr("A heavier linear sound.") },
+        { id: "cherrymx-red-abs", name: qsTr("Cherry MX Red"), type: qsTr("Linear · ABS"), code: "RD", tint: "#f0a5ac", note: qsTr("A sharper finish on the same linear switch.") },
+        { id: "cherrymx-brown-abs", name: qsTr("Cherry MX Brown"), type: qsTr("Tactile · ABS"), code: "BR", tint: "#d7aa94", note: qsTr("A lighter finish on the tactile switch.") },
+        { id: "cherrymx-blue-abs", name: qsTr("Cherry MX Blue"), type: qsTr("Clicky · ABS"), code: "BL", tint: "#a6c6ee", note: qsTr("A bright click with a hard finish.") },
+        { id: "cherrymx-black-abs", name: qsTr("Cherry MX Black"), type: qsTr("Linear · ABS"), code: "BK", tint: "#ccc0d8", note: qsTr("A firm bottom-out on ABS keycaps.") }
+    ]
+    readonly property var selectedPack: packs.find(pack => pack.id === home.pack)
+    readonly property var nearbyPacks: packs.filter(pack => pack.id !== home.pack).slice(0, width <= 950 ? 2 : 3)
+
+    function previewPlaying(id) {
+        return previewPack === id && previewLoader.item && previewLoader.item.playing
+    }
+
+    function preview(id) {
+        previewPack = id
+        if (previewLoader.item)
+            previewLoader.item.playPack(id, home.confirmed ? home.volume : 55)
+        else
+            previewLoader.active = true
+    }
+
+    Loader {
+        id: previewLoader
+        active: false
+        asynchronous: true
+        source: "qrc:/PreviewPlayer.qml"
+        onLoaded: item.playPack(window.previewPack, home.confirmed ? home.volume : 55)
+    }
+    color: lightAppearance ? "#fcf7f1" : "#1d1b22"
+    palette.text: ink
+    palette.buttonText: ink
+    palette.windowText: ink
+    palette.base: panel
+    palette.highlight: accent
+    palette.highlightedText: lightAppearance ? "#fff8ff" : "#292035"
     font.family: nunito.name
     font.pixelSize: 15
-    readonly property color ink: lightAppearance ? "#30223a" : "#faf3ee"
-    readonly property color muted: lightAppearance ? "#665575" : "#c5b9cf"
-    readonly property color panel: lightAppearance ? "#f2eaf6" : "#252129"
-    readonly property color hover: lightAppearance ? "#e9daef" : "#392d43"
-    readonly property color accent: "#dfc1fa"
-    readonly property color line: lightAppearance ? "#dacde3" : "#3c3443"
+    readonly property color ink: lightAppearance ? "#2c2331" : "#faf3ee"
+    readonly property color muted: lightAppearance ? "#615567" : "#c5b9cf"
+    readonly property color panel: lightAppearance ? "#f4ede9" : "#252129"
+    readonly property color hover: lightAppearance ? "#ece2ea" : "#392d43"
+    readonly property color accent: lightAppearance ? "#624082" : "#ddc3ff"
+    readonly property int gutter: width >= 760 ? 48 : 20
+    readonly property color line: lightAppearance ? "#ddcfd9" : "#3c3443"
     readonly property color focusRing: lightAppearance ? "#633481" : "#fff3fa"
     readonly property color statusColor: home.outputAvailable
                                          ? (lightAppearance ? "#326543" : "#b8dec1")
@@ -37,7 +79,7 @@ ApplicationWindow {
         contentItem: Text {
             text: action.text
             font: action.font
-            color: action.enabled && action.primary ? "#271732" : window.ink
+            color: action.enabled && action.primary ? (window.lightAppearance ? "#fff8ff" : "#292035") : window.ink
             opacity: action.enabled ? 1 : 0.45
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -45,15 +87,92 @@ ApplicationWindow {
         background: Rectangle {
             radius: 10
             color: action.primary && action.enabled
-                   ? (action.down ? "#c6a3e7" : window.accent)
+                   ? (action.down ? Qt.darker(window.accent, 1.15) : window.accent)
                    : (action.hovered ? window.hover : window.panel)
             border.color: action.visualFocus ? window.focusRing : window.line
             border.width: action.visualFocus ? 2 : 1
         }
     }
 
+    component PackCard: Frame {
+        id: card
+        required property var pack
+        padding: 9
+        background: Rectangle {
+            radius: 12
+            color: window.panel
+            border.color: window.line
+        }
+        contentItem: RowLayout {
+            spacing: 8
+            Rectangle {
+                implicitWidth: 34
+                implicitHeight: 34
+                radius: 8
+                color: card.pack.tint
+                Label {
+                    anchors.centerIn: parent
+                    text: card.pack.code
+                    color: "#211927"
+                    font.bold: true
+                    font.pixelSize: 12
+                    Accessible.ignored: true
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Label {
+                    Layout.fillWidth: true
+                    text: card.pack.name
+                    color: window.ink
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    text: card.pack.type
+                    color: window.muted
+                    font.pixelSize: 12
+                }
+            }
+            ActionButton {
+                text: window.previewPlaying(card.pack.id) ? qsTr("Playing") : qsTr("Preview")
+                Accessible.name: qsTr("Preview %1").arg(card.pack.name)
+                onClicked: window.preview(card.pack.id)
+            }
+        }
+    }
+
+    Dialog {
+        id: library
+        title: qsTr("Browse sound previews")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(window.width - 32, 480)
+        standardButtons: Dialog.Close
+        palette.window: window.panel
+        palette.windowText: window.ink
+        height: Math.min(window.height - 32, 460)
+        contentItem: ScrollView {
+            id: libraryScroll
+            contentWidth: availableWidth
+            clip: true
+            ColumnLayout {
+                width: libraryScroll.availableWidth
+                Repeater {
+                    model: window.packs
+                    PackCard {
+                        required property var modelData
+                        pack: modelData
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+        }
+    }
+
     header: Rectangle {
-        implicitHeight: 49
+        implicitHeight: 96
         color: window.color
         Rectangle {
             anchors.bottom: parent.bottom
@@ -62,9 +181,12 @@ ApplicationWindow {
             color: window.line
         }
         RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 49
+            anchors.leftMargin: window.gutter
+            anchors.rightMargin: window.gutter
             spacing: 10
             Image {
                 Layout.preferredWidth: 30
@@ -91,6 +213,41 @@ ApplicationWindow {
                 onClicked: window.lightAppearance = !window.lightAppearance
             }
         }
+        Rectangle {
+            y: 49
+            width: parent.width
+            height: 1
+            color: window.line
+        }
+        RowLayout {
+            x: window.gutter
+            y: 52
+            spacing: 8
+            Rectangle {
+                implicitWidth: homeTab.implicitWidth + 30
+                implicitHeight: 37
+                radius: 10
+                color: window.lightAppearance ? "#e8d8f0" : "#40344b"
+                Label {
+                    id: homeTab
+                    anchors.centerIn: parent
+                    text: qsTr("⌂  Home")
+                    color: window.accent
+                    font.bold: true
+                    Accessible.name: qsTr("Home, current page")
+                }
+            }
+            ActionButton {
+                text: qsTr("▤  Sound library")
+                Accessible.name: qsTr("Sound library")
+                onClicked: library.open()
+                background: Rectangle {
+                    radius: 10
+                    color: parent.hovered ? window.hover : "transparent"
+                    border.color: parent.visualFocus ? window.focusRing : "transparent"
+                }
+            }
+        }
     }
 
     ScrollView {
@@ -102,9 +259,9 @@ ApplicationWindow {
 
         ColumnLayout {
             id: body
-            x: 24
-            y: 16
-            width: scroll.availableWidth - 48
+            x: window.gutter
+            y: 13
+            width: scroll.availableWidth - 2 * window.gutter
             spacing: 16
 
             RowLayout {
@@ -164,7 +321,7 @@ ApplicationWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 430
-                    Layout.preferredHeight: panels.columns === 2 ? Math.max(346, controls.implicitHeight) : 215
+                    Layout.preferredHeight: panels.columns === 2 ? Math.max(296, controls.implicitHeight) : 255
                     color: "#261533"
                     clip: true
                     Image {
@@ -184,10 +341,28 @@ ApplicationWindow {
                             GradientStop { position: 0.78; color: "#0021132e" }
                         }
                     }
-                    Rectangle {
+                    Canvas {
+                        id: heroCorners
                         anchors.fill: parent
-                        color: "transparent"
-                        border.color: "#6a4878"
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        Connections {
+                            target: window
+                            function onLightAppearanceChanged() { heroCorners.requestPaint() }
+                        }
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.reset()
+                            ctx.fillStyle = window.color
+                            ctx.fillRect(0, 0, width, height)
+                            ctx.beginPath()
+                            ctx.roundedRect(0.5, 0.5, width - 1, height - 1, 15, 15)
+                            ctx.globalCompositeOperation = "destination-out"
+                            ctx.fill()
+                            ctx.globalCompositeOperation = "source-over"
+                            ctx.strokeStyle = "#6a4878"
+                            ctx.stroke()
+                        }
                     }
                     ColumnLayout {
                         anchors.left: parent.left
@@ -197,7 +372,7 @@ ApplicationWindow {
                         spacing: 8
                         Label {
                             text: qsTr("Selected sound pack")
-                            color: window.accent
+                            color: "#ead4fa"
                             font.pixelSize: 12
                             font.bold: true
                             font.letterSpacing: 1.2
@@ -205,7 +380,7 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: home.pack === "eg-oreo" ? qsTr("Oreo") : home.pack || qsTr("Sound pack unconfirmed")
+                            text: window.selectedPack ? window.selectedPack.name : home.pack || qsTr("Sound pack unconfirmed")
                             color: "#fff7ef"
                             font.pixelSize: panels.columns === 2 ? 42 : 32
                             font.weight: Font.Black
@@ -215,9 +390,38 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            visible: home.pack === "eg-oreo"
-                            text: qsTr("A rounded tap with a soft return.")
+                            visible: Boolean(window.selectedPack)
+                            text: window.selectedPack ? window.selectedPack.note : ""
                             color: "#f3e5f4"
+                            wrapMode: Text.WordWrap
+                        }
+                        ActionButton {
+                            visible: Boolean(window.selectedPack)
+                            text: window.selectedPack && window.previewPlaying(window.selectedPack.id) ? qsTr("Playing") : qsTr("▶ Preview")
+                            Accessible.name: window.selectedPack && window.previewPlaying(window.selectedPack.id)
+                                             ? qsTr("Playing selected sound pack") : qsTr("Preview selected sound pack")
+                            primary: true
+                            contentItem: Label {
+                                text: parent.text
+                                color: "#31213b"
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle {
+                                radius: 10
+                                color: parent.down ? "#ddc3ff" : "#f2dbff"
+                                border.color: parent.visualFocus ? "#fff7ef" : "transparent"
+                            }
+                            onClicked: window.preview(window.selectedPack.id)
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: Boolean(window.selectedPack) || previewLoader.status === Loader.Error
+                            text: previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.")
+                                  : qsTr("Previews follow Volume and play through your system output.")
+                            color: "#f3e5f4"
+                            font.pixelSize: 12
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -228,7 +432,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 222
                     Layout.alignment: Qt.AlignTop
-                    Layout.minimumHeight: panels.columns === 2 ? 346 : 0
+                    Layout.minimumHeight: panels.columns === 2 ? 296 : 0
                     padding: 12
                     background: Rectangle {
                         radius: 16
@@ -236,7 +440,7 @@ ApplicationWindow {
                         border.color: window.line
                     }
                     contentItem: ColumnLayout {
-                        spacing: 10
+                        spacing: 6
                         Label {
                             text: qsTr("Playback")
                             color: window.ink
@@ -248,7 +452,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             text: !home.confirmed ? qsTr("Refresh status before using playback controls.")
                                   : !home.outputAvailable ? qsTr("Keyboard playback is waiting for an audio output.")
-                                  : home.paused ? qsTr("Keyboard playback is paused.")
+                                  : home.paused ? qsTr("Preview sounds while keyboard playback is paused.")
                                   : home.volume === 0 ? qsTr("Keyboard playback is muted.")
                                   : qsTr("Keyboard playback is enabled.")
                             color: window.muted
@@ -296,6 +500,8 @@ ApplicationWindow {
                             stepSize: 1
                             enabled: window.canControl
                             Accessible.name: qsTr("Volume percent")
+                            onMoved: if (!pressed) commitVolume.restart()
+                            onPressedChanged: if (!pressed && value !== home.volume) commitVolume.restart()
                             background: Rectangle {
                                 x: volume.leftPadding
                                 y: volume.topPadding + (volume.availableHeight - height) / 2
@@ -321,16 +527,11 @@ ApplicationWindow {
                                 border.width: volume.visualFocus ? 3 : 1
                             }
                         }
-                        ActionButton {
-                            Layout.fillWidth: true
-                            text: qsTr("Apply volume")
-                            enabled: window.canControl && volume.value !== home.volume
-                            onClicked: home.setVolume(volume.value)
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 1
-                            color: window.line
+                        Timer {
+                            id: commitVolume
+                            interval: 220
+                            onTriggered: if (window.canControl && volume.value !== home.volume)
+                                             home.setVolume(volume.value)
                         }
                         Label {
                             text: qsTr("Audio output")
@@ -338,28 +539,60 @@ ApplicationWindow {
                             font.bold: true
                             Accessible.role: Accessible.Heading
                         }
-                        Frame {
+                        ComboBox {
+                            id: outputPicker
                             Layout.fillWidth: true
-                            padding: 9
+                            implicitHeight: 39
+                            model: home.outputs
+                            textRole: "name"
+                            valueRole: "key"
+                            currentIndex: indexOfValue(home.outputKey)
+                            displayText: currentIndex >= 0 ? currentText : qsTr("Selected device")
+                            enabled: window.canControl && home.canChooseOutput
+                            Accessible.name: qsTr("Audio output")
+                            Connections {
+                                target: outputPicker.popup
+                                function onAboutToShow() { home.listOutputs() }
+                            }
+                            onActivated: index => {
+                                home.selectOutput(index)
+                                currentIndex = Qt.binding(() => indexOfValue(home.outputKey))
+                            }
                             background: Rectangle {
                                 radius: 9
                                 color: window.color
-                                border.color: window.line
-                            }
-                            contentItem: Label {
-                                text: home.output
-                                color: window.ink
-                                wrapMode: Text.Wrap
-                                Accessible.name: qsTr("Output: %1").arg(text)
+                                border.color: outputPicker.visualFocus ? window.focusRing : window.line
                             }
                         }
-                        ActionButton {
+                        Label {
                             Layout.fillWidth: true
-                            visible: home.confirmed && home.canRetry && !home.outputAvailable
-                            primary: true
-                            text: qsTr("Retry output")
-                            enabled: window.canControl
-                            onClicked: home.retryOutput()
+                            text: home.output
+                            color: window.muted
+                            font.pixelSize: 13
+                            wrapMode: Text.Wrap
+                            Accessible.name: qsTr("Output: %1").arg(text)
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: home.confirmed && !home.outputAvailable
+                            ActionButton {
+                                Layout.fillWidth: true
+                                visible: home.canChooseOutput
+                                text: qsTr("Choose output")
+                                primary: true
+                                enabled: outputPicker.enabled
+                                onClicked: {
+                                    outputPicker.forceActiveFocus()
+                                    outputPicker.popup.open()
+                                }
+                            }
+                            ActionButton {
+                                Layout.fillWidth: true
+                                visible: home.canRetry
+                                text: qsTr("Retry output")
+                                enabled: window.canControl
+                                onClicked: home.retryOutput()
+                            }
                         }
                         Label {
                             Layout.fillWidth: true
@@ -369,6 +602,48 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("More sounds")
+                    color: window.ink
+                    font.pixelSize: 21
+                    font.weight: Font.ExtraBold
+                    Accessible.role: Accessible.Heading
+                }
+                ActionButton {
+                    text: qsTr("Browse library →")
+                    implicitHeight: 31
+                    onClicked: library.open()
+                    contentItem: Label {
+                        text: parent.text
+                        color: window.accent
+                        font.bold: true
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 8
+                        color: parent.hovered ? window.hover : "transparent"
+                        border.color: parent.visualFocus ? window.focusRing : "transparent"
+                    }
+                }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: window.width <= 530 ? 1 : window.nearbyPacks.length
+                columnSpacing: 10
+                rowSpacing: 10
+                Repeater {
+                    model: window.nearbyPacks
+                    PackCard {
+                        required property var modelData
+                        pack: modelData
+                        Layout.fillWidth: true
                     }
                 }
             }

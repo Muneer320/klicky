@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -10,6 +11,7 @@
 #include <QQuickStyle>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QVariantList>
 #include <utility>
 
 class Home : public QObject {
@@ -23,6 +25,9 @@ class Home : public QObject {
     Q_PROPERTY(bool writing MEMBER writing NOTIFY changed)
     Q_PROPERTY(bool outputAvailable MEMBER outputAvailable NOTIFY changed)
     Q_PROPERTY(bool canRetry MEMBER canRetry NOTIFY changed)
+    Q_PROPERTY(bool canChooseOutput MEMBER canChooseOutput NOTIFY changed)
+    Q_PROPERTY(QVariantList outputs MEMBER outputs NOTIFY changed)
+    Q_PROPERTY(QString outputKey MEMBER outputKey NOTIFY changed)
     Q_PROPERTY(int volume MEMBER volume NOTIFY changed)
 public:
     explicit Home(QString executable) : executable(std::move(executable)) {
@@ -64,6 +69,26 @@ public slots:
         if (confirmed) request({paused ? "resume" : "pause"});
     }
 
+    void listOutputs() {
+        if (!confirmed || !canChooseOutput || writing || stage == Stage::Outputs) return;
+        if (stage == Stage::Idle) begin(Stage::Outputs, {"audio", "outputs"});
+        else outputsRequested = true;
+    }
+
+    void selectOutput(int index) {
+        if (!confirmed || !canChooseOutput || index < 0 || index >= outputs.size()) return;
+        const auto device = outputs.at(index).toMap();
+        const auto key = device.value("key").toString();
+        if (key == outputKey) return;
+        if (key.isEmpty()) {
+            request({"audio", "follow-default"});
+        } else {
+            auto backend = device.value("backend").toString();
+            request({"audio", "select", "--backend", backend.replace('_', '-'),
+                     "--id", device.value("id").toString()});
+        }
+    }
+
     void retryOutput() {
         if (confirmed && canRetry && !outputAvailable) request({"audio", "retry"});
     }
@@ -81,7 +106,7 @@ signals:
     void changed();
 
 private:
-    enum class Stage { Idle, Playback, Audio, Write };
+    enum class Stage { Idle, Playback, Audio, Outputs, Write };
     Stage stage = Stage::Idle;
     QString playback = tr("Checking engine");
     QString output = tr("Awaiting confirmed output");
@@ -89,6 +114,9 @@ private:
     QString notice;
     bool confirmed = false, paused = false, writing = false;
     bool outputAvailable = false, canRetry = false;
+    bool canChooseOutput = false, outputsRequested = false;
+    QVariantList outputs = {QVariantMap{{"name", tr("System default")}, {"key", QString()}}};
+    QString outputKey;
     QString lastOutput;
     int volume = 0;
     int previousAudibleVolume = 55;
@@ -136,6 +164,8 @@ private:
         playback = tr("Engine state unavailable");
         outputAvailable = false;
         canRetry = false;
+        canChooseOutput = false;
+        outputsRequested = false;
         output = lastOutput.isEmpty() ? tr("Output unconfirmed")
                                      : tr("Last confirmed: %1").arg(lastOutput);
         pack.clear();
@@ -150,6 +180,29 @@ private:
         if (previous == Stage::Idle) return;
         const auto bytes = process.readAllStandardOutput();
         process.readAllStandardError();
+        if (previous == Stage::Outputs) {
+            const auto data = QJsonDocument::fromJson(bytes).object();
+            if (success && !timedOut && bytes.size() <= 64 * 1024 && data["schema_version"].toInt() == 1
+                && data["devices"].isArray() && data["devices"].toArray().size() <= 64) {
+                QVariantList list = {QVariantMap{{"name", tr("System default")}, {"key", QString()}}};
+                for (const auto entry : data["devices"].toArray()) {
+                    const auto device = entry.toObject();
+                    const auto backend = device["backend"].toString();
+                    const auto id = device["id"].toString();
+                    const auto name = device["name"].toString();
+                    if (!backend.isEmpty() && !id.isEmpty())
+                        list.append(QVariantMap{{"name", name.isEmpty() ? id : name}, {"key", backend + ":" + id},
+                                                {"backend", backend}, {"id", id}});
+                }
+                outputs = list;
+                notice.clear();
+            } else {
+                notice = tr("Could not list audio outputs. Try opening the picker again.");
+            }
+            if (!pending.isEmpty()) sendPending();
+            emit changed();
+            return;
+        }
         if (previous == Stage::Write) {
             writeFailure = success ? QString() : timedOut
                 ? tr("The change timed out. Review the confirmed state before retrying.")
@@ -199,6 +252,9 @@ private:
         if (volume > 0) previousAudibleVolume = volume;
         outputAvailable = availability == "available";
         canRetry = data["can_retry"].toBool();
+        canChooseOutput = data["can_select"].toBool() && data["can_enumerate"].toBool();
+        outputKey = policy["mode"] == "device"
+                    ? policy["backend"].toString() + ":" + policy["id"].toString() : QString();
         playback = paused ? tr("Paused") : level.toDouble() == 0 ? tr("Muted") : tr("Playback enabled");
         pack = snapshot["sound_pack"].toString();
         const auto endpoint = data["active"].toObject()["name"].toString();
@@ -219,6 +275,8 @@ private:
         } else {
             writing = false;
             notice = std::exchange(writeFailure, {});
+            if (std::exchange(outputsRequested, false) && canChooseOutput)
+                begin(Stage::Outputs, {"audio", "outputs"});
         }
         emit changed();
     }
