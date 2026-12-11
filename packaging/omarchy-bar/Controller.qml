@@ -26,6 +26,9 @@ Item {
   property bool updateCancelling: false
   property bool updateLegacy: false
   property double updateDeadline: 0
+  property bool updateHandoffInFlight: false
+  property string updateHandoffError: ""
+  property string updateHandoffResult: ""
   property bool actionInFlight: false
   property bool statusInFlight: false
   property bool awaitingConfirmation: false
@@ -78,8 +81,20 @@ Item {
     return ["timeout", "--kill-after=1s", limit, executable].concat(args)
   }
 
+  function startInteractiveUpdate() {
+    if (updateHandoffInFlight || checkingUpdates || updateInFlight) return false
+    updateHandoffError = ""
+    updateHandoffResult = ""
+    updateHandoffInFlight = true
+    const helperUrl = Qt.resolvedUrl("update-terminal.py").toString()
+    const helperPath = decodeURIComponent(helperUrl.replace(/^(file|qs):\/\//, ""))
+    updateLaunch.command = ["python3", helperPath, "--launch", executable]
+    updateLaunch.running = true
+    return true
+  }
+
   function checkForUpdates() {
-    if (checkingUpdates || updateInFlight) return false
+    if (checkingUpdates || updateInFlight || updateHandoffInFlight) return false
     updateResult = ""
     updateError = ""
     updateOverflow = false
@@ -344,6 +359,20 @@ Item {
         return
       }
       root.acceptUpdate(output, diagnostic, code)
+    }
+  }
+  Process {
+    id: updateLaunch
+    stdout: StdioCollector { id: updateLaunchOutput }
+    stderr: StdioCollector { id: updateLaunchDiagnostic }
+    onExited: function(code) {
+      root.updateHandoffInFlight = false
+      if (code === 0) {
+        root.updateHandoffResult = "update.finished"
+      } else {
+        const detail = updateLaunchDiagnostic.text.trim()
+        root.updateHandoffError = detail.length ? detail : "update.launchFailed"
+      }
     }
   }
   Process {
