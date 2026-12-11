@@ -4,7 +4,7 @@
 
 [Klicky Bar](https://github.com/Muneer320/klicky-omarchy-bar) provides pause/resume, sound packs, volume, engine start/stop and independent login startup. It follows your theme and remembers its position. Find it in the [official Omarchy plugin marketplace](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar).
 
-The listing uses **manual setup** because the plugin needs the Klicky engine installed separately. Install Klicky 0.6.0 or later first, then:
+The listing uses **manual setup** because the plugin needs the Klicky engine installed separately. Install Klicky 0.6.0 or later first. The **Update** action requires Klicky 0.7.0 or later; update v0.6.x installations through their original installer or package manager before using that action. Then:
 
 ```bash
 omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
