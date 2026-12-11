@@ -508,6 +508,29 @@ details > p:last-child {
   max-width: 480px;
   margin-bottom: 0;
 }
+.contributor-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 0;
+  margin: 0 0 36px;
+  list-style: none;
+}
+.contributor-faces a {
+  display: block;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--line);
+}
+.contributor-faces img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 11px;
+}
 .sound-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
