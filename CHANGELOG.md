@@ -8,10 +8,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add an explicit Omarchy Klicky Bar Update action that opens the configured CLI's interactive updater in a visible terminal, preserving confirmation and installation-channel guidance ([#351](https://github.com/Muneer320/klicky/issues/351)).
 - Document GNOME AppIndicator/StatusNotifier setup, missing-icon diagnosis and the real-session qualification checklist for the optional Linux tray helper ([#204](https://github.com/Muneer320/klicky/issues/204)).
 - Recognize completed contributor work with linked credits and a README avatar section ([#400](https://github.com/Muneer320/klicky/issues/400)).
 - Thank contributors on the website and link to their maintained credits and available tasks ([#403](https://github.com/Muneer320/klicky/issues/403)).
-
 - Keep the pinned contributor tracker current with open tasks, labels, assignments and pull requests ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).

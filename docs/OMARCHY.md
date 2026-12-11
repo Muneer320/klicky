@@ -4,7 +4,7 @@
 
 [Klicky Bar](https://github.com/Muneer320/klicky-omarchy-bar) provides pause/resume, sound packs, volume, engine start/stop and independent login startup. It follows your theme and remembers its position. Find it in the [official Omarchy plugin marketplace](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar).
 
-The listing uses **manual setup** because the plugin needs the Klicky engine installed separately. Install Klicky 0.6.0 or later first, then:
+The listing uses **manual setup** because the plugin needs the Klicky engine installed separately. Install Klicky 0.6.0 or later first. The **Update** action requires Klicky 0.7.0 or later; update v0.6.x installations through their original installer or package manager before using that action. Then:
 
 ```bash
 omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
@@ -12,7 +12,7 @@ omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
 
 Open the keyboard icon to use the controls. **Move in bar** lets you place it after the left-side widgets, before the right-side widgets, or beside the clock. Tab/Shift+Tab navigate; Escape or a click outside closes the popup.
 
-**Check for updates** runs `klicky update --check` when selected. It shows the installed version, the latest stable GitHub release and guidance for your installation. Use your original installer or package manager to apply an update. The check requires Klicky 0.7.0 or later, and playback controls stay available while it runs. The current plugin sources prefer the [structured check](CLI.md#structured-update-check), with a text fallback only when an older engine explicitly rejects `--json`.
+**Check for updates** runs `klicky update --check` when selected. It is read-only: it shows the installed version, the latest stable GitHub release and guidance for your installation. Use **Update** to open the configured CLI's existing `klicky update` flow in a visible terminal, review its installation-channel guidance and confirm there. The handoff uses `xdg-terminal-exec`, falling back to `x-terminal-emulator -e` only when the preferred launcher is missing. It never adds `--yes` or installs in the background, and it is bundled with the plugin rather than depending on the optional Linux tray helper. The check requires Klicky 0.7.0 or later, and playback controls stay available while it runs. The current plugin sources prefer the [structured check](CLI.md#structured-update-check), with a text fallback only when an older engine explicitly rejects `--json`.
 
 For installation without the older toggle, pass this flag to the engine installer:
 
