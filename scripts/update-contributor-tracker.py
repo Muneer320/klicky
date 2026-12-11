@@ -13,7 +13,7 @@ END = "<!-- contributor-tracker:end -->"
 def text(value):
     value = re.sub(r"<[^>]*>", "", str(value or ""))
     value = " ".join(value.split())
-    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("[", "&#91;").replace("]", "&#93;").replace("`", "&#96;").replace("@", "&#64;")
+    return value.replace("&", "&amp;").replace("\\", "&#92;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("[", "&#91;").replace("]", "&#93;").replace("`", "&#96;").replace("@", "@\u200b")
 
 
 def description(body):
