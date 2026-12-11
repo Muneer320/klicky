@@ -13,6 +13,7 @@ const detectedOS = unsupportedOS
         ? "linux"
         : null;
 
+const osHint = document.getElementById("os-hint");
 const tabSelectors = new Map();
 for (const group of document.querySelectorAll("[data-tabs]")) {
   const panels = [...group.children].filter((child) => child.dataset.tabLabel);
@@ -42,6 +43,9 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       buttons[i].setAttribute("aria-selected", String(i === index));
       buttons[i].tabIndex = i === index ? 0 : -1;
     });
+    if (group.id === "install-platforms" && osHint) {
+      osHint.textContent = `${panels[index].dataset.tabLabel} selected. You can choose another system or installation method.`;
+    }
   };
   panels.forEach((panel, index) => {
     tabSelectors.set(panel, () => select(index));
@@ -73,10 +77,6 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       ? panels.findIndex((panel) => panel.id === `os-${detectedOS}`)
       : 0;
   select(Math.max(0, initial));
-  if (group.id === "install-platforms" && detectedOS) {
-    document.getElementById("os-hint").textContent =
-      `${panels[initial].dataset.tabLabel} selected for this browser. You can choose another system.`;
-  }
 }
 
 // A link to a tab panel, or to anything inside one, reveals it and its parents.
@@ -97,11 +97,6 @@ const revealFragment = () => {
     }
   }
   if (found) {
-    const hint = document.getElementById("os-hint");
-    if (hint) {
-      hint.textContent =
-        "Opened from your link. You can choose another system or method.";
-    }
     target.scrollIntoView();
   }
 };
