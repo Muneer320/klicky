@@ -185,10 +185,23 @@ Item {
                 "subprocess.Popen(args[1:], env=os.environ.copy(), start_new_session=True)\n"
             )
             fallback.chmod(0o700)
+            broken_xdg = bin_dir / "xdg-terminal-exec"
+            broken_xdg.write_text(f"#!{sys.executable}\\nraise SystemExit(19)\\n")
+            broken_xdg.chmod(0o700)
+            failed_launcher = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],
+                                             env=env, text=True, capture_output=True, timeout=5)
+            self.assertNotEqual(failed_launcher.returncode, 0)
+            self.assertIn("launcher exited with status 19", failed_launcher.stderr)
+            broken_xdg.unlink()
+
             env["KLICKY_HANDOFF_EXIT"] = "0"
             ok = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],
                                 env=env, text=True, capture_output=True, timeout=10)
             self.assertEqual(ok.returncode, 0, ok.stderr)
+            relative_cli = str(cli.relative_to(root))
+            relative = subprocess.run([sys.executable, str(helper), "--launch", relative_cli],
+                                      cwd=root, env=env, text=True, capture_output=True, timeout=10)
+            self.assertEqual(relative.returncode, 0, relative.stderr)
 
             missing = subprocess.run([sys.executable, str(helper), "--launch", str(root / "missing-cli")],
                                      env=env, text=True, capture_output=True, timeout=5)
