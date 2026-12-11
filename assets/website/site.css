@@ -509,7 +509,7 @@ details > p:last-child {
   margin-bottom: 0;
 }
 .contributor-faces {
-  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 64px, #000 calc(100% - 64px), transparent);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
