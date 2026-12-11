@@ -28,6 +28,11 @@ All repository changes must be developed on a feature branch and submitted throu
 
 ## Contribution board
 
+The pinned [contributor tracker](https://github.com/Muneer320/klicky/issues/396)
+lists open tasks, descriptions, labels, assignments and pull requests. Its generated
+section refreshes when issue or PR metadata changes; discussion and claims stay
+on the individual issues.
+
 Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
 find available work and check its current status. Keep discussion on the original
 issue or pull request and link related work to avoid duplicates. Submit pull
