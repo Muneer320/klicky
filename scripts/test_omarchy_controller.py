@@ -18,7 +18,7 @@ class ControllerTests(unittest.TestCase):
             root = Path(directory)
             controller = root / "controller"
             controller.mkdir()
-            for name in ("Controller.qml", "Audio.js", "Update.js"):
+            for name in ("Controller.qml", "Audio.js", "Update.js", "update-terminal.py"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, controller / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-update.qml", root / "shell.qml")
             cli = root / "fixture-cli"
@@ -105,7 +105,7 @@ Item {
         with tempfile.TemporaryDirectory(prefix="klicky-qml-") as directory:
             root = Path(directory)
             (root / "controller").mkdir()
-            for name in ("Controller.qml", "Audio.js", "Update.js", "VolumeDraft.qml"):
+            for name in ("Controller.qml", "Audio.js", "Update.js", "VolumeDraft.qml", "update-terminal.py"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, root / "controller" / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-controller.qml", root / "shell.qml")
             cli = root / "fixture-cli"
