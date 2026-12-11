@@ -27,6 +27,31 @@ ApplicationWindow {
     readonly property var selectedPack: packs.find(pack => pack.id === home.pack)
     readonly property var nearbyPacks: packs.filter(pack => pack.id !== home.pack).slice(0, width <= 950 ? 2 : 3)
 
+    function revealFocusedItem(view, item) {
+        if (!view || !item) return
+        const flickable = view.contentItem
+        if (!flickable || flickable.contentHeight <= flickable.height) return
+        for (let parentItem = item; parentItem; parentItem = parentItem.parent) {
+            if (parentItem !== flickable.contentItem) continue
+            const position = item.mapToItem(flickable.contentItem, 0, 0).y
+            const top = flickable.contentY
+            const bottom = top + flickable.height
+            if (position < top)
+                flickable.contentY = Math.max(0, position - 8)
+            else if (position + item.height > bottom)
+                flickable.contentY = Math.min(flickable.contentHeight - flickable.height,
+                                              position + item.height - flickable.height + 8)
+            return
+        }
+    }
+
+    onActiveFocusItemChanged: {
+        if (library.opened)
+            revealFocusedItem(libraryScroll, activeFocusItem)
+        else
+            revealFocusedItem(scroll, activeFocusItem)
+    }
+
     function previewPlaying(id) {
         return previewPack === id && previewLoader.item && previewLoader.item.playing
     }
@@ -156,8 +181,16 @@ ApplicationWindow {
         id: library
         title: qsTr("Browse sound previews")
         modal: true
+        property Item opener
+        function openFrom(button) {
+            opener = button
+            open()
+        }
+        onOpened: closePreviews.forceActiveFocus(Qt.TabFocusReason)
+        onClosed: if (opener) opener.forceActiveFocus(Qt.TabFocusReason)
+        parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(window.width - 32, 480)
+        width: Math.min(parent.width - 32, 480)
         footer: RowLayout {
             spacing: 8
             Label {
@@ -172,6 +205,7 @@ ApplicationWindow {
             }
             Item { Layout.fillWidth: true; visible: !previewError.visible }
             ActionButton {
+                id: closePreviews
                 Layout.margins: 12
                 text: qsTr("Close")
                 Accessible.name: qsTr("Close sound previews")
@@ -181,7 +215,7 @@ ApplicationWindow {
         }
         palette.window: window.panel
         palette.windowText: window.ink
-        height: Math.min(window.height - 32, 460)
+        height: Math.min(parent.height - 32, 460)
         contentItem: ScrollView {
             id: libraryScroll
             contentWidth: availableWidth
@@ -267,9 +301,10 @@ ApplicationWindow {
                 }
             }
             ActionButton {
+                id: libraryTab
                 text: qsTr("▤  Sound library")
                 Accessible.name: qsTr("Sound library")
-                onClicked: library.open()
+                onClicked: library.openFrom(libraryTab)
                 background: Rectangle {
                     radius: 10
                     color: parent.hovered ? window.hover : "transparent"
@@ -649,9 +684,10 @@ ApplicationWindow {
                     Accessible.role: Accessible.Heading
                 }
                 ActionButton {
+                    id: browseLibrary
                     text: qsTr("Browse library →")
                     implicitHeight: 31
-                    onClicked: library.open()
+                    onClicked: library.openFrom(browseLibrary)
                     contentItem: Label {
                         text: parent.text
                         color: window.accent
