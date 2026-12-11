@@ -32,4 +32,4 @@ If I have missed a contribution, or you want a credit corrected or removed, open
 
 Want to help next? Read the [contribution guide](CONTRIBUTING.md) and browse the [available tasks and assignments](https://github.com/Muneer320/klicky/issues/396).
 
-Sound recordings, artwork and third-party components have their own [acknowledgements and notices](ACKNOWLEDGEMENTS.md). The README avatars are local snapshots of the linked GitHub profiles, used to identify contributors; profile artwork remains its respective owner's work.
+Sound recordings, artwork and third-party components have their own [acknowledgements and notices](ACKNOWLEDGEMENTS.md). The README avatars load from the linked GitHub profiles; profile artwork remains its respective owner's work.

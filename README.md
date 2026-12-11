@@ -238,20 +238,20 @@ I first saw [Sauhard Gupta's original macOS project](https://github.com/Sauhard7
 Klicky keeps growing thanks to the people sharing code, documentation, fixes and testing. Thank you!
 
 <p>
-<a href="https://github.com/Muneer320"><img src="assets/contributors/Muneer320.png" width="48" height="48" alt="Muneer320" title="Muneer320"></a>
-<a href="https://github.com/trippusultan"><img src="assets/contributors/trippusultan.png" width="48" height="48" alt="trippusultan" title="trippusultan"></a>
-<a href="https://github.com/Sauhard74"><img src="assets/contributors/Sauhard74.png" width="48" height="48" alt="Sauhard74" title="Sauhard74"></a>
-<a href="https://github.com/akshaj658"><img src="assets/contributors/akshaj658.png" width="48" height="48" alt="akshaj658" title="akshaj658"></a>
-<a href="https://github.com/erdellll"><img src="assets/contributors/erdellll.png" width="48" height="48" alt="erdellll" title="erdellll"></a>
-<a href="https://github.com/givi588"><img src="assets/contributors/givi588.jpg" width="48" height="48" alt="givi588" title="givi588"></a>
-<a href="https://github.com/EhsanAzish80"><img src="assets/contributors/EhsanAzish80.jpg" width="48" height="48" alt="EhsanAzish80" title="EhsanAzish80"></a>
-<a href="https://github.com/adembilge"><img src="assets/contributors/adembilge.jpg" width="48" height="48" alt="adembilge" title="adembilge"></a>
-<a href="https://github.com/alexgdemier"><img src="assets/contributors/alexgdemier.jpg" width="48" height="48" alt="alexgdemier" title="alexgdemier"></a>
-<a href="https://github.com/amritkang165"><img src="assets/contributors/amritkang165.jpg" width="48" height="48" alt="amritkang165" title="amritkang165"></a>
-<a href="https://github.com/forsakenhug"><img src="assets/contributors/forsakenhug.jpg" width="48" height="48" alt="forsakenhug" title="forsakenhug"></a>
-<a href="https://github.com/iyazici00"><img src="assets/contributors/iyazici00.jpg" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
-<a href="https://github.com/Nandaninaulaa"><img src="assets/contributors/Nandaninaulaa.png" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
-<a href="https://github.com/Yurii201811"><img src="assets/contributors/Yurii201811.jpg" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
+<a href="https://github.com/Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="48" height="48" alt="Muneer320" title="Muneer320"></a>
+<a href="https://github.com/trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="48" height="48" alt="trippusultan" title="trippusultan"></a>
+<a href="https://github.com/Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="48" height="48" alt="Sauhard74" title="Sauhard74"></a>
+<a href="https://github.com/akshaj658"><img src="https://github.com/akshaj658.png?size=96" width="48" height="48" alt="akshaj658" title="akshaj658"></a>
+<a href="https://github.com/erdellll"><img src="https://github.com/erdellll.png?size=96" width="48" height="48" alt="erdellll" title="erdellll"></a>
+<a href="https://github.com/givi588"><img src="https://github.com/givi588.png?size=96" width="48" height="48" alt="givi588" title="givi588"></a>
+<a href="https://github.com/EhsanAzish80"><img src="https://github.com/EhsanAzish80.png?size=96" width="48" height="48" alt="EhsanAzish80" title="EhsanAzish80"></a>
+<a href="https://github.com/adembilge"><img src="https://github.com/adembilge.png?size=96" width="48" height="48" alt="adembilge" title="adembilge"></a>
+<a href="https://github.com/alexgdemier"><img src="https://github.com/alexgdemier.png?size=96" width="48" height="48" alt="alexgdemier" title="alexgdemier"></a>
+<a href="https://github.com/amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="48" height="48" alt="amritkang165" title="amritkang165"></a>
+<a href="https://github.com/forsakenhug"><img src="https://github.com/forsakenhug.png?size=96" width="48" height="48" alt="forsakenhug" title="forsakenhug"></a>
+<a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
+<a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
+<a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
 </p>
 
 [Meet the contributors and their work](CONTRIBUTORS.md) · [Find a task](https://github.com/Muneer320/klicky/issues/396) · [Make your first contribution](CONTRIBUTING.md)
