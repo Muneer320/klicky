@@ -161,7 +161,6 @@ gnome-shell --version
 
 Do not install a GNOME extension or rewrite GNOME settings as an automatic troubleshooting step. The shared helper has not been qualified on every GNOME release or extension version. See the [GNOME validation checklist](LINUX_TRAY.md#gnome-shell) and report the distribution, GNOME Shell version, session type, extension/version and helper version when asking for support.
 
-
 <details>
 <summary><strong>No input or sound</strong></summary>
 
