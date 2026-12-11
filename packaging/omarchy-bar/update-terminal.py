@@ -67,7 +67,7 @@ def terminal_command(cli, socket_path):
     script = str(Path(__file__).resolve())
     child = [sys.executable, script, "--confirm-update", str(socket_path), cli]
     if xdg:
-        return [xdg, "--", *child]
+        return [xdg, *child]
     fallback = shutil.which("x-terminal-emulator")
     if fallback:
         return [fallback, "-e", *child]
