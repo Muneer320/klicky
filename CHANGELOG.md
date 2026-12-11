@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Document GNOME AppIndicator/StatusNotifier setup, missing-icon diagnosis and the real-session qualification checklist for the optional Linux tray helper ([#204](https://github.com/Muneer320/klicky/issues/204)).
+
 - Keep the pinned contributor tracker current with open tasks, labels, assignments and pull requests ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
