@@ -143,7 +143,9 @@ ApplicationWindow {
             }
             ActionButton {
                 text: window.previewPlaying(card.pack.id) ? qsTr("Playing") : qsTr("Preview")
-                Accessible.name: qsTr("Preview %1").arg(card.pack.name)
+                Accessible.name: window.previewPlaying(card.pack.id)
+                                 ? qsTr("Playing %1, %2").arg(card.pack.name).arg(card.pack.type)
+                                 : qsTr("Preview %1, %2").arg(card.pack.name).arg(card.pack.type)
                 enabled: window.canPreview
                 onClicked: window.preview(card.pack.id)
             }
@@ -156,7 +158,27 @@ ApplicationWindow {
         modal: true
         anchors.centerIn: parent
         width: Math.min(window.width - 32, 480)
-        standardButtons: Dialog.Close
+        footer: RowLayout {
+            spacing: 8
+            Label {
+                id: previewError
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                visible: text.length > 0
+                text: previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.")
+                    : previewLoader.item ? previewLoader.item.notice : ""
+                color: window.statusColor
+                wrapMode: Text.WordWrap
+            }
+            Item { Layout.fillWidth: true; visible: !previewError.visible }
+            ActionButton {
+                Layout.margins: 12
+                text: qsTr("Close")
+                Accessible.name: qsTr("Close sound previews")
+                primary: true
+                onClicked: library.close()
+            }
+        }
         palette.window: window.panel
         palette.windowText: window.ink
         height: Math.min(window.height - 32, 460)
