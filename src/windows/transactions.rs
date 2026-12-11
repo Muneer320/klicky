@@ -357,8 +357,8 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
         Change::Switch(name) => {
             let directory = paths.resolve_sound_pack(name)?.with_context(|| {
                 format!(
-        "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
-    )
+                    "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
+                )
             })?;
             let pack = SoundPack::load_bounded(&directory, &cancelled)?;
             let config = persist(&mut |config| {
