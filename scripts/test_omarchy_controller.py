@@ -181,6 +181,7 @@ Item {
 
             # The fallback is used only when xdg-terminal-exec is absent.
             launcher.rename(bin_dir / "xdg-terminal-exec.disabled")
+            env["PATH"] = str(bin_dir)
             fallback = bin_dir / "x-terminal-emulator"
             fallback.write_text(
                 f"#!{sys.executable}\n"
