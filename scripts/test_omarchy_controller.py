@@ -152,8 +152,8 @@ Item {
                 f"#!{sys.executable}\n"
                 "import os, subprocess, sys\n"
                 "args = sys.argv[1:]\n"
-                "if not args or args[0] != '--': raise SystemExit(64)\n"
-                "subprocess.Popen(args[1:], env=os.environ.copy(), start_new_session=True)\n"
+                "if not args: raise SystemExit(64)\n"
+                "subprocess.Popen(args, env=os.environ.copy(), start_new_session=True)\n"
             )
             launcher.chmod(0o700)
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
@@ -197,6 +197,7 @@ Item {
 
             # No arbitrary terminal is selected when both supported launchers are absent.
             fallback.rename(bin_dir / "x-terminal-emulator.disabled")
+            env["PATH"] = str(bin_dir)
             no_terminal = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],
                                          env=env, text=True, capture_output=True, timeout=5)
             self.assertNotEqual(no_terminal.returncode, 0)
