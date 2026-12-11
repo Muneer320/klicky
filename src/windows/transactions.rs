@@ -355,9 +355,11 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
             Ok(Prepared::Playback(PlaybackChange::Pack { config, pack }))
         }
         Change::Switch(name) => {
-            let directory = paths
-                .resolve_sound_pack(name)?
-                .context("sound pack not found")?;
+            let directory = paths.resolve_sound_pack(name)?.with_context(|| {
+                format!(
+        "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
+    )
+            })?;
             let pack = SoundPack::load_bounded(&directory, &cancelled)?;
             let config = persist(&mut |config| {
                 config.sound_pack.clone_from(name);
