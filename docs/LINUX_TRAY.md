@@ -94,6 +94,7 @@ The shared helper registers a standard StatusNotifierItem and D-BusMenu; it does
 
 1. Check whether your distribution already provides tray integration. Review its GNOME desktop packages and extension settings, or inspect the installed extensions with:
    `gnome-extensions list --enabled`
+   Use `gnome-extensions info EXTENSION_UUID` to inspect an installed extension's version and state.
 2. Look for **AppIndicator and KStatusNotifierItem Support** (often packaged under a distribution-specific name). Check the extension's supported GNOME Shell versions against the version shown by **Settings → About** or `gnome-shell --version`.
 3. If it is missing or disabled, use your distribution's documented package/extension route or the GNOME Extensions website only if you choose to install it. Do not run an installer command copied from another distribution, and do not change GNOME settings or install an extension without your approval.
 4. Sign out and back in, or restart the GNOME Shell session using the method supported by your session. Then open **Klicky controls** and check the menu.
@@ -105,7 +106,7 @@ If your distribution already enables a compatible extension, no additional exten
 A real-session qualification must record the distribution and release, GNOME Shell version, Wayland/X11 session type, extension name/version and how it was installed. In that session, verify:
 
 - Menu opens and all playback, Pause/Resume, volume and sound-pack actions update their displayed state.
-- **Start playback at login** changes only the helper's documented startup preference; sign-in starts the helper when enabled, and removal clears only the helper's owned startup entry.
+- **Start playback at login** changes only the engine startup preference. Separately, the optional helper autostart entry launches the controller at sign-in when explicitly installed; removal clears only that helper-owned entry.
 - Keyboard navigation reaches every action and submenu; labels, focus and checked/disabled states remain readable in both light and dark themes.
 - The icon and menu recover after the supported shell/session restart. Confirm whether a hidden icon, disabled extension or stopped helper caused any initial absence.
 - Removal leaves the engine, its settings and unrelated GNOME extensions/settings intact.
