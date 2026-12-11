@@ -82,7 +82,7 @@ Item {
   }
 
   function startInteractiveUpdate() {
-    if (updateHandoffInFlight || checkingUpdates || updateInFlight) return false
+    if (updateHandoffInFlight || checkingUpdates || updateInFlight || busy) return false
     updateHandoffError = ""
     updateHandoffResult = ""
     updateHandoffInFlight = true
