@@ -19,18 +19,29 @@ def text(value):
 def description(body):
     lines = []
     fence = None
-    body = re.sub(r"<!--.*?(?:-->|$)", "", body or "", flags=re.S)
-    for line in body.splitlines():
-        line = line.strip()
-        marker = re.match(r"^(`{3,}|~{3,})(.*)$", line)
-        if marker:
-            run, suffix = marker.groups()
-            if fence is None:
-                fence = (run[0], len(run))
-            elif run[0] == fence[0] and len(run) >= fence[1] and not suffix.strip():
+    comment = False
+    for line in (body or "").splitlines():
+        if fence:
+            marker = re.match(r"^(`{3,}|~{3,})(.*)$", line.strip())
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= fence[1] and not marker[2].strip():
                 fence = None
             continue
-        if fence:
+        if comment:
+            _, close, line = line.partition("-->")
+            if not close:
+                continue
+            comment = False
+        while "<!--" in line:
+            before, _, remaining = line.partition("<!--")
+            _, close, after = remaining.partition("-->")
+            line = before + after
+            if not close:
+                comment = True
+                break
+        line = line.strip()
+        marker = re.match(r"^(`{3,}|~{3,})", line)
+        if marker:
+            fence = (marker[1][0], len(marker[1]))
             continue
         if not line and lines:
             break
