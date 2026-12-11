@@ -24,7 +24,7 @@ Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and
 
 The shared social poster keeps the complete illustration, wordmark and tagline visible, with side padding to fit the 2:1 card format. Use the same artwork for the README and repository social preview; update the image descriptions when the composition changes.
 
-The homepage contributor portraits use GitHub profile URLs, with lazy loading and no local image copies. Keep their profile links and accessible names paired; written credits and contribution summaries live in [CONTRIBUTORS.md](../CONTRIBUTORS.md). The portraits wrap without automatic motion, so profiles remain easy to select.
+The homepage contributor portraits use GitHub profile URLs, with lazy loading and no local image copies. Keep their profile links and accessible names paired; written credits and contribution summaries live in [CONTRIBUTORS.md](../CONTRIBUTORS.md). The portraits stay in one row. When they overflow, a slow strip moves behind soft edge fades. Hover pauses movement; keyboard focus and reduced-motion preferences use manual scrolling. Without JavaScript the row remains manually scrollable.
 
 ## Artwork
 

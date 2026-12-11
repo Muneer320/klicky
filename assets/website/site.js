@@ -181,3 +181,19 @@ for (const player of players) {
   player.addEventListener("pause", reflectPlayback);
   player.addEventListener("ended", reflectPlayback);
 }
+
+const contributorWindow = document.querySelector(".contributor-window");
+if (contributorWindow && "ResizeObserver" in window) {
+  const track = contributorWindow.querySelector(".contributor-track");
+  const portraits = track.querySelector(".contributor-faces");
+  const repeat = portraits.cloneNode(true);
+  repeat.setAttribute("aria-hidden", "true");
+  repeat.inert = true;
+  track.append(repeat);
+  const resizePortraits = () => {
+    const overflow = portraits.scrollWidth > contributorWindow.clientWidth;
+    contributorWindow.classList.toggle("is-overflowing", overflow);
+  };
+  new ResizeObserver(resizePortraits).observe(contributorWindow);
+
+}
