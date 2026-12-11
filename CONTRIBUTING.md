@@ -32,7 +32,7 @@ For your first contribution, append your name or GitHub handle, profile link and
 
 For later contributions, expand your existing summary only when you contribute in a new area or need to correct it. Use the existing full merged-PR and commit-history links instead of listing every PR manually. For completed work outside Git, such as testing, design or sound recordings, link the relevant issue, discussion or artifact so the credit can be reviewed too.
 
-To appear in the README avatar section, append a linked image with your handle as its accessible name, using the existing 48 × 48 layout and your GitHub avatar URL (`https://github.com/YOUR-HANDLE.png?size=96`). Do not add a local copy of your avatar. A profile image is optional; the written credit does not depend on having one.
+To appear in the README avatar section, append a linked image with your handle as its accessible name, using the existing centered 48 × 48 layout, five avatars per row, and your GitHub avatar URL (`https://github.com/YOUR-HANDLE.png?size=96`). Do not add a local copy of your avatar. A profile image is optional; the written credit does not depend on having one.
 
 Please keep credits factual and limited to the work being contributed. You can request a correction or removal through a documentation PR or Discussion. Maintainers review credits alongside the rest of the contribution.
 

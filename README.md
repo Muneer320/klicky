@@ -237,17 +237,17 @@ I first saw [Sauhard Gupta's original macOS project](https://github.com/Sauhard7
 
 Klicky keeps growing thanks to the people sharing code, documentation, fixes and testing. Thank you!
 
-<p>
+<p align="center">
 <a href="https://github.com/Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="48" height="48" alt="Muneer320" title="Muneer320"></a>
 <a href="https://github.com/trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="48" height="48" alt="trippusultan" title="trippusultan"></a>
 <a href="https://github.com/Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="48" height="48" alt="Sauhard74" title="Sauhard74"></a>
 <a href="https://github.com/akshaj658"><img src="https://github.com/akshaj658.png?size=96" width="48" height="48" alt="akshaj658" title="akshaj658"></a>
-<a href="https://github.com/erdellll"><img src="https://github.com/erdellll.png?size=96" width="48" height="48" alt="erdellll" title="erdellll"></a>
+<a href="https://github.com/erdellll"><img src="https://github.com/erdellll.png?size=96" width="48" height="48" alt="erdellll" title="erdellll"></a><br>
 <a href="https://github.com/givi588"><img src="https://github.com/givi588.png?size=96" width="48" height="48" alt="givi588" title="givi588"></a>
 <a href="https://github.com/EhsanAzish80"><img src="https://github.com/EhsanAzish80.png?size=96" width="48" height="48" alt="EhsanAzish80" title="EhsanAzish80"></a>
 <a href="https://github.com/adembilge"><img src="https://github.com/adembilge.png?size=96" width="48" height="48" alt="adembilge" title="adembilge"></a>
 <a href="https://github.com/alexgdemier"><img src="https://github.com/alexgdemier.png?size=96" width="48" height="48" alt="alexgdemier" title="alexgdemier"></a>
-<a href="https://github.com/amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="48" height="48" alt="amritkang165" title="amritkang165"></a>
+<a href="https://github.com/amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="48" height="48" alt="amritkang165" title="amritkang165"></a><br>
 <a href="https://github.com/forsakenhug"><img src="https://github.com/forsakenhug.png?size=96" width="48" height="48" alt="forsakenhug" title="forsakenhug"></a>
 <a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
 <a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
