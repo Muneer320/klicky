@@ -372,7 +372,7 @@ Ui.Panel {
             objectName: "klickyUpdate"
             text: strings.t("update.install")
             focusable: true; bordered: true
-            enabled: !root.engine.updateHandoffInFlight && !root.engine.checkingUpdates && !root.engine.updateInFlight
+            enabled: !root.engine.updateHandoffInFlight && !root.engine.checkingUpdates && !root.engine.updateInFlight && !root.engine.busy
             opacity: enabled ? 1 : 0.4
             Accessible.name: strings.t("update.install")
             Accessible.description: strings.t("update.install.detail")
