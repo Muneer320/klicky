@@ -7,7 +7,7 @@ On first setup, choose **Left side**, **Right side**, **Left of clock** or **Rig
 ## Requirements
 
 - Omarchy 4.5/Quattro with its Quickshell bar and native plugin support.
-- Klicky 0.6.0 or later with `klicky status --json` schema 1, `pause`, `resume` and `service autostart` commands, plus its user systemd service.
+- Klicky 0.6.0 or later with `klicky status --json` schema 1, `pause`, `resume` and `service autostart` commands, plus its user systemd service. The **Update** action requires Klicky 0.7.0 or later; update v0.6.x installations through their original installer or package manager first.
 - Bash, GNU coreutils (`timeout`), util-linux (`flock`) and Python 3, included in Omarchy.
 - A desktop terminal launcher: `xdg-terminal-exec` is preferred; `x-terminal-emulator -e` is used only when the preferred launcher is unavailable.
 
