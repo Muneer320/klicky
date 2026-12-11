@@ -256,17 +256,17 @@ Item {
             cli = root / "klicky"
             log = root / "started.json"
             cli.write_text(
-                f"#!{sys.executable}\\n"
-                "import json, os, time\\n"
-                "with open(os.environ['KLICKY_ORPHAN_LOG'], 'w') as stream: json.dump(os.getpid(), stream)\\n"
-                "time.sleep(1.5)\\n"
+                f"#!{sys.executable}\n"
+                "import json, os, time\n"
+                "with open(os.environ['KLICKY_ORPHAN_LOG'], 'w') as stream: json.dump(os.getpid(), stream)\n"
+                "time.sleep(1.5)\n"
             )
             cli.chmod(0o700)
             launcher = bin_dir / "xdg-terminal-exec"
             launcher.write_text(
-                f"#!{sys.executable}\\n"
-                "import os, subprocess, sys\\n"
-                "subprocess.Popen(sys.argv[1:], env=os.environ.copy(), start_new_session=True)\\n"
+                f"#!{sys.executable}\n"
+                "import os, subprocess, sys\n"
+                "subprocess.Popen(sys.argv[1:], env=os.environ.copy(), start_new_session=True)\n"
             )
             launcher.chmod(0o700)
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
@@ -308,23 +308,23 @@ Item {
             process_info = root / "process.json"
             cleanup = root / "cleanup.txt"
             cli.write_text(
-                f"#!{sys.executable}\\n"
-                "import json, os, signal, time\\n"
-                "def cleanup_handler(_signum, _frame):\\n"
-                "    open(os.environ['KLICKY_CLEANUP_FILE'], 'w').write('started')\\n"
-                "    time.sleep(0.6)\\n"
-                "    open(os.environ['KLICKY_CLEANUP_FILE'], 'w').write('finished')\\n"
-                "    raise SystemExit(130)\\n"
-                "signal.signal(signal.SIGINT, cleanup_handler)\\n"
-                "with open(os.environ['KLICKY_PROCESS_INFO'], 'w') as stream: json.dump({'pid': os.getpid(), 'pgid': os.getpgrp()}, stream)\\n"
-                "while True: time.sleep(1)\\n"
+                f"#!{sys.executable}\n"
+                "import json, os, signal, time\n"
+                "def cleanup_handler(_signum, _frame):\n"
+                "    open(os.environ['KLICKY_CLEANUP_FILE'], 'w').write('started')\n"
+                "    time.sleep(0.6)\n"
+                "    open(os.environ['KLICKY_CLEANUP_FILE'], 'w').write('finished')\n"
+                "    raise SystemExit(130)\n"
+                "signal.signal(signal.SIGINT, cleanup_handler)\n"
+                "with open(os.environ['KLICKY_PROCESS_INFO'], 'w') as stream: json.dump({'pid': os.getpid(), 'pgid': os.getpgrp()}, stream)\n"
+                "while True: time.sleep(1)\n"
             )
             cli.chmod(0o700)
             launcher = bin_dir / "xdg-terminal-exec"
             launcher.write_text(
-                f"#!{sys.executable}\\n"
-                "import os, subprocess, sys\\n"
-                "subprocess.Popen(sys.argv[1:], env=os.environ.copy(), start_new_session=True)\\n"
+                f"#!{sys.executable}\n"
+                "import os, subprocess, sys\n"
+                "subprocess.Popen(sys.argv[1:], env=os.environ.copy(), start_new_session=True)\n"
             )
             launcher.chmod(0o700)
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
