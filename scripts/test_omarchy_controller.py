@@ -192,7 +192,7 @@ Item {
             )
             fallback.chmod(0o700)
             broken_xdg = bin_dir / "xdg-terminal-exec"
-            broken_xdg.write_text(f"#!{sys.executable}\\nraise SystemExit(19)\\n")
+            broken_xdg.write_text(f"#!{sys.executable}\nraise SystemExit(19)\n")
             broken_xdg.chmod(0o700)
             failed_launcher = subprocess.run([sys.executable, str(helper), "--launch", str(cli)],
                                              env=env, text=True, capture_output=True, timeout=5)
