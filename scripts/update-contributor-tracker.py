@@ -18,11 +18,23 @@ def text(value):
 
 def description(body):
     lines = []
-    for line in (body or "").splitlines():
+    fence = None
+    body = re.sub(r"<!--.*?(?:-->|$)", "", body or "", flags=re.S)
+    for line in body.splitlines():
         line = line.strip()
+        marker = re.match(r"^(`{3,}|~{3,})(.*)$", line)
+        if marker:
+            run, suffix = marker.groups()
+            if fence is None:
+                fence = (run[0], len(run))
+            elif run[0] == fence[0] and len(run) >= fence[1] and not suffix.strip():
+                fence = None
+            continue
+        if fence:
+            continue
         if not line and lines:
             break
-        if not line or line.startswith(("#", "<!--", ">", "```")):
+        if not line or line.startswith(("#", ">")):
             continue
         lines.append(line)
     result = text(" ".join(lines))
