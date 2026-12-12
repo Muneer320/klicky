@@ -355,11 +355,9 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
             Ok(Prepared::Playback(PlaybackChange::Pack { config, pack }))
         }
         Change::Switch(name) => {
-            let directory = paths.resolve_sound_pack(name)?.with_context(|| {
-                format!(
-                    "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
-                )
-            })?;
+            let directory = paths
+                .resolve_sound_pack(name)?
+                .with_context(|| missing_sound_pack_message(name))?;
             let pack = SoundPack::load_bounded(&directory, &cancelled)?;
             let config = persist(&mut |config| {
                 config.sound_pack.clone_from(name);
@@ -388,5 +386,53 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
             })?;
             Ok(Prepared::Playback(PlaybackChange::Volume(config)))
         }
+    }
+}
+fn missing_sound_pack_message(name: &str) -> String {
+    const MAX_LEN: usize = 512;
+    const SUFFIX: &str = "' not found. Run 'klicky list' to see available sound packs.";
+
+    let prefix = "Sound pack '";
+    let available = MAX_LEN - prefix.len() - SUFFIX.len() - 3;
+
+    let mut end = name.len().min(available);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+
+    let display_name = if end < name.len() {
+        format!("{}...", &name[..end])
+    } else {
+        name.to_owned()
+    };
+
+    format!("{prefix}{display_name}{SUFFIX}")
+}
+#[cfg(test)]
+mod tests {
+    use super::missing_sound_pack_message;
+
+    #[test]
+    fn missing_pack_error_includes_actionable_hint() {
+        let message = missing_sound_pack_message("missing-pack");
+
+        assert!(message.contains("missing-pack"));
+        assert!(message.contains("Run 'klicky list'"));
+    }
+
+    #[test]
+    fn missing_pack_error_stays_within_ipc_limit() {
+        let message = missing_sound_pack_message(&"a".repeat(1000));
+
+        assert!(message.len() <= 512);
+        assert!(message.contains("Run 'klicky list'"));
+    }
+
+    #[test]
+    fn missing_pack_error_handles_multibyte_names() {
+        let message = missing_sound_pack_message(&"界".repeat(500));
+
+        assert!(message.len() <= 512);
+        assert!(message.contains("Run 'klicky list'"));
     }
 }
