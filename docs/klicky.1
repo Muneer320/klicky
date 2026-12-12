@@ -98,7 +98,8 @@ and the endpoints stay 0.0 and 1.0.
 .B audio status|outputs|follow-default|retry
 Query the confirmed audio state, list desktop outputs, restore system-default
 routing, or retry the requested output without clearing manual Pause.
-Linux desktop selection uses the PulseAudio protocol, including on PipeWire.
+On Linux, desktop selection uses the PulseAudio protocol, including on PipeWire.
+On macOS, selection uses Core Audio.
 .TP
 .BI "audio select --backend pulse-audio --id " SINK_ID
 Remember one Linux desktop sink for Klicky alone. Copy its ID from audio outputs;
@@ -108,6 +109,15 @@ Until a desktop-server connection has succeeded, an absent local desktop server
 can use ALSA system-default playback when PULSE_SERVER is not explicitly set,
 without enumeration or selection. No fallback occurs around a missing selected
 output, a failed previously connected server, or an explicit PULSE_SERVER.
+.PP
+.nf
+klicky audio outputs
+klicky audio select --backend core-audio --id 'DEVICE_ID'
+.fi
+.PP
+Copy the Core Audio ID from audio outputs; it is a stable device UID, not the
+display name. A missing selected output stays selected and silent until it
+returns. Use audio status to inspect recovery.
 .TP
 .BI service " enable|disable|start|stop|status"
 Manage automatic startup and the background user service. Enable starts the
@@ -141,17 +151,26 @@ Show command help.
 Show the Klicky version.
 .SH FILES
 .TP
-.I ~/.config/klicky/config.toml
-Per-user configuration.
+.I Linux: $XDG_CONFIG_HOME/klicky/config.toml or ~/.config/klicky/config.toml
+Per-user configuration. If XDG_CONFIG_HOME is unset, the second path applies.
 .TP
-.I ~/.config/klicky/sounds/
+.I macOS: ~/Library/Application Support/klicky/config.toml
+Per-user configuration; the space in Application Support is part of the path.
+.TP
+.I Linux: $XDG_CONFIG_HOME/klicky/sounds/ or ~/.config/klicky/sounds/
 Per-user sound packs. These override system packs with the same name.
+.TP
+.I macOS: ~/Library/Application Support/klicky/sounds/
+Per-user sound packs. These override same-named packs from other roots.
 .TP
 .I /usr/share/klicky/sounds/
 Package-managed system sound packs.
 .TP
-.I $XDG_RUNTIME_DIR/klicky/
-Owner-only PID file, Unix socket, and persistent klicky.lock file.
+.I Unix runtime directory/klicky/
+Owner-only PID file, Unix socket, and persistent klicky.lock file. Klicky uses
+the system runtime directory when available. On Linux this is typically
+$XDG_RUNTIME_DIR (or /run/user/UID); otherwise it uses the config root's run
+directory (~/Library/Application Support/klicky/run on macOS).
 Only the daemon holding the lock removes PID/socket state. The stop client never
 unlinks these files. After a crash or forced termination, the next startup
 reclaims stale state under the lock. Do not delete runtime files while Klicky is
