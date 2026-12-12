@@ -103,6 +103,8 @@ If your distribution already enables a compatible extension, no additional exten
 
 #### GNOME validation record
 
+From the source checkout, run `sh scripts/check-gnome-session.sh EXTENSION_UUID` inside the desktop being tested, using the UUID from `gnome-extensions list`. This optional read-only report shows session details, available extension fields and whether the tray watcher has an owner. A successful exit means the report ran. Check the reported state and complete the manual checks below even if the watcher is present.
+
 A real-session qualification must record the distribution and release, GNOME Shell version, Wayland/X11 session type, extension name/version and how it was installed. In that session, verify:
 
 - Menu opens and all playback, Pause/Resume, volume and sound-pack actions update their displayed state.
