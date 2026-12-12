@@ -91,3 +91,17 @@ pwsh -NoProfile -File tools/windows-qualification/login-readiness.ps1 `
 - If you have an independently recorded sign-in timestamp, supply it with `-SignInTime` and record its source and precision with the trial notes. Otherwise, report Explorer-relative timings explicitly. Exclude or flag ambiguous Explorer instances and Explorer restarts. The collector startup time is also recorded so late observation can be identified.
 - Compare the first witnessed desktop start, first responsive diagnostics, and first `ready` reply. A prior verified non-ready request start and the first ready response bound when the collector could establish readiness. Without that earlier observation, the result has an upper endpoint only. Report missing or timed-out trials and use timing ranges or medians with their sample counts. A zero duplicate observation does not prove no brief overlap happened between polls.
 - Verify the tray icon and audible output separately. The collector also timestamps its first observation of the Windows Audio service running. That, a diagnostics reply, and the engine ready state cannot prove audible playback. Keep the raw trial files and machine details local. Share aggregate results and limitations before proposing any behavior change or default.
+
+### Summarize local trials
+
+Keep one matched set per directory with only collector JSON files. Separate battery and AC runs, machines, settings and load recipes manually. From the repository root with Python 3.11 or newer, run:
+
+```powershell
+python -B tools/windows-qualification/compare_login.py $trialDirectory --baseline sign_in_utc
+```
+
+Use `--baseline explorer_started_utc` for an explicitly Explorer-relative report. A desktop or collector that started before Explorer needs an independent sign-in baseline. The [reporter](compare_login.py) rejects missing or repeated baseline timestamps and mixed Windows versions, binary hashes, polling intervals or observation durations. Review trial notes for matching conditions and missing sessions. Files alone cannot establish these.
+
+The four groups show counts, median and range in seconds for each observed event. Compare `ready` (first observed ready reply) alongside `collector` (collector start), `not_ready_by_end` and `upper_only`. The `bound_width` measures the interval from a prior verified non-ready request to the ready observation where available. Missing events never count as zero seconds. Investigate groups with fewer than five ready observations, process overlap or multiple verified instances before drawing conclusions. Multiple instances could be sequential. The report makes no recommendation about the default.
+
+For equal groups of at least five trials per route with every trial ready and no observed overlap or multiple verified instances, `shortcut_minus_task_seconds` compares the two sample medians. A positive observed difference means the task's ready reply was observed earlier. The lower bound subtracts the task's median observation time from the shortcut's median prior non-ready request time. The upper bound uses the reverse endpoints with the same subtraction order. A missing required prior observation leaves that bound null. These bounds describe polling uncertainty only. They do not account for clock errors, differences between sessions or changes in engine state. If the interval includes zero, polling alone could explain the observed difference.
