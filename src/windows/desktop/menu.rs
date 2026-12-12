@@ -509,8 +509,17 @@ pub(super) fn label(state: EngineState) -> &'static str {
     }
 }
 fn menu_text(text: &str) -> String {
-    text.chars()
-        .take(180)
+    let chars: Vec<char> = text
+        .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
-        .collect()
+        .collect();
+
+    if chars.len() <= 180 {
+        return chars.into_iter().collect();
+    }
+
+    let mut result: String = chars.iter().take(80).collect();
+    result.push_str("...");
+    result.extend(chars.iter().skip(chars.len() - 97));
+    result
 }
