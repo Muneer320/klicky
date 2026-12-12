@@ -22,6 +22,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [Nandaninaulaa](https://github.com/Nandaninaulaa) | Website installation guidance that follows the selected OS | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ANandaninaulaa) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Nandaninaulaa) |
 | [Yurii201811](https://github.com/Yurii201811) | Accurate display of quiet volume settings | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AYurii201811) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Yurii201811) |
 | zgy (Git author name) | Percent-encoded local link handling in the documentation checker | [retained contribution](https://github.com/Muneer320/klicky/commit/c6cebb5d6960b8318da8b20fb8e4f1fbb76e2778) |
+| [Sanjai-Gopal](https://github.com/Sanjai-Gopal) | Windows contributor-check documentation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ASanjai-Gopal) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Sanjai-Gopal) |
 
 ## Join the contributors
 

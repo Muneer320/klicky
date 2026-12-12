@@ -125,6 +125,17 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 PYTHONUTF8=1 python3 -B scripts/check-docs.py
 ```
 
+### PowerShell documentation check
+
+On Windows, run the repository documentation check from PowerShell:
+
+```powershell
+$env:PYTHONUTF8 = '1'
+py -3 -B scripts/check-docs.py
+```
+
+Use an existing Python 3 installation; the optional root `.venv/` is described in [Development setup](#development-setup).
+
 Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
 For prose-only edits, run the documentation and whitespace checks without Rust
@@ -185,7 +196,7 @@ package checks and Defender scanning. Pinned cargo-audit/cargo-deb tools are cac
 separately; RustSec still reads current advisories. Replaceable PR artifacts last
 three days; ordinary master/candidate package retention remains fourteen days.
 
-For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, set `$env:PYTHONUTF8 = '1'` before running Python.
+For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, use the [documentation check above](#powershell-documentation-check).
 
 ## macOS menu checks
 
