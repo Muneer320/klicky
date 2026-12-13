@@ -99,6 +99,8 @@ In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is support
 Follow [Contributor credit](CONTRIBUTING.md#contributor-credit) when preparing a
 first-time human contributor's PR, or updating an existing contributor's summary
 for work in a new area. Credit the human contributor, not the assisting tool.
+Maintain only their entry in CONTRIBUTORS.md; the dedicated automation owns
+README and website avatar sections.
 
 At PR completion, update affected docs and the relevant Unreleased changelog entry
 with issue/PR links. Group related small fixes; do not add an entry for every local
