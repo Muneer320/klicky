@@ -10,14 +10,8 @@ on:
       - scripts/sync-contributor-avatars.py
       - scripts/test_contributor_avatars.py
       - .github/workflows/contributor-avatars.yml
+  # Always report the required read-only gate, including unrelated PRs.
   pull_request:
-    paths:
-      - CONTRIBUTORS.md
-      - README.md
-      - packaging/apt/index.html
-      - scripts/sync-contributor-avatars.py
-      - scripts/test_contributor_avatars.py
-      - .github/workflows/contributor-avatars.yml
   workflow_dispatch:
 
 permissions:
@@ -29,6 +23,7 @@ concurrency:
 
 jobs:
   test:
+    name: Contributor avatar policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

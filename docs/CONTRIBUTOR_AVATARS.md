@@ -1,10 +1,10 @@
 # Contributor-avatar automation
 
-Contributors only maintain their row in [CONTRIBUTORS.md](../CONTRIBUTORS.md). After a merge, a dedicated private GitHub App synchronizes the generated portrait sections in README.md and packaging/apt/index.html. There are no follow-up synchronization PRs.
+Contributors only maintain their row in [CONTRIBUTORS.md](../CONTRIBUTORS.md). Once maintainers complete the setup below, a dedicated private GitHub App synchronizes the generated portrait sections in README.md and packaging/apt/index.html. There are no follow-up synchronization PRs.
 
 ## Workflow and security boundaries
 
-- Read-only PR checks accept unchanged avatar sections, including credit-only PRs while an earlier synchronization is pending. They also accept exact canonical generation, but reject other edits inside the generated sections. Normal README or website prose changes remain allowed.
+- The uniquely named **Contributor avatar policy** check runs on every PR, including unrelated changes, so making it required cannot leave skipped-path PRs blocked. Read-only PR checks accept unchanged avatar sections, including credit-only PRs while an earlier synchronization is pending. They also accept exact canonical generation, but reject other edits inside the generated sections. Normal README or website prose changes remain allowed.
 - The privileged job runs only on a push to `Muneer320/klicky:master` or a manual dispatch selecting `master`. It checks out current master, never a PR head. PR tests have no App token or protected environment.
 - The App token is restricted to this installation, repository and Contents write permission. It is revoked at job completion. Its own push events skip the synchronization job using the configured bot login, which is checked against the token action's App slug.
 - Before pushing, the workflow verifies the actual repair commit against its fetched base: only the two output files may change, their contents must equal canonical rendering of the base, the checkout must be clean, and file-mode changes, renames and new/deleted files are rejected. This preserves everything outside the generated sections. Normal fast-forward pushes, serialization, bounded regeneration after races and no-op detection remain in place.
@@ -55,9 +55,9 @@ Rulesets and classic protection are additive. A ruleset bypass cannot override t
 1. Save a read-only snapshot with `gh api repos/Muneer320/klicky/branches/master/protection` and `gh api repos/Muneer320/klicky/rulesets`. Recheck settings for changes since this guide was written.
 2. At [repository rulesets](https://github.com/Muneer320/klicky/settings/rules), create a **branch ruleset** named **Klicky master PR and checks**, enforcement **Active**, targeting exactly `refs/heads/master`.
 3. Set **Require a pull request before merging**: approving reviews **0**; stale-review dismissal, code-owner review and last-push approval **off**; require conversation resolution **on**.
-4. Set **Require status checks to pass**, with **Require branches to be up to date** enabled. Add all five checks below, retaining their **GitHub Actions** expected source (integration ID `15368`).
+4. Set **Require status checks to pass**, with **Require branches to be up to date** enabled. Retain the existing five checks and add **Contributor avatar policy**, as listed below, retaining their **GitHub Actions** expected source (integration ID `15368`).
 5. **Add bypass**: select only the newly installed avatar App, using its numeric App ID to distinguish it. Bypass mode must be **Always allow**, not **For pull requests only**. Do not add repository roles, teams, users or other Apps. Put only PR/status-check requirements in this bypassable ruleset.
-6. Save and read back the active ruleset before editing classic protection. Confirm the exact master target, five strict checks and only this App in its bypass list.
+6. Save and read back the active ruleset before editing classic protection. Confirm the exact master target, all six strict checks and only this App in its bypass list.
 7. Edit the existing [classic branch protection](https://github.com/Muneer320/klicky/settings/branches). Remove only **Require a pull request before merging** and **Require status checks to pass before merging**, now enforced by the active ruleset. Keep conversation resolution, linear history, force-push prohibition, deletion prohibition and all other existing settings intact. Do not delete the classic rule or add a broad bypass.
 8. Read back both policies. Non-App actors must still face PR/status requirements; the App bypasses only those two requirements and remains subject to the retained integrity rules. Administrators will also face the new PR/status rules, strengthening the prior administrator exemption rather than adding an unrelated bypass.
 
@@ -68,6 +68,7 @@ Rulesets and classic protection are additive. A ruleset bypass cannot override t
 | `debian-package` | GitHub Actions (`15368`) |
 | `arch-package` | GitHub Actions (`15368`) |
 | `apt-repository` | GitHub Actions (`15368`) |
+| `Contributor avatar policy` | GitHub Actions (`15368`) |
 
 If another organization rule, classic requirement, environment policy or App permission still blocks a push, the job fails with the push diagnostic. Inspect that restriction; do not disable protection, force-push or expand App permissions to make it green.
 
