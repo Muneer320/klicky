@@ -32,10 +32,29 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$ACCOUNT_TYPE" = Bot ] || [ "$CREDIT_EXEMPT" = true ]; then exit 0; fi
-          git fetch --no-tags --depth=2 origin "refs/pull/$PR_NUMBER/merge"
-          if [ "$(git rev-parse FETCH_HEAD^2)" != "$HEAD_SHA" ]; then
-            echo 'PR changed; a newer event will check it.'
-            exit 0
+          ready=false
+          for attempt in 1 2 3 4 5 6; do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+            if [ "$(jq -r .head.sha <<< "$pr")" != "$HEAD_SHA" ] || [ "$(jq -r .state <<< "$pr")" != open ]; then
+              echo 'PR changed or closed; skipping obsolete event.'
+              exit 0
+            fi
+            if [ "$(jq -r .mergeable <<< "$pr")" = false ]; then
+              echo 'PR has merge conflicts; recheck after resolution.'
+              exit 0
+            fi
+            if [ "$(jq -r .mergeable <<< "$pr")" = true ] &&
+               git fetch --no-tags --depth=2 origin "refs/pull/$PR_NUMBER/merge" &&
+               [ "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA" ] &&
+               [ "$(git rev-parse FETCH_HEAD^1)" = "$(jq -r .base.sha <<< "$pr")" ]; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            echo '::error::Could not obtain a current PR merge reference; rerun the reminder.'
+            exit 1
           fi
           credits=$(mktemp)
           git show FETCH_HEAD:CONTRIBUTORS.md > "$credits"
