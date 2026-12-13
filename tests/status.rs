@@ -169,3 +169,90 @@ fn connected_but_unresponsive_process_is_reported_separately() {
     assert_eq!(field(&output, "responsive:"), "no");
     assert_eq!(field(&output, "process exists:"), "yes");
 }
+
+#[test]
+fn json_status_uses_live_state_when_saved_config_is_malformed() {
+    let runtime = Runtime::new(&std::process::id().to_string());
+    let bin = runtime.0.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let systemctl = bin.join("systemctl");
+    fs::write(&systemctl, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(systemctl, fs::Permissions::from_mode(0o700)).unwrap();
+    let config_dir = runtime.0.join("config/klicky");
+    fs::create_dir_all(&config_dir).unwrap();
+    fs::write(config_dir.join("config.toml"), "volume = [").unwrap();
+
+    let listener = UnixListener::bind(runtime.0.join("klicky/klicky.sock")).unwrap();
+    let server = thread::spawn(move || {
+        let pid = std::process::id();
+        for expected in ["\"Status\"", "\"PlaybackStatus\""] {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            assert_eq!(line.trim(), expected);
+            if expected == "\"Status\"" {
+                writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
+            } else {
+                writeln!(
+                    stream,
+                    "{{\"pid\":{pid},\"playback\":{{\"sound_pack\":\"live-pack\",\"volume\":0.25,\"paused\":true}}}}"
+                )
+                .unwrap();
+            }
+        }
+    });
+    let output = Command::new(env!("CARGO_BIN_EXE_klicky"))
+        .args(["status", "--json"])
+        .env("XDG_RUNTIME_DIR", &runtime.0)
+        .env("XDG_CONFIG_HOME", runtime.0.join("config"))
+        .env("PATH", bin)
+        .output()
+        .unwrap();
+    // On failure the fixture may still be waiting for a probe that never came,
+    // so check the CLI result before joining it.
+    assert!(output.status.success(), "{output:?}");
+    server.join().unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["running"], true);
+    assert_eq!(json["paused"], true);
+    assert_eq!(json["sound_pack"], "live-pack");
+    assert_eq!(json["volume"], 0.25);
+}
+
+#[test]
+fn json_status_fails_when_playback_reply_is_invalid_after_live_probe() {
+    let runtime = Runtime::new(&std::process::id().to_string());
+    let bin = runtime.0.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let systemctl = bin.join("systemctl");
+    fs::write(&systemctl, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(systemctl, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let listener = UnixListener::bind(runtime.0.join("klicky/klicky.sock")).unwrap();
+    let server = thread::spawn(move || {
+        let pid = std::process::id();
+        for expected in ["\"Status\"", "\"PlaybackStatus\""] {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            assert_eq!(line.trim(), expected);
+            if expected == "\"Status\"" {
+                writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
+            } else {
+                // A live daemon answered, but its playback reply is not valid JSON.
+                writeln!(stream, "{{\"pid\":{pid},\"playback\":").unwrap();
+            }
+        }
+    });
+    let output = Command::new(env!("CARGO_BIN_EXE_klicky"))
+        .args(["status", "--json"])
+        .env("XDG_RUNTIME_DIR", &runtime.0)
+        .env("XDG_CONFIG_HOME", runtime.0.join("config"))
+        .env("PATH", bin)
+        .output()
+        .unwrap();
+    // The playback failure must surface as an error, never as saved preferences.
+    assert!(!output.status.success(), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    server.join().unwrap();
+}

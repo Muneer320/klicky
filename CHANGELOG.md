@@ -35,6 +35,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Clarify separate removal of the optional Linux tray and fix the Windows sound-pack help link ([#421](https://github.com/Muneer320/klicky/issues/421)).
 
+- Query the live daemon before loading saved configuration in `status --json`, so a malformed config file no longer hides confirmed live pack, volume and Pause state ([#417](https://github.com/Muneer320/klicky/issues/417)).
+
 - Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
 
 - Keep the website install hint in sync with the selected operating system, including direct links ([#370](https://github.com/Muneer320/klicky/issues/370)).

@@ -324,12 +324,13 @@ fn status_volume_line(level: f32) -> String {
 }
 
 fn cmd_json_status() -> Result<()> {
-    let cfg = config::Config::load()?;
     let health = lifecycle::status(&config::runtime_dir())?;
     // Never substitute saved preferences for a live daemon's confirmed state.
+    // Saved configuration is read only when the daemon is not answering.
     let playback = if health.responsive {
         ipc::playback_status()?
     } else {
+        let cfg = config::Config::load()?;
         ipc::PlaybackState {
             sound_pack: cfg.sound_pack,
             volume: cfg.volume,
