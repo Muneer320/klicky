@@ -94,6 +94,30 @@ fn app_config_dir() -> PathBuf {
         .join("klicky")
 }
 
+pub fn update_directory() -> Result<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::fs::MetadataExt;
+    let root = app_config_dir();
+    match fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&root)
+    {
+        Ok(()) => (),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+        Err(error) => return Err(error.into()),
+    }
+    let metadata = fs::symlink_metadata(&root)?;
+    anyhow::ensure!(
+        metadata.is_dir()
+            && !metadata.file_type().is_symlink()
+            && metadata.uid() == unsafe { libc::geteuid() }
+            && metadata.mode() & 0o022 == 0,
+        "invalid update data root"
+    );
+    Ok(root.join("updates"))
+}
+
 pub fn config_path() -> PathBuf {
     app_config_dir().join("config.toml")
 }
@@ -253,6 +277,7 @@ mod tests {
             sound_pack: "cherrymx-blue-abs".to_string(),
             volume: 0.4,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
 
         config.save_to(&path).unwrap();
@@ -390,6 +415,7 @@ mod tests {
                 sound_pack: "eg-oreo".to_string(),
                 volume,
                 audio_output: Default::default(),
+                updates: Default::default(),
             };
             config.save_to(&path).unwrap();
             assert_eq!(Config::load_from(&path).unwrap().volume, volume);

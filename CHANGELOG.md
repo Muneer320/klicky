@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add inactive update coordination with private bounded metadata, OS-backed exclusion, crash retry reservations, notification deduplication and a persistent automatic-discovery opt-out; native activation follows separately ([#358](https://github.com/Muneer320/klicky/issues/358)).
+
 - Add an inactive update-discovery scheduler with daily success cadence, retry backoff, server cooldowns and local request coalescing; automatic checks are not enabled yet ([#358](https://github.com/Muneer320/klicky/issues/358)).
 
 - Add an inactive shared quiet-state foundation with independent manual Pause, session snooze and microphone reasons; engine and user controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).

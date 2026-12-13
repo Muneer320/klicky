@@ -409,6 +409,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let old_channels = pack.channels;
@@ -445,6 +446,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let mut persisted_name = None;
@@ -471,6 +473,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let result = set_config_volume(&mut config, 0.8, |_| {
             anyhow::bail!("simulated read-only config")
