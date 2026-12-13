@@ -683,7 +683,7 @@ mod tests {
         snapshot.view.audio.active = Some(OutputDevice {
             backend: Backend::Wasapi,
             id: "dup-1".to_owned(),
-            name: Some("Headset\t&\nMic — 日本語".to_owned()),
+            name: Some("Headset\t&\nMic \u{2014} 日本語".to_owned()),
         });
         snapshot.outputs_error = Some("Err\r\nA & B\u{0007}".to_owned());
 
@@ -707,7 +707,7 @@ mod tests {
         assert!(
             output_items
                 .iter()
-                .any(|s| s == "Output: Headset && Mic — 日本語"),
+                .any(|s| s == "Output: Headset && Mic \u{2014} 日本語"),
             "active output cleanup mismatch: {output_items:?}"
         );
         assert!(
