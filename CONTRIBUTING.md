@@ -24,7 +24,7 @@ Open an issue before changing any of these areas:
 
 Straightforward bug fixes, documentation corrections, and narrowly scoped tests can go directly to a pull request.
 
-All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
+All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging. The generated-avatar job below is a narrowly scoped automation exception, still subject to branch protection.
 
 ## Contributor credit
 
@@ -32,7 +32,7 @@ For your first contribution, append your name or GitHub handle, profile link and
 
 For later contributions, expand your existing summary only when you contribute in a new area or need to correct it. Use the existing full merged-PR and commit-history links instead of listing every PR manually. For completed work outside Git, such as testing, design or sound recordings, link the relevant issue, discussion or artifact so the credit can be reviewed too.
 
-The README and website avatar lists are generated from GitHub profile links in CONTRIBUTORS.md. Do not edit the avatar lists manually. Include regenerated lists with credit changes; PR checks reject generated-output drift. After a merge, the contributor avatar workflow repairs drift with a normal commit to `master` when branch protection permits it. It uses only the built-in Actions token, changes the generated sections, and never bypasses protection or opens synchronization PRs. The website deployment also renders from the canonical credits, so it does not depend on an Actions commit triggering another workflow. To regenerate the lists locally (this updates `README.md` and `packaging/apt/index.html`), run `python3 scripts/sync-contributor-avatars.py`. Written credits without a GitHub profile remain welcome.
+The README and website avatar lists are generated from GitHub profile links in CONTRIBUTORS.md. Do not edit the avatar lists manually. Include regenerated lists with credit changes; PR checks reject generated-output drift. After a merge, the contributor avatar workflow repairs drift with a normal commit to `master` when branch protection permits it. It uses only the built-in Actions token, changes the generated sections, and never bypasses protection or opens synchronization PRs. The website deployment also renders from the canonical credits, so it does not depend on an Actions commit triggering another workflow. Its existing stable-release gate remains: publication waits if the source version is ahead of the latest release. To regenerate the lists locally (this updates `README.md` and `packaging/apt/index.html`), run `python3 scripts/sync-contributor-avatars.py`. Written credits without a GitHub profile remain welcome.
 
 The avatar job needs only job-scoped `contents: write`. If `master` requires PRs or pre-existing checks on every new commit, the built-in token cannot push the generated commit; the job reports the rejection. Keep regeneration in the normal PR rather than disabling those rules or adding a broad token. Unattended direct commits would require a separately approved, dedicated automation identity with a narrowly scoped ruleset exception; the built-in token has no workflow-specific branch-protection exception.
 
