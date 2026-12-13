@@ -150,7 +150,7 @@ def copy_site_assets(output: Path) -> None:
 
 # Only relative website asset URLs are rewritten; package and installer URLs
 # must remain stable. Hash the final CSS bytes after versioning its font URLs.
-ASSET_ATTRIBUTE = re.compile(r'(\b(?:src|href|poster)\s*=\s*["\'])(assets/[^"\'?#]+)(?:\?v=[0-9a-f]{64})?(["\'])')
+ASSET_ATTRIBUTE = re.compile(r'(\b(?:src|href|poster)\s*=\s*["\'])(/?assets/[^"\'?#]+)(?:\?v=[0-9a-f]{64})?(["\'])')
 FONT_URL = re.compile(r'(url\(["\']?)(fonts/[^)"\'?#]+)(?:\?v=[0-9a-f]{64})?(["\']?\))')
 
 
@@ -164,7 +164,7 @@ def asset_version(path: Path) -> str:
 def version_site_assets(output: Path) -> None:
     def rewrite(match: re.Match, base: Path) -> str:
         prefix, name, suffix = match.groups()
-        return f"{prefix}{name}?v={asset_version(base / name)}{suffix}"
+        return f"{prefix}{name}?v={asset_version(base / name.lstrip('/'))}{suffix}"
 
     css = output / "assets/site.css"
     asset_version(css)
