@@ -85,6 +85,27 @@ def check_site(site: Path):
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
+            # Check every published page without JavaScript or external navigation.
+            link_context = browser.new_context(java_script_enabled=False)
+            try:
+                link_page = link_context.new_page()
+                for prefix in ("", "/klicky"):
+                    for filename in ("", "guide.html", "privacy.html", "404.html"):
+                        response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
+                        assert response is not None and response.status == 200, filename
+                        for link in link_page.locator("a[href]").all():
+                            href = link.get_attribute("href")
+                            parsed = urlsplit(href)
+                            external = parsed.scheme.lower() in ("https", "http") or href.startswith("//")
+                            if parsed.hostname in ("muneer320.github.io", "klicky.muneer320.tech"):
+                                external = False
+                            if external:
+                                assert link.get_attribute("target") == "_blank", href
+                                assert {"noopener", "noreferrer"} <= set((link.get_attribute("rel") or "").split()), href
+                            else:
+                                assert link.get_attribute("target") in (None, "_self"), href
+            finally:
+                link_context.close()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("console", lambda message: errors.append(message.text)

@@ -47,7 +47,7 @@ def avatar(name, website=False):
     title = f' title="{name}"'
     img = f'<img src="https://github.com/{name}.png?size=96" width="{size}" height="{size}"{extra} alt="{name}"'
     if website:
-        return f'          <li><a href="https://github.com/{name}"{title}>{img} /></a></li>'
+        return f'          <li><a href="https://github.com/{name}" target="_blank" rel="noopener noreferrer"{title}>{img} /></a></li>'
     return f'<a href="https://github.com/{name}">{img}{title}></a>'
 
 
