@@ -12,6 +12,7 @@ on:
       - .github/workflows/contributor-avatars.yml
   # Always report the required read-only gate, including unrelated PRs.
   pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +31,32 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
+      - name: Require contributor credit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACCOUNT_TYPE: ${{ github.event.pull_request.user.type }}
+          CREDIT_EXEMPT: ${{ contains(github.event.pull_request.labels.*.name, 'contributor-credit-exempt') }}
+        run: |
+          if [ "$ACCOUNT_TYPE" = Bot ] || [ "$CREDIT_EXEMPT" = true ]; then exit 0; fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          trusted=$(mktemp -d)
+          git show "$BASE_SHA:scripts/sync-contributor-avatars.py" > "$trusted/checker.py"
+          python3 -I -B - "$trusted/checker.py" <<'PY'
+          import os
+          import runpy
+          import subprocess
+          import sys
+
+          checker = runpy.run_path(sys.argv[1])
+          credits = subprocess.check_output(
+              ["git", "show", "HEAD:CONTRIBUTORS.md"], text=True, encoding="utf-8")
+          if os.environ["PR_AUTHOR"].lower() not in {
+              name.lower() for name in checker["profiles"](credits)
+          }:
+              sys.exit("Add your own entry to CONTRIBUTORS.md; see CONTRIBUTING.md#contributor-credit.")
+          PY
       - name: Reject manual avatar edits, allow credit-only PRs
         if: github.event_name == 'pull_request'
         env:

@@ -34,6 +34,13 @@ def profiles(credits):
     return names
 
 
+def credit_required(credits, login, account_type, exempt=False):
+    """Check the PR author, not the actor who pushed the latest commit."""
+    if account_type == "Bot" or exempt:
+        return False
+    return login.lower() not in {name.lower() for name in profiles(credits)}
+
+
 def avatar(name, website=False):
     size = 56 if website else 48
     extra = ' loading="lazy" referrerpolicy="no-referrer"' if website else ""
@@ -96,7 +103,16 @@ def main():
     mode.add_argument("--check", action="store_true", help="Require exact canonical output")
     mode.add_argument("--check-pr", metavar="BASE_SHA", help="Allow unchanged or canonical PR avatar sections")
     mode.add_argument("--verify-generated", metavar="BASE_SHA", help="Restrict a repair commit to generated sections")
+    mode.add_argument("--check-author", metavar="LOGIN")
+    parser.add_argument("--account-type", default="User")
+    parser.add_argument("--credit-exempt", action="store_true")
+    parser.add_argument("--credits-file", type=Path, default=ROOT / "CONTRIBUTORS.md")
     args = parser.parse_args()
+    if args.check_author:
+        if credit_required(args.credits_file.read_text(encoding="utf-8"),
+                           args.check_author, args.account_type, args.credit_exempt):
+            parser.exit(2, "Add your own entry to CONTRIBUTORS.md; see CONTRIBUTING.md#contributor-credit.\n")
+        return
     paths = [ROOT / path for path, _, _ in PAGES]
     original = [p.read_text(encoding="utf-8") for p in paths]
     if args.verify_generated:
