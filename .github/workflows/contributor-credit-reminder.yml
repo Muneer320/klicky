@@ -44,7 +44,8 @@ jobs:
           if [ "$status" = 0 ]; then exit 0; fi
           if [ "$status" != 2 ]; then exit "$status"; fi
           marker='<!-- klicky-contributor-credit-reminder -->'
-          if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .body' | grep -F "$marker" > /dev/null; then
+          comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+          if grep -F "$marker" <<< "$comments" > /dev/null; then
             exit 0
           fi
-          printf '%s\n\nHey @%s! Thanks for contributing to Klicky!\n\nPlease append your GitHub profile and a short contribution summary to [CONTRIBUTORS.md](https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md) in this PR. You do not need to update the README or website; our automation handles those after merge. If you prefer not to be listed, ask a maintainer for an exception.\n' "$marker" "$PR_AUTHOR" | gh pr comment "$PR_NUMBER" --body-file -
+          printf '%s\n\nHey @%s! Thanks for contributing to Klicky!\n\nPlease append your GitHub profile and a short contribution summary to [CONTRIBUTORS.md](https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md) in this PR. You do not need to update the README or website; our automation handles those after merge. If you prefer not to be listed, ask a maintainer for an exception.\n' "$marker" "$PR_AUTHOR" | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file -
