@@ -302,8 +302,48 @@
               and press Play to listen.
             </p>
           </div>
+          <div class="sound-filters" hidden>
+            <div class="sound-filter-field">
+              <label for="sound-pack-search">Pack name</label>
+              <input
+                id="sound-pack-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Search pack names"
+                aria-describedby="sound-filter-help"
+              />
+            </div>
+            <div class="sound-filter-field">
+              <label for="sound-switch-type">Switch type</label>
+              <select id="sound-switch-type">
+                <option value="all">All switch types</option>
+                <option value="linear">Linear</option>
+                <option value="tactile">Tactile</option>
+                <option value="clicky">Clicky</option>
+                <option value="other">Other / not specified</option>
+              </select>
+            </div>
+            <p id="sound-filter-help" class="sound-filter-help">
+              Search pack names, including PBT/ABS variants, or filter by switch mechanism.
+            </p>
+          </div>
+          <p
+            id="sound-results"
+            class="sound-results"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+          <p id="sound-empty" class="sound-empty" hidden>
+            No packs match those filters. Try another name or switch type.
+          </p>
           <div class="sound-grid">
-            <details class="pack" style="--pack-color: #a88dbb">
+            <details
+              class="pack"
+              data-pack-name="cherry mx black cherrymx-black-pbt cherrymx-black-abs"
+              data-switch-type="linear"
+              style="--pack-color: #a88dbb"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Black
               </summary>
@@ -341,7 +381,12 @@
                 </audio>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #8fbded">
+            <details
+              class="pack"
+              data-pack-name="cherry mx blue cherrymx-blue-pbt cherrymx-blue-abs"
+              data-switch-type="clicky"
+              style="--pack-color: #8fbded"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Blue
               </summary>
@@ -379,7 +424,12 @@
                 </audio>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #d8a178">
+            <details
+              class="pack"
+              data-pack-name="cherry mx brown cherrymx-brown-pbt cherrymx-brown-abs"
+              data-switch-type="tactile"
+              style="--pack-color: #d8a178"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Brown
               </summary>
@@ -417,7 +467,12 @@
                 </audio>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #f195a7">
+            <details
+              class="pack"
+              data-pack-name="cherry mx red cherrymx-red-pbt cherrymx-red-abs"
+              data-switch-type="linear"
+              style="--pack-color: #f195a7"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Red
               </summary>
@@ -455,7 +510,12 @@
                 </audio>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #ece3d8">
+            <details
+              class="pack"
+              data-pack-name="eg oreo eg-oreo"
+              data-switch-type="other"
+              style="--pack-color: #ece3d8"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Oreo
               </summary>
@@ -475,7 +535,12 @@
                 </audio>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #c084fc">
+            <details
+              class="pack"
+              data-pack-name="eg crystal purple eg-crystal-purple"
+              data-switch-type="other"
+              style="--pack-color: #c084fc"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Crystal Purple
               </summary>
