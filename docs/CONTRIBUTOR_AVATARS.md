@@ -2,6 +2,10 @@
 
 Contributors only maintain their row in [CONTRIBUTORS.md](../CONTRIBUTORS.md). Once maintainers complete the setup below, a dedicated private GitHub App synchronizes the generated portrait sections in README.md and packaging/apt/index.html. There are no follow-up synchronization PRs.
 
+## Contributor registration
+
+The existing required Contributor avatar policy check also checks the PR author's GitHub profile against the proposed contributor table, case-insensitively. GitHub Bot accounts and PRs with the maintainer-applied `contributor-credit-exempt` label are exempt. Create this label when an exception is needed. A separate trusted reminder workflow uses only read access to contents and PR-comment write access, never checks out PR code, and posts at most one reminder per PR. No App permissions or branch rules change.
+
 ## Workflow and security boundaries
 
 - The uniquely named **Contributor avatar policy** check runs on every PR, including unrelated changes, so making it required cannot leave skipped-path PRs blocked. Read-only PR checks accept unchanged avatar sections, including credit-only PRs while an earlier synchronization is pending. They also accept exact canonical generation, but reject other edits inside the generated sections. Normal README or website prose changes remain allowed.
