@@ -31,6 +31,7 @@ class Home : public QObject {
     Q_PROPERTY(bool canRetry MEMBER canRetry NOTIFY changed)
     Q_PROPERTY(bool canChooseOutput MEMBER canChooseOutput NOTIFY changed)
     Q_PROPERTY(QVariantList outputs MEMBER outputs NOTIFY changed)
+    Q_PROPERTY(bool outputsReady MEMBER outputsReady NOTIFY changed)
     Q_PROPERTY(QString outputKey MEMBER outputKey NOTIFY changed)
     Q_PROPERTY(QString previewEndpoint MEMBER previewEndpoint NOTIFY changed)
     Q_PROPERTY(int volume MEMBER volume NOTIFY changed)
@@ -86,12 +87,14 @@ public slots:
 
     void listOutputs() {
         if (!confirmed || !canChooseOutput || writing || stage == Stage::Outputs) return;
+        outputsReady = false;
         if (stage == Stage::Idle) begin(Stage::Outputs, {"audio", "outputs"});
         else outputsRequested = true;
+        emit changed();
     }
 
     void selectOutput(int index) {
-        if (!confirmed || !canChooseOutput || index < 0 || index >= outputs.size()) return;
+        if (!confirmed || !canChooseOutput || !outputsReady || index < 0 || index >= outputs.size()) return;
         const auto device = outputs.at(index).toMap();
         const auto key = device.value("key").toString();
         if (key == outputKey) return;
@@ -129,7 +132,7 @@ private:
     QString notice;
     bool confirmed = false, paused = false, writing = false;
     bool outputAvailable = false, canRetry = false;
-    bool canChooseOutput = false, outputsRequested = false;
+    bool canChooseOutput = false, outputsRequested = false, outputsReady = false;
     QVariantList outputs = {QVariantMap{{"name", tr("System default")}, {"key", QString()}}};
     QString outputKey;
     QString previewEndpoint;
@@ -188,6 +191,7 @@ private:
         canRetry = false;
         canChooseOutput = false;
         outputsRequested = false;
+        outputsReady = false;
         output = lastOutput.isEmpty() ? tr("Output unconfirmed")
                                      : tr("Last confirmed: %1").arg(lastOutput);
         pack.clear();
@@ -217,6 +221,7 @@ private:
                                                 {"backend", backend}, {"id", id}});
                 }
                 outputs = list;
+                outputsReady = true;
                 notice.clear();
             } else {
                 notice = tr("Could not list audio outputs. Try opening the picker again.");

@@ -12,6 +12,7 @@ ApplicationWindow {
     title: qsTr("Klicky Home")
     property bool lightAppearance: false
     property string previewPack: ""
+    property string pendingPreviewEndpoint: ""
     readonly property var packs: [
         { id: "eg-oreo", name: qsTr("Oreo"), type: qsTr("Tactile"), code: "OR", tint: "#ccc0d8", note: qsTr("A rounded tap with a soft return.") },
         { id: "eg-crystal-purple", name: qsTr("Crystal Purple"), type: qsTr("Tactile"), code: "CP", tint: "#d3b6ed", note: qsTr("A brighter tap with a crisp release.") },
@@ -63,8 +64,10 @@ ApplicationWindow {
         previewPack = id
         if (previewLoader.item)
             previewLoader.item.playPack(id, home.volumeLevel)
-        else
+        else {
+            pendingPreviewEndpoint = home.previewEndpoint
             previewLoader.active = true
+        }
     }
 
     Loader {
@@ -74,7 +77,9 @@ ApplicationWindow {
         source: "qrc:/KlickyHome/PreviewPlayer.qml"
         onLoaded: {
             item.controller = home
-            if (window.canPreview) item.playPack(window.previewPack, home.volumeLevel)
+            if (window.canPreview && window.pendingPreviewEndpoint === home.previewEndpoint)
+                item.playPack(window.previewPack, home.volumeLevel)
+            window.pendingPreviewEndpoint = ""
         }
     }
     color: lightAppearance ? "#fcf7f1" : "#1d1b22"
@@ -520,7 +525,8 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             text: !home.confirmed ? qsTr("Refresh status before using playback controls.")
                                   : !home.outputAvailable ? qsTr("Keyboard playback is waiting for an audio output.")
-                                  : home.paused ? qsTr("Preview sounds while keyboard playback is paused.")
+                                  : home.paused ? (window.canPreview ? qsTr("Preview sounds while keyboard playback is paused.")
+                                                                     : qsTr("Keyboard playback is paused."))
                                   : home.volumeLevel === 0 ? qsTr("Keyboard playback is muted.")
                                   : qsTr("Keyboard playback is enabled.")
                             color: window.muted
@@ -568,8 +574,28 @@ ApplicationWindow {
                             stepSize: 1
                             enabled: window.canControl
                             Accessible.name: qsTr("Volume percent")
-                            onMoved: if (!pressed) commitVolume.restart()
-                            onPressedChanged: if (!pressed && value !== home.volume) commitVolume.restart()
+                            property int pendingValue: -1
+
+                            function queueEdit() {
+                                pendingValue = value
+                                commitVolume.restart()
+                            }
+
+                            function submitEdit() {
+                                if (pendingValue < 0 || pressed || !window.canControl) return
+                                const next = pendingValue
+                                pendingValue = -1
+                                if (next !== home.volume) home.setVolume(next)
+                            }
+
+                            onMoved: if (!pressed) queueEdit()
+                            onPressedChanged: {
+                                if (pressed) {
+                                    commitVolume.stop()
+                                } else if (value !== home.volume || pendingValue >= 0) {
+                                    queueEdit()
+                                }
+                            }
                             background: Rectangle {
                                 x: volume.leftPadding
                                 y: volume.topPadding + (volume.availableHeight - height) / 2
@@ -598,8 +624,7 @@ ApplicationWindow {
                         Timer {
                             id: commitVolume
                             interval: 220
-                            onTriggered: if (window.canControl && volume.value !== home.volume)
-                                             home.setVolume(volume.value)
+                            onTriggered: volume.submitEdit()
                         }
                         Label {
                             text: qsTr("Audio output")
@@ -611,11 +636,14 @@ ApplicationWindow {
                             id: outputPicker
                             Layout.fillWidth: true
                             implicitHeight: 39
-                            model: home.outputs
+                            model: home.outputsReady ? home.outputs : []
                             textRole: "name"
                             valueRole: "key"
                             currentIndex: indexOfValue(home.outputKey)
-                            displayText: currentIndex >= 0 ? currentText : qsTr("Selected device")
+                            displayText: {
+                                const selected = home.outputs.find(output => output.key === home.outputKey)
+                                return selected ? selected.name : qsTr("Selected device")
+                            }
                             enabled: window.canControl && home.canChooseOutput
                             Accessible.name: qsTr("Audio output")
                             Connections {
@@ -623,7 +651,7 @@ ApplicationWindow {
                                 function onAboutToShow() { home.listOutputs() }
                             }
                             onActivated: index => {
-                                home.selectOutput(index)
+                                if (home.outputsReady) home.selectOutput(index)
                                 currentIndex = Qt.binding(() => indexOfValue(home.outputKey))
                             }
                             background: Rectangle {
@@ -725,13 +753,22 @@ ApplicationWindow {
         property bool wasWriting: false
         property int previousVolume: -1
         function onChanged() {
-            if (home.confirmed && (!wasConfirmed || (wasWriting && !home.writing)
+            if (window.pendingPreviewEndpoint !== home.previewEndpoint || home.writing)
+                window.pendingPreviewEndpoint = ""
+            if (!home.confirmed) {
+                commitVolume.stop()
+                volume.pendingValue = -1
+            }
+            if (home.confirmed && !volume.pressed && volume.pendingValue < 0
+                    && (!wasConfirmed || (wasWriting && !home.writing)
                     || (previousVolume >= 0 && volume.value === previousVolume))) {
                 volume.value = home.volume
             }
             previousVolume = home.volume
             wasConfirmed = home.confirmed
             wasWriting = home.writing
+            if (window.canControl && volume.pendingValue >= 0 && !commitVolume.running)
+                Qt.callLater(volume.submitEdit)
         }
     }
 }
