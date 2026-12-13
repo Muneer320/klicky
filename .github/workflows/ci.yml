@@ -189,7 +189,7 @@ jobs:
           npm ci
           npm run lint
       - name: Verify website browser rendering
-        if: matrix.os == 'ubuntu-latest' && contains(needs.scope.outputs.codeql, 'javascript-typescript')
+        if: matrix.os == 'ubuntu-latest' && (contains(needs.scope.outputs.codeql, 'javascript-typescript') || needs.scope.outputs.packages == 'true')
         run: |
           python3 -m venv "$RUNNER_TEMP/website-venv"
           "$RUNNER_TEMP/website-venv/bin/pip" install playwright
