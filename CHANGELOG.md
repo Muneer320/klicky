@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add an optional Qt Home window for confirmed playback and output status, Pause, Resume, and volume ([#293](https://github.com/Muneer320/klicky/issues/293)).
+
 - Summarize local Windows login trials by startup route and load, including polling uncertainty and missing observations ([#62](https://github.com/Muneer320/klicky/issues/62)).
 - Document GNOME AppIndicator/StatusNotifier setup, missing-icon diagnosis and the real-session qualification checklist for the optional Linux tray helper ([#204](https://github.com/Muneer320/klicky/issues/204)).
 - Recognize completed contributor work with linked credits and a README avatar section ([#400](https://github.com/Muneer320/klicky/issues/400)).
@@ -18,6 +20,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
 
 ### Fixed
+
+- Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
 
 - Keep the website install hint in sync with the selected operating system, including direct links ([#370](https://github.com/Muneer320/klicky/issues/370)).
 
