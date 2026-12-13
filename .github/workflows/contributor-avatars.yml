@@ -1,0 +1,70 @@
+name: Contributor avatars
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - CONTRIBUTORS.md
+      - scripts/sync-contributor-avatars.py
+      - .github/workflows/contributor-avatars.yml
+  pull_request:
+    paths:
+      - CONTRIBUTORS.md
+      - scripts/sync-contributor-avatars.py
+      - scripts/test_contributor_avatars.py
+      - .github/workflows/contributor-avatars.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contributor-avatar-${{ github.event.pull_request.number || 'sync' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
+  sync:
+    if: github.event_name != 'pull_request'
+    needs: test
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+      - name: Generate avatars
+        run: python3 -B scripts/sync-contributor-avatars.py
+      - name: Open or refresh synchronization PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          branch=automation/contributor-avatars
+          if git diff --quiet -- README.md packaging/apt/index.html; then
+            number=$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')
+            if [ -n "$number" ]; then
+              gh pr close "$number" --comment "Contributor avatars are already synchronized; closing obsolete update." --delete-branch
+            elif [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+              git push origin --delete "$branch"
+            fi
+            echo "Avatars already synchronized."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add README.md packaging/apt/index.html
+          git commit -m "docs: synchronize contributor avatars"
+          git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" || true
+          git push --force-with-lease origin "HEAD:refs/heads/$branch"
+          if [ -z "$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')" ]; then
+            gh pr create --head "$branch" --base master --title "docs: synchronize contributor avatars" --body "Generated from CONTRIBUTORS.md. Updates README and website avatars only. Maintainer review and normal checks are required."
+          fi

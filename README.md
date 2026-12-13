@@ -238,6 +238,7 @@ I first saw [Sauhard Gupta's original macOS project](https://github.com/Sauhard7
 Klicky keeps growing thanks to the people sharing code, documentation, fixes and testing. Thank you!
 
 <p align="center">
+<!-- contributor-avatars -->
 <a href="https://github.com/Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="48" height="48" alt="Muneer320" title="Muneer320"></a>
 <a href="https://github.com/trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="48" height="48" alt="trippusultan" title="trippusultan"></a>
 <a href="https://github.com/Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="48" height="48" alt="Sauhard74" title="Sauhard74"></a>
@@ -252,6 +253,7 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
 <a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
 <a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
+<!-- /contributor-avatars -->
 </p>
 
 [Meet the contributors and their work](CONTRIBUTORS.md) · [Find a task](https://github.com/Muneer320/klicky/issues/396) · [Make your first contribution](CONTRIBUTING.md)
