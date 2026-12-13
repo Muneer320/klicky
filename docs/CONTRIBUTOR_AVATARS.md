@@ -4,7 +4,7 @@ Contributors only maintain their row in [CONTRIBUTORS.md](../CONTRIBUTORS.md). O
 
 ## Contributor registration
 
-The existing required Contributor avatar policy check also checks the PR author's GitHub profile against the proposed contributor table, case-insensitively. GitHub Bot accounts and PRs with the maintainer-applied `contributor-credit-exempt` label are exempt. Create this label when an exception is needed. A separate trusted reminder workflow uses only read access to contents and PR-comment write access, never checks out PR code, and posts at most one reminder per PR. No App permissions or branch rules change.
+The existing required Contributor avatar policy check also checks the PR author's GitHub profile against the proposed contributor table, case-insensitively. GitHub Bot accounts and PRs with the maintainer-applied `contributor-credit-exempt` label are exempt. Create this label when an exception is needed. A separate trusted reminder workflow uses only read access to contents and PR-comment write access, never checks out PR code, and posts at most one reminder per PR. No App permissions or branch rules change. The required PR check reads the profile parser from the trusted base commit and the proposed credits from the merge commit. The PR workflow definition itself remains editable by PR authors: maintainers must review changes to workflows and validation scripts before merging. This is a contribution-policy gate, not a tamper-proof security boundary; enforcing immutable workflow definitions requires separate repository protection.
 
 ## Workflow and security boundaries
 
