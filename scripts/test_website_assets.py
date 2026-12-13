@@ -22,6 +22,12 @@ class WebsiteAssets(unittest.TestCase):
             names = ("index.html", "guide.html", "privacy.html", "404.html")
             first = {name: (site / name).read_bytes() for name in names}
             css = site / "assets/site.css"
+            for asset in ("mascot/under-the-keys.webp", "site.js"):
+                digest = hashlib.sha256((site / "assets" / asset).read_bytes()).hexdigest()
+                self.assertIn(f"assets/{asset}?v={digest}".encode(), first["index.html"])
+            font = "fonts/nunito-latin.woff2"
+            digest = hashlib.sha256((site / "assets" / font).read_bytes()).hexdigest()
+            self.assertIn(f"{font}?v={digest}".encode(), css.read_bytes())
             digest = hashlib.sha256(css.read_bytes()).hexdigest()
             for name in names:
                 self.assertIn(f"assets/site.css?v={digest}".encode(), first[name])
