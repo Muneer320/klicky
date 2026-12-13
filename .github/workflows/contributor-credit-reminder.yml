@@ -50,6 +50,7 @@ jobs:
               ready=true
               break
             fi
+            echo "Waiting for current merge reference (attempt $attempt/6)."
             sleep 5
           done
           if [ "$ready" != true ]; then
