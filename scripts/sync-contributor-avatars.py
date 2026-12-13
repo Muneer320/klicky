@@ -111,7 +111,7 @@ def main():
     if args.check_author:
         if credit_required(args.credits_file.read_text(encoding="utf-8"),
                            args.check_author, args.account_type, args.credit_exempt):
-            parser.exit(2, "Add your own entry to CONTRIBUTORS.md; see CONTRIBUTING.md#contributor-credit.\n".replace("\\n", "\n"))
+            parser.exit(2, "Add your own entry to CONTRIBUTORS.md; see CONTRIBUTING.md#contributor-credit.\n")
         return
     paths = [ROOT / path for path, _, _ in PAGES]
     original = [p.read_text(encoding="utf-8") for p in paths]
