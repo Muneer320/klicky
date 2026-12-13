@@ -23,6 +23,10 @@ class AvatarTests(unittest.TestCase):
         self.assertEqual(sync.render(*updated, names + ["new-person"]), updated)
         self.assertEqual(sync.render(*updated, names), current)
 
+    def test_website_avatar_opens_new_tab(self):
+        self.assertIn('target="_blank" rel="noopener noreferrer"', sync.avatar("One", website=True))
+        self.assertNotIn("target=", sync.avatar("One"))
+
     def test_author_credit_policy(self):
         credits = "## People behind Klicky\n| [One](https://github.com/One) | x |\n"
         self.assertFalse(sync.credit_required(credits, "ONE", "User"))
