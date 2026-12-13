@@ -5,11 +5,16 @@ on:
     branches: [master]
     paths:
       - CONTRIBUTORS.md
+      - README.md
+      - packaging/apt/index.html
       - scripts/sync-contributor-avatars.py
+      - scripts/test_contributor_avatars.py
       - .github/workflows/contributor-avatars.yml
   pull_request:
     paths:
       - CONTRIBUTORS.md
+      - README.md
+      - packaging/apt/index.html
       - scripts/sync-contributor-avatars.py
       - scripts/test_contributor_avatars.py
       - .github/workflows/contributor-avatars.yml
@@ -28,43 +33,51 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
+      - name: Reject generated-output drift in PRs
+        if: github.event_name == 'pull_request'
+        run: python3 -B scripts/sync-contributor-avatars.py --check
   sync:
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.repository == 'Muneer320/klicky' &&
+      github.ref == 'refs/heads/master' &&
+      github.event_name != 'pull_request' &&
+      github.actor != 'github-actions[bot]'
     needs: test
     permissions:
       contents: write
-      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
           ref: master
-      - name: Generate avatars
-        run: python3 -B scripts/sync-contributor-avatars.py
-      - name: Open or refresh synchronization PR
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Commit generated avatar sections
+        shell: bash
         run: |
-          set -eu
-          branch=automation/contributor-avatars
-          if git diff --quiet -- README.md packaging/apt/index.html; then
-            number=$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')
-            if [ -n "$number" ]; then
-              gh pr close "$number" --comment "Contributor avatars are already synchronized; closing obsolete update." --delete-branch
-            elif [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
-              git push origin --delete "$branch"
-            fi
-            echo "Avatars already synchronized."
-            exit 0
-          fi
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git add README.md packaging/apt/index.html
-          git commit -m "docs: synchronize contributor avatars"
-          git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" || true
-          git push --force-with-lease origin "HEAD:refs/heads/$branch"
-          if [ -z "$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')" ]; then
-            gh pr create --head "$branch" --base master --title "docs: synchronize contributor avatars" --body "Generated from CONTRIBUTORS.md. Updates README and website avatars only. Maintainer review and normal checks are required."
-          fi
+          for attempt in 1 2 3; do
+            git fetch origin master
+            git checkout --detach FETCH_HEAD
+            base=$(git rev-parse HEAD)
+            python3 -B scripts/sync-contributor-avatars.py
+            python3 -B scripts/sync-contributor-avatars.py --check
+            if git diff --quiet -- README.md packaging/apt/index.html; then
+              echo 'Avatars already synchronized.'
+              exit 0
+            fi
+            git add -- README.md packaging/apt/index.html
+            git commit -m 'docs: synchronize contributor avatars'
+            if git push origin HEAD:refs/heads/master; then
+              exit 0
+            fi
+            git fetch origin master
+            if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+              echo '::error::Avatar push rejected. Check the push output and master branch protection; no bypass or force push was attempted. Regenerate avatars in a normal PR if direct writes are disallowed.'
+              exit 1
+            fi
+            echo "Master advanced; regenerating from its latest credits (attempt $attempt/3)."
+          done
+          echo '::error::Master kept advancing; rerun this workflow. No remote history was overwritten.'
+          exit 1
