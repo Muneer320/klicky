@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add an inactive update-discovery scheduler with daily success cadence, retry backoff, server cooldowns and local request coalescing; automatic checks are not enabled yet ([#358](https://github.com/Muneer320/klicky/issues/358)).
+
 - Add an optional Qt Home window for confirmed playback and output status, Pause, Resume, and volume ([#293](https://github.com/Muneer320/klicky/issues/293)).
 
 - Summarize local Windows login trials by startup route and load, including polling uncertainty and missing observations ([#62](https://github.com/Muneer320/klicky/issues/62)).
