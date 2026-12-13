@@ -46,16 +46,26 @@ impl Status {
 impl QuietState {
     /// The engine owner processes expiry and applies its voice/input fences.
     /// Validation/addition failure leaves all quiet reasons unchanged.
-    pub fn apply(&mut self, command: &Command, now: Duration) -> Result<(), SnoozeError> {
-        match command {
-            Command::Status {} => (),
-            Command::TogglePause {} => self.toggle_manual_pause(),
-            Command::Snooze { minutes } => {
-                self.snooze(now, SnoozeDuration::from_minutes(*minutes)?)?
+    pub fn apply(&mut self, command: &Command, now: Duration) -> Result<bool, SnoozeError> {
+        // Return whether the owner must fence input/voices. Cancelling an absent
+        // snooze is a no-op; replacing a deadline remains a transition.
+        let changed = match command {
+            Command::Status {} => false,
+            Command::TogglePause {} => {
+                self.toggle_manual_pause();
+                true
             }
-            Command::CancelSnooze {} => self.cancel_snooze(),
-        }
-        Ok(())
+            Command::Snooze { minutes } => {
+                self.snooze(now, SnoozeDuration::from_minutes(*minutes)?)?;
+                true
+            }
+            Command::CancelSnooze {} => {
+                let changed = self.reasons().snoozed;
+                self.cancel_snooze();
+                changed
+            }
+        };
+        Ok(changed)
     }
 
     pub fn status(&self, now: Duration) -> Status {
@@ -72,6 +82,23 @@ impl QuietState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redundant_cancellation_does_not_request_a_playback_fence() {
+        let mut quiet = QuietState::default();
+        assert!(!quiet
+            .apply(&Command::CancelSnooze {}, Duration::ZERO)
+            .unwrap());
+        assert!(quiet
+            .apply(&Command::Snooze { minutes: 1 }, Duration::ZERO)
+            .unwrap());
+        assert!(quiet
+            .apply(&Command::CancelSnooze {}, Duration::ZERO)
+            .unwrap());
+        assert!(!quiet
+            .apply(&Command::CancelSnooze {}, Duration::ZERO)
+            .unwrap());
+    }
 
     #[test]
     fn wire_commands_reject_unknown_and_invalid_durations() {

@@ -223,9 +223,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                         resources.player.clear();
                         playback.accept_events_since = std::time::Instant::now();
                     }
-                    let changed = !matches!(command, crate::quiet::control::Command::Status {});
                     match playback.quiet.apply(&command, now) {
-                        Ok(()) => {
+                        Ok(changed) => {
                             if changed {
                                 resources.player.clear();
                                 playback.accept_events_since = std::time::Instant::now();

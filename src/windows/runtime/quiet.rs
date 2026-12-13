@@ -43,8 +43,7 @@ impl State {
     ) -> Result<control::Status> {
         command.validate()?;
         self.expire_quiet_at(now)?;
-        self.quiet.apply(command, now)?;
-        if !matches!(command, control::Command::Status {}) {
+        if self.quiet.apply(command, now)? {
             if let Err(error) = self.fence_quiet() {
                 self.fault = Some(format!("{error:#}"));
                 return Err(error);

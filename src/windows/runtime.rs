@@ -731,7 +731,12 @@ impl State {
                     pending.respond(Outcome::Quiet { quiet });
                 }
                 Err(error) => {
-                    pending.respond(failure(ErrorCode::InvalidRequest, &format!("{error:#}")));
+                    let code = if error.downcast_ref::<crate::quiet::SnoozeError>().is_some() {
+                        ErrorCode::InvalidRequest
+                    } else {
+                        ErrorCode::Unavailable
+                    };
+                    pending.respond(failure(code, &format!("{error:#}")));
                 }
             },
             Command::Audio { command } => {
