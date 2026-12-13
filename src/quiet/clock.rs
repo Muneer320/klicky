@@ -30,9 +30,20 @@ pub(crate) fn now() -> Result<Duration> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn now() -> Result<Duration> {
-    let mut scale = libc::mach_timebase_info_data_t { numer: 0, denom: 0 };
+    // libc deprecates its timebase binding in favor of another crate. Keep this
+    // small supported C ABI local rather than adding a dependency for two u32s.
+    #[repr(C)]
+    struct Timebase {
+        numer: u32,
+        denom: u32,
+    }
+    extern "C" {
+        #[link_name = "mach_timebase_info"]
+        fn timebase_info(info: *mut Timebase) -> i32;
+    }
+    let mut scale = Timebase { numer: 0, denom: 0 };
     ensure!(
-        unsafe { libc::mach_timebase_info(&mut scale) } == 0 && scale.denom != 0,
+        unsafe { timebase_info(&mut scale) } == 0 && scale.numer != 0 && scale.denom != 0,
         "continuous clock timebase is unavailable"
     );
     let ticks = unsafe { libc::mach_continuous_time() };
