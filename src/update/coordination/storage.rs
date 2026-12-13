@@ -189,6 +189,7 @@ pub(super) fn publish(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
         Err(error) => return Err(error.into()),
     }
+    #[cfg(windows)]
     loop {
         ensure!(
             Instant::now() < deadline,
@@ -196,7 +197,6 @@ pub(super) fn publish(
         );
         match fs::rename(&temporary.0, path) {
             Ok(()) => break,
-            #[cfg(windows)]
             Err(error)
                 if matches!(error.raw_os_error(), Some(32 | 33)) && Instant::now() < deadline =>
             {
@@ -206,6 +206,13 @@ pub(super) fn publish(
         }
     }
     #[cfg(unix)]
-    File::open(directory)?.sync_all()?;
+    {
+        ensure!(
+            Instant::now() < deadline,
+            "update cache publication expired"
+        );
+        fs::rename(&temporary.0, path).context("publish update cache")?;
+        File::open(directory)?.sync_all()?;
+    }
     Ok(())
 }
