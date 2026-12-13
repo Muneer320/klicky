@@ -27,6 +27,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Include the affected sound pack directory in Unix pack-listing errors while preserving the original filesystem error ([#365](https://github.com/Muneer320/klicky/issues/365)).
 
+- Escape Windows output-device, active-output and output-error menu labels exactly once in the tray menu, so ampersands in device names render literally once instead of twice ([#419](https://github.com/Muneer320/klicky/issues/419)).
+
 ### Changed
 
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
