@@ -91,11 +91,13 @@ def check_site(site: Path):
                 link_page = link_context.new_page()
                 for prefix in ("", "/klicky"):
                     for filename in ("", "guide.html", "privacy.html", "404.html"):
-                        link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
+                        response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
+                        assert response is not None and response.status == 200, filename
                         for link in link_page.locator("a[href]").all():
                             href = link.get_attribute("href")
-                            external = href.startswith(("https://", "http://", "//"))
-                            if urlsplit(href).hostname in ("muneer320.github.io", "klicky.muneer320.tech"):
+                            parsed = urlsplit(href)
+                            external = parsed.scheme.lower() in ("https", "http") or href.startswith("//")
+                            if parsed.hostname in ("muneer320.github.io", "klicky.muneer320.tech"):
                                 external = False
                             if external:
                                 assert link.get_attribute("target") == "_blank", href
