@@ -547,7 +547,10 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 text: home.confirmed && home.volumeLevel === 0 ? qsTr("Unmute") : qsTr("Mute")
                                 enabled: window.canControl
-                                onClicked: home.toggleMute()
+                                onClicked: {
+                                    volume.discardEdit()
+                                    home.toggleMute()
+                                }
                             }
                         }
                         RowLayout {
@@ -575,6 +578,14 @@ ApplicationWindow {
                             enabled: window.canControl
                             Accessible.name: qsTr("Volume percent")
                             property int pendingValue: -1
+                            property bool movedDuringPress: false
+
+                            function discardEdit() {
+                                commitVolume.stop()
+                                pendingValue = -1
+                                movedDuringPress = false
+                                value = home.volume
+                            }
 
                             function queueEdit() {
                                 pendingValue = value
@@ -588,12 +599,20 @@ ApplicationWindow {
                                 if (next !== home.volume) home.setVolume(next)
                             }
 
-                            onMoved: if (!pressed) queueEdit()
+                            onMoved: {
+                                if (pressed) movedDuringPress = true
+                                else queueEdit()
+                            }
                             onPressedChanged: {
                                 if (pressed) {
+                                    movedDuringPress = false
                                     commitVolume.stop()
-                                } else if (value !== home.volume || pendingValue >= 0) {
+                                } else if (movedDuringPress) {
                                     queueEdit()
+                                } else if (pendingValue >= 0) {
+                                    commitVolume.restart()
+                                } else if (home.confirmed) {
+                                    value = home.volume
                                 }
                             }
                             background: Rectangle {
