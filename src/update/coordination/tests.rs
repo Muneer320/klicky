@@ -14,13 +14,13 @@ impl Fixture {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         {
             use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
+            fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
         }
-        builder.create(&root).unwrap();
+        #[cfg(windows)]
+        fs::create_dir(&root).unwrap();
         Self {
             store: Store {
                 directory: root.join("updates"),
