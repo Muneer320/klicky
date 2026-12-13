@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add an inactive shared quiet-state foundation with independent manual Pause, session snooze and microphone reasons; engine and user controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
+
 - Add an optional Qt Home window for confirmed playback and output status, Pause, Resume, and volume ([#293](https://github.com/Muneer320/klicky/issues/293)).
 
 - Summarize local Windows login trials by startup route and load, including polling uncertainty and missing observations ([#62](https://github.com/Muneer320/klicky/issues/62)).
