@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Quick QuickControls2 Multimedia)
 qt_standard_project_setup()
 qt_add_executable(klicky-home WIN32 main.cpp)
-qt_add_resources(klicky-home home PREFIX "/" FILES Home.qml PreviewPlayer.qml home-cover.png Nunito.ttf)
+qt_add_qml_module(klicky-home URI KlickyHome RESOURCE_PREFIX /
+    QML_FILES Home.qml PreviewPlayer.qml)
+qt_add_resources(klicky-home home PREFIX "/" FILES home-cover.png Nunito.ttf)
 qt_add_resources(klicky-home previews PREFIX "/" FILES
     samples/eg-oreo.wav samples/eg-crystal-purple.wav
     samples/cherrymx-red-pbt.wav samples/cherrymx-brown-pbt.wav

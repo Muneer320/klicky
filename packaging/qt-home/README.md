@@ -13,6 +13,8 @@ Run the resulting `klicky-home` executable with `klicky` on PATH, or pass `--cli
 
 Pack previews use short clips from the published prototype, converted to PCM WAV for Qt SoundEffect. On Windows, previews use the engine-confirmed WASAPI endpoint and confirmed volume. Preview requires a confirmed endpoint and is unavailable on platforms where an exact device match is unverified. The preview does not start the engine or request keyboard access.
 
+Windows uses Qt Quick software rendering by default to limit idle memory. An explicit Qt Quick renderer setting overrides this default.
+
 The window refreshes state while visible. Playback controls become available after the engine confirms its state. A failed or timed-out write triggers a fresh read before another change can be sent. Closing the window ends its queries while leaving the existing engine running.
 
 For the engine commands and status formats, see the [CLI reference](../../docs/CLI.md). For setup, see the [Windows guide](../../docs/WINDOWS.md) or [Linux installation guide](../../docs/INSTALLATION.md#linux-from-source).

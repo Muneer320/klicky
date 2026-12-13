@@ -11,6 +11,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantList>
@@ -321,6 +322,14 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName("Klicky Home");
     QQuickStyle::setStyle("Basic");
+#ifdef Q_OS_WIN
+    // Home uses basic controls and static artwork. Avoid allocating a GPU scene
+    // graph by default, while honoring explicitly selected Qt backends.
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND")
+        && qEnvironmentVariableIsEmpty("QMLSCENE_DEVICE")
+        && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND"))
+        QQuickWindow::setSceneGraphBackend("software");
+#endif
 
     QCommandLineParser parser;
     parser.setApplicationDescription("Optional Klicky playback window");
@@ -332,9 +341,11 @@ int main(int argc, char **argv) {
     if (!QFileInfo(path).isAbsolute() || !QFileInfo(path).isExecutable())
         qWarning("Klicky CLI unavailable. Put it on PATH or pass --cli with an absolute path.");
     Home home(QFileInfo(path).isAbsolute() && QFileInfo(path).isExecutable() ? path : QString());
+    // Overlap the first CLI process launch with QML construction.
+    home.refresh();
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("home", &home);
-    engine.load(QUrl("qrc:/Home.qml"));
+    engine.load(QUrl("qrc:/KlickyHome/Home.qml"));
     return engine.rootObjects().isEmpty() ? 1 : app.exec();
 }
 

@@ -71,7 +71,7 @@ ApplicationWindow {
         id: previewLoader
         active: false
         asynchronous: true
-        source: "qrc:/PreviewPlayer.qml"
+        source: "qrc:/KlickyHome/PreviewPlayer.qml"
         onLoaded: {
             item.controller = home
             if (window.canPreview) item.playPack(window.previewPack, home.volumeLevel)
@@ -392,6 +392,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         source: "qrc:/home-cover.png"
                         sourceSize.width: 960
+                        asynchronous: true
                         horizontalAlignment: Image.AlignRight
                         fillMode: Image.PreserveAspectCrop
                         Accessible.ignored: true
