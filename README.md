@@ -253,7 +253,8 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
 <a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
 <a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
-<a href="https://github.com/ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="48" height="48" alt="ethereal19" title="ethereal19"></a><br>
+<a href="https://github.com/zgy"><img src="https://github.com/zgy.png?size=96" width="48" height="48" alt="zgy" title="zgy"></a><br>
+<a href="https://github.com/ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="48" height="48" alt="ethereal19" title="ethereal19"></a>
 <a href="https://github.com/polu1907"><img src="https://github.com/polu1907.png?size=96" width="48" height="48" alt="polu1907" title="polu1907"></a>
 <!-- /contributor-avatars -->
 </p>
