@@ -39,10 +39,16 @@ flowchart LR
 
 ## Module map
 
+The shared `quiet` module is an inactive foundation for independent manual Pause,
+session snooze and microphone quiet reasons. It takes suspend-inclusive monotonic
+time from its caller and performs no I/O. Engine gates, input invalidation, native
+clocks and user controls are follow-up work; current playback behavior is unchanged.
+
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
+| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines; not yet connected to an engine |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
 | `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
