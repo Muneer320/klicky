@@ -94,9 +94,8 @@ def check_site(site: Path):
                     for filename in ("", "guide.html", "privacy.html", "404.html"):
                         response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
                         assert response is not None and response.status == 200, filename
-                        if filename != "404.html":
-                            assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
-                            assert link_page.evaluate("document.styleSheets[0].cssRules.length > 0"), filename
+                        assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
+                        assert link_page.evaluate("document.styleSheets[0].cssRules.length > 0"), filename
                         if not filename:
                             link_page.locator(".hero-art").evaluate("img => img.decode()")
                             assert link_page.locator(".hero-art").evaluate("img => img.naturalWidth > 0")
