@@ -3,6 +3,25 @@ use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
+
+#[test]
+fn managed_versions_share_only_their_own_stable_root() {
+    let root = std::env::temp_dir();
+    assert_eq!(
+        versioned_identity(&root.join("Cellar/klicky/0.9.0")).unwrap(),
+        versioned_identity(&root.join("Cellar/klicky/1.0.0")).unwrap()
+    );
+    assert_ne!(
+        versioned_identity(&root.join("Cellar/klicky/0.9.0")).unwrap(),
+        versioned_identity(&root.join("other/Cellar/klicky/1.0.0")).unwrap()
+    );
+    assert!(Identity::PackageFamily("Muneer.Klicky_publisher".into())
+        .validate()
+        .is_ok());
+    for family in [String::new(), "../bad".into(), "x".repeat(256)] {
+        assert!(Identity::PackageFamily(family).validate().is_err());
+    }
+}
 struct Fixture {
     root: PathBuf,
     store: Store,
@@ -30,7 +49,7 @@ impl Fixture {
     }
     fn installation(&self) -> Installation {
         Installation {
-            identity: self.root.join("installation"),
+            identity: Identity::Path(self.root.join("installation")),
             installed: "0.9.0".into(),
             route: Route::Manual,
         }
@@ -202,7 +221,7 @@ fn notification_reservations_are_per_context_and_never_move_backwards() {
     );
     assert!(fixture.reserve("1.2.0"));
     let mut other = fixture.installation();
-    other.identity = fixture.root.join("other-installation");
+    other.identity = Identity::Path(fixture.root.join("other-installation"));
     other.route = Route::Scoop;
     assert!(!fixture
         .store
@@ -246,7 +265,7 @@ fn installation_history_is_bounded_and_never_evicted_for_another_route() {
     let fixture = Fixture::new();
     for index in 0..CONTEXT_LIMIT {
         let mut context = fixture.installation();
-        context.identity = fixture.root.join(format!("installation-{index}"));
+        context.identity = Identity::Path(fixture.root.join(format!("installation-{index}")));
         let admission = fixture
             .store
             .begin_with(
@@ -284,7 +303,7 @@ fn lock_holder() {
         directory: root.join("updates"),
     };
     let installation = Installation {
-        identity: root.join("installation"),
+        identity: Identity::Path(root.join("installation")),
         installed: "0.9.0".into(),
         route: Route::Manual,
     };
@@ -469,11 +488,86 @@ fn windows_bundle_entrypoints_share_context_but_portable_copies_do_not() {
     let fixture = Fixture::new();
     let cli = fixture.root.join("klicky.exe");
     assert_eq!(
-        installation_identity(&cli),
-        installation_identity(&fixture.root.join("klicky-desktop.exe"))
+        installation_identity(&cli, Route::Manual).unwrap(),
+        installation_identity(&fixture.root.join("klicky-desktop.exe"), Route::Manual).unwrap()
     );
     assert_ne!(
-        installation_identity(&cli),
-        installation_identity(&fixture.root.join("other/klicky.exe"))
+        installation_identity(&cli, Route::Manual).unwrap(),
+        installation_identity(&fixture.root.join("other/klicky.exe"), Route::Manual).unwrap()
     );
+    assert_eq!(
+        installation_identity(
+            &fixture.root.join("apps/klicky/0.9.0/klicky.exe"),
+            Route::Scoop
+        )
+        .unwrap(),
+        installation_identity(
+            &fixture.root.join("apps/klicky/1.0.0/klicky-desktop.exe"),
+            Route::Scoop
+        )
+        .unwrap()
+    );
+}
+
+#[test]
+fn in_place_upgrades_preserve_history_and_compare_the_live_version_and_route() {
+    let fixture = Fixture::new();
+    success(
+        started(fixture.begin(100, Trigger::Manual, true)),
+        101,
+        "1.0.0",
+    );
+    assert!(fixture.reserve("1.0.0"));
+    for minor in 10..30 {
+        let mut installation = fixture.installation();
+        installation.installed = format!("0.{minor}.0");
+        installation.route = Route::Scoop;
+        let admission = fixture
+            .store
+            .begin_with(
+                Trigger::Automatic,
+                deadline(),
+                || Ok(true),
+                || Ok(installation),
+                || wall(102),
+            )
+            .unwrap();
+        assert!(matches!(admission, Admission::Deferred(Decision::Wait(_))));
+        let cache = fixture.store.load().unwrap();
+        assert_eq!(cache.entries.len(), 1);
+        let entry = &cache.entries[0];
+        assert_eq!(entry.next_automatic, 86_501);
+        assert_eq!(entry.serial, 1);
+        assert_eq!(entry.notified_through.as_deref(), Some("1.0.0"));
+        assert_eq!(entry.installation.installed, format!("0.{minor}.0"));
+        assert_eq!(entry.installation.route, Route::Scoop);
+    }
+    let mut installation = fixture.installation();
+    installation.installed = "1.0.0".into();
+    installation.route = Route::Scoop;
+    let admission = fixture
+        .store
+        .begin_with(
+            Trigger::Manual,
+            deadline(),
+            || Ok(false),
+            || Ok(installation.clone()),
+            || wall(103),
+        )
+        .unwrap();
+    let check = started(admission)
+        .complete_at(
+            Completion::Release {
+                latest: "1.0.0".into(),
+            },
+            wall(104),
+        )
+        .unwrap()
+        .unwrap();
+    assert!(!check.newer);
+    assert_eq!(check.route, Route::Scoop);
+    assert!(!fixture
+        .store
+        .reserve_notification_with("1.0.0", deadline(), || Ok(installation))
+        .unwrap());
 }

@@ -47,6 +47,10 @@ the cache or remove its persistent lock file while a helper owns it. Missing or
 corrupt metadata recovers checks; corruption conservatively suppresses automatic
 notifications for that cache to avoid repeated interruptions. Deleting metadata
 also deletes its deduplication history. No exactly-once visible delivery is promised.
+In-place upgrades retain this history; version and route are refreshed from the
+current executable. Coordination fails before creating files if no absolute
+per-user data root is available; automatic metadata never falls back to the
+working directory.
 
 ## Audio-output preference
 

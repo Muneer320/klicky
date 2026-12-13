@@ -95,9 +95,16 @@ fn app_config_dir() -> PathBuf {
 }
 
 pub fn update_directory() -> Result<PathBuf> {
+    prepare_update_directory(app_config_dir())
+}
+
+fn prepare_update_directory(root: PathBuf) -> Result<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
     use std::os::unix::fs::MetadataExt;
-    let root = app_config_dir();
+    anyhow::ensure!(
+        root.is_absolute(),
+        "an absolute per-user update data root is unavailable"
+    );
     match fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -422,4 +429,11 @@ mod tests {
         }
         fs::remove_dir_all(root).unwrap();
     }
+}
+#[test]
+fn update_cache_without_an_absolute_user_root_fails_before_creation() {
+    assert!(prepare_update_directory(PathBuf::from("."))
+        .unwrap_err()
+        .to_string()
+        .contains("absolute per-user"));
 }

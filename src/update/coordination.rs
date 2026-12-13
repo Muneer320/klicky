@@ -17,9 +17,41 @@ const CONTEXT_LIMIT: usize = 16;
 const HOUR: u64 = 3600;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "value",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+enum Identity {
+    Path(PathBuf),
+    PackageFamily(String),
+}
+
+impl Identity {
+    fn validate(&self) -> Result<()> {
+        match self {
+            Self::Path(path) => ensure!(
+                path.is_absolute() && path.to_str().is_some_and(|value| value.len() <= 4096),
+                "invalid cached installation path"
+            ),
+            Self::PackageFamily(family) => ensure!(
+                !family.is_empty()
+                    && family.len() <= 255
+                    && family
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)),
+                "invalid cached package family"
+            ),
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Installation {
-    identity: PathBuf,
+    identity: Identity,
     installed: String,
     route: Route,
 }
@@ -27,9 +59,10 @@ struct Installation {
 impl Installation {
     fn current() -> Result<Self> {
         let executable = std::env::current_exe()?.canonicalize()?;
+        let route = super::detect(&executable)?;
         let context = Self {
-            route: super::detect(&executable)?,
-            identity: installation_identity(&executable),
+            route,
+            identity: installation_identity(&executable, route)?,
             installed: super::CURRENT.into(),
         };
         context.validate()?;
@@ -37,26 +70,62 @@ impl Installation {
     }
 
     fn validate(&self) -> Result<()> {
-        ensure!(
-            self.identity.is_absolute() && self.identity.to_str().is_some_and(|s| s.len() <= 4096),
-            "invalid cached installation path"
-        );
+        self.identity.validate()?;
         validate_version(&self.installed)
     }
 }
 
-fn installation_identity(executable: &std::path::Path) -> PathBuf {
+fn installation_identity(executable: &std::path::Path, route: Route) -> Result<Identity> {
     // Windows' CLI and desktop are two entrypoints into one installed bundle.
     // Detect the route using the actual current executable before normalizing.
+    #[cfg(windows)]
+    if route == Route::Store {
+        return Ok(Identity::PackageFamily(
+            crate::windows::package::family_name()?,
+        ));
+    }
+    #[cfg(windows)]
+    if route == Route::Scoop {
+        // detect() verified the real version directory and both owner manifests.
+        return versioned_identity(
+            executable
+                .parent()
+                .context("Scoop executable has no directory")?,
+        );
+    }
+    #[cfg(target_os = "macos")]
+    if route == Route::Homebrew {
+        let keg = std::path::Path::new(
+            option_env!("KLICKY_MACOS_INSTALL_BINARY")
+                .context("Homebrew launcher is unavailable")?,
+        )
+        .parent()
+        .and_then(std::path::Path::parent)
+        .context("Homebrew launcher has no prefix")?
+        .canonicalize()?;
+        return versioned_identity(&keg);
+    }
+    #[cfg(target_os = "linux")]
+    let _ = route;
     #[cfg(windows)]
     if executable.file_name().is_some_and(|name| {
         name.eq_ignore_ascii_case("klicky.exe") || name.eq_ignore_ascii_case("klicky-desktop.exe")
     }) {
         if let Some(parent) = executable.parent() {
-            return parent.to_owned();
+            return Ok(Identity::Path(parent.to_owned()));
         }
     }
-    executable.to_owned()
+    Ok(Identity::Path(executable.to_owned()))
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+fn versioned_identity(version_root: &std::path::Path) -> Result<Identity> {
+    Ok(Identity::Path(
+        version_root
+            .parent()
+            .context("managed version has no stable app root")?
+            .to_owned(),
+    ))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -150,7 +219,7 @@ impl Cache {
             ensure!(
                 !self.entries[..index]
                     .iter()
-                    .any(|other| other.installation == entry.installation),
+                    .any(|other| other.installation.identity == entry.installation.identity),
                 "duplicate cached installation"
             );
             if let Some(StoredResult::Release { latest }) = &entry.result {
@@ -325,7 +394,7 @@ impl Store {
         let index = match cache
             .entries
             .iter()
-            .position(|entry| entry.installation == installation)
+            .position(|entry| entry.installation.identity == installation.identity)
         {
             Some(index) => index,
             None => {
@@ -348,13 +417,21 @@ impl Store {
             }
         };
         let entry = &mut cache.entries[index];
+        let mut publish_needed = entry.installation != installation;
+        // Version/route describe this executable, never the stable identity.
+        // Refresh them under ownership while preserving cadence and reservations.
+        entry.installation = installation.clone();
         let observed_serial = observed
             .entries
             .iter()
-            .find(|item| item.installation == installation)
+            .find(|item| item.installation.identity == installation.identity)
             .map_or(0, |entry| entry.serial);
         if trigger == Trigger::Manual && entry.serial > observed_serial && entry.result.is_some() {
-            return Ok(Admission::Coalesced(cached_check(entry)?));
+            let check = cached_check(entry)?;
+            if publish_needed {
+                self.publish(&cache, deadline)?;
+            }
+            return Ok(Admission::Coalesced(check));
         }
         if now < entry.observed_at {
             let remaining_limit = entry.rate_limit_until.saturating_sub(entry.observed_at);
@@ -363,12 +440,15 @@ impl Store {
             entry.rate_limit_until = now
                 .checked_add(remaining_limit)
                 .context("rate-limit recovery overflow")?;
-            self.publish(&cache, deadline)?;
+            publish_needed = true;
         }
         let history = cache.entries[index].history(now);
         let mut schedule = Schedule::from_history(Duration::ZERO, history)?;
         let decision = schedule.request(Duration::ZERO, trigger, enabled);
         if decision != Decision::Start {
+            if publish_needed {
+                self.publish(&cache, deadline)?;
+            }
             return Ok(Admission::Deferred(decision));
         }
         // Publish a retry reservation before launching work. Crash/drop cannot storm checks.
@@ -413,7 +493,7 @@ impl Store {
         let Some(entry) = cache
             .entries
             .iter_mut()
-            .find(|item| item.installation == installation)
+            .find(|item| item.installation.identity == installation.identity)
         else {
             return Ok(false);
         };
@@ -426,6 +506,7 @@ impl Store {
         if !matches || !newer || already {
             return Ok(false);
         }
+        entry.installation = installation;
         entry.notified_through = Some(latest.into());
         self.publish(&cache, deadline)?;
         Ok(true)

@@ -8,8 +8,8 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 discovery: a 15-second startup gate, daily success cadence, bounded exponential
 failure retries, server cooldowns and local request coalescing. Its caller supplies
 suspend-inclusive monotonic time. `src/update/coordination.rs` adds a worker-only
-cache/exclusion foundation and the persistent `updates.automatic` preference
-(default true). No native helper calls it automatically yet, so checks still
+cache/exclusion foundation. `src/config.rs` defines and serializes the persistent
+`updates.automatic` preference (default true). No native helper calls coordination automatically yet, so checks still
 require an explicit action. Native notification and shutdown integration follows
 separately and must update the privacy/security statements before enabling requests.
 
@@ -29,8 +29,10 @@ changes re-anchor automatic eligibility to one hour and preserve the remaining
 server cooldown; forward changes make a due check eligible once. The cache is
 bounded to 64 KiB/16 contexts without eviction. Corrupt/unknown metadata recovers
 checks with notifications suppressed rather than losing deduplication silently.
-Windows CLI and desktop executables in one bundle share context; portable copies,
-installed versions and ownership routes remain separate. Cached routes never
+Windows CLI and desktop executables in one bundle share context. In-place upgrades
+refresh the live installed version/route while retaining cadence and notice history.
+Store package families, validated Scoop app roots and Homebrew Cellar app roots
+stay stable across version directories. Other portable copies remain separate. Cached routes never
 authorize a handoff. Current-executable detection remains the authority.
 
 Newer-version notifications reserve submission before delivery and retain a
