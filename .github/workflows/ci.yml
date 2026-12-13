@@ -177,7 +177,7 @@ jobs:
         run: |
           python3 scripts/check-docs.py
           python3 -B scripts/sync-bar-clients.py --check
-          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py
+          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py scripts/test_website_assets.py
       - uses: actions/setup-node@v6
         if: matrix.os == 'ubuntu-latest' && contains(needs.scope.outputs.codeql, 'javascript-typescript')
         with:
@@ -188,6 +188,13 @@ jobs:
         run: |
           npm ci
           npm run lint
+      - name: Verify website browser rendering
+        if: matrix.os == 'ubuntu-latest' && (contains(needs.scope.outputs.codeql, 'javascript-typescript') || needs.scope.outputs.packages == 'true')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/website-venv"
+          "$RUNNER_TEMP/website-venv/bin/pip" install playwright
+          "$RUNNER_TEMP/website-venv/bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/website-venv/bin/python" scripts/check-website.py
       - name: Check Linux installer lifecycle
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_install_lifecycle.py
