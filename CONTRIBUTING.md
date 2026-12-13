@@ -30,6 +30,8 @@ All repository changes must be developed on a feature branch and submitted throu
 
 For your first contribution, append your name or GitHub handle, profile link and a short contribution summary to the table in [CONTRIBUTORS.md](CONTRIBUTORS.md). You can include this in the same PR as your work; the credit ships when the PR merges. Copy an existing row and replace the handle in its profile and history links. Keep one row per person and leave existing entries in place.
 
+The required contributor policy check fails if your GitHub account is missing from the proposed contributor table. Add your entry in the same PR; existing contributors pass without a reminder. GitHub bots are exempt. If you prefer not to be listed, ask a maintainer for the `contributor-credit-exempt` PR label.
+
 For later contributions, expand your existing summary only when you contribute in a new area or need to correct it. Use the existing full merged-PR and commit-history links instead of listing every PR manually. For completed work outside Git, such as testing, design or sound recordings, link the relevant issue, discussion or artifact so the credit can be reviewed too.
 
 Only maintain your entry in CONTRIBUTORS.md. After maintainers complete the linked setup, the dedicated avatar workflow updates the README and website portraits automatically after merge; do not regenerate or edit those sections in your PR. Written credits without a GitHub profile remain welcome. Maintainers can find setup and recovery details in [Contributor-avatar automation](docs/CONTRIBUTOR_AVATARS.md).
