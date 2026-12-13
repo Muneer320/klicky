@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only smoke check of published HTML and critical assets."""
 import hashlib
+from http.client import IncompleteRead
 import re
 import sys
 import time
@@ -53,7 +54,7 @@ if __name__ == "__main__":
         try:
             check()
             break
-        except (OSError, RuntimeError, ValueError) as error:
+        except (OSError, RuntimeError, ValueError, IncompleteRead) as error:
             print(f"Attempt {attempt + 1}: {error}", file=sys.stderr, flush=True)
             if attempt == 5:
                 raise
