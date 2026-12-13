@@ -23,7 +23,7 @@ class WebsiteAssets(unittest.TestCase):
             first = {name: (site / name).read_bytes() for name in names}
             css = site / "assets/site.css"
             digest = hashlib.sha256(css.read_bytes()).hexdigest()
-            for name in names[:3]:
+            for name in names:
                 self.assertIn(f"assets/site.css?v={digest}".encode(), first[name])
             self.assertIn(b"href=\"install.sh\"", first["index.html"])
             apt.version_site_assets(site)
