@@ -648,6 +648,14 @@ audio {
   margin-bottom: 14px;
   color-scheme: dark;
 }
+.preview-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: #f2dcff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
 .section-note {
   font-size: 0.8rem;
   margin-top: 24px;

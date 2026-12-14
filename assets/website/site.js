@@ -79,7 +79,7 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
   select(Math.max(0, initial));
 }
 
-// A link to a tab panel, or to anything inside one, reveals it and its parents.
+// Reveal tab panels and pack disclosures before scrolling to a fragment.
 const revealFragment = () => {
   let id = location.hash.slice(1);
   try {
@@ -93,6 +93,10 @@ const revealFragment = () => {
     const select = tabSelectors.get(node);
     if (select) {
       select();
+      found = true;
+    }
+    if (node.matches("details.pack") && !node.open) {
+      node.open = true;
       found = true;
     }
   }
@@ -161,6 +165,45 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     });
   });
 }
+for (const link of document.querySelectorAll(".preview-link")) {
+  const label = "Copy preview link";
+  link.textContent = label;
+  link.setAttribute("aria-label", "Copy " + link.getAttribute("aria-label").replace(/^Preview/, "preview"));
+  let labelTimer;
+  link.addEventListener("click", async (event) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    const request = ++latestCopy;
+    const url = link.href;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      // Leave a shareable URL in the address bar if clipboard access is denied.
+    }
+    if (request !== latestCopy) {
+      return;
+    }
+    if (copied) {
+      link.textContent = "Link copied";
+      announceCopy("Preview link copied.", request);
+    } else {
+      if (location.href !== url) {
+        history.pushState(null, "", url);
+      }
+      link.textContent = "Copy from address bar";
+      announceCopy("Copy the preview link from the address bar.", request);
+    }
+    window.clearTimeout(labelTimer);
+    labelTimer = window.setTimeout(() => {
+      link.textContent = label;
+    }, 2200);
+  });
+}
+
 const previews = [...document.querySelectorAll("audio")];
 const players = [...document.querySelectorAll("audio, video")];
 const soundRoom = document.getElementById("sounds");
