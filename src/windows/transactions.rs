@@ -357,7 +357,7 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
         Change::Switch(name) => {
             let directory = paths
                 .resolve_sound_pack(name)?
-                .context("sound pack not found")?;
+                .with_context(|| missing_sound_pack_message(name))?;
             let pack = SoundPack::load_bounded(&directory, &cancelled)?;
             let config = persist(&mut |config| {
                 config.sound_pack.clone_from(name);
@@ -385,6 +385,68 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
                 Ok(())
             })?;
             Ok(Prepared::Playback(PlaybackChange::Volume(config)))
+        }
+    }
+}
+fn missing_sound_pack_message(name: &str) -> String {
+    const MAX_BYTES: usize = 512;
+    const MAX_CHARS: usize = 180;
+    const ELLIPSIS: &str = "...";
+
+    let prefix = "Sound pack '";
+    let suffix = "' not found. Run 'klicky list' to see available sound packs.";
+
+    let full_message = format!("{prefix}{name}{suffix}");
+
+    if full_message.len() <= MAX_BYTES && full_message.chars().count() <= MAX_CHARS {
+        return full_message;
+    }
+
+    let max_name_bytes = MAX_BYTES - prefix.len() - suffix.len() - ELLIPSIS.len();
+    let max_name_chars =
+        MAX_CHARS - prefix.chars().count() - suffix.chars().count() - ELLIPSIS.chars().count();
+
+    let mut end = 0;
+    for (chars, (index, ch)) in name.char_indices().enumerate() {
+        if chars >= max_name_chars || index + ch.len_utf8() > max_name_bytes {
+            break;
+        }
+
+        end = index + ch.len_utf8();
+    }
+
+    format!("{prefix}{}{ELLIPSIS}{suffix}", &name[..end])
+}
+#[cfg(test)]
+mod tests {
+    use super::missing_sound_pack_message;
+
+    #[test]
+    fn missing_pack_error_includes_actionable_hint() {
+        let message = missing_sound_pack_message("missing-pack");
+
+        assert!(message.contains("missing-pack"));
+        assert!(message.contains("Run 'klicky list'"));
+    }
+
+    #[test]
+    fn missing_pack_error_stays_within_ipc_limit() {
+        let message = missing_sound_pack_message(&"a".repeat(1000));
+
+        assert!(message.len() <= 512);
+        assert!(message.chars().count() <= 180);
+        assert!(message.ends_with("' not found. Run 'klicky list' to see available sound packs."));
+    }
+
+    #[test]
+    fn missing_pack_error_handles_multibyte_names() {
+        for name in ["界".repeat(500), "\u{1f3b9}".repeat(500)] {
+            let message = missing_sound_pack_message(&name);
+            assert!(message.len() <= 512);
+            assert!(message.chars().count() <= 180);
+            assert!(
+                message.ends_with("' not found. Run 'klicky list' to see available sound packs.")
+            );
         }
     }
 }
