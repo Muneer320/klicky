@@ -27,6 +27,8 @@ UTC deadlines bridge restarts and suspend. Each admission translates validated
 history into the scheduler's relative clock under exclusion. Backward wall-clock
 changes re-anchor automatic eligibility to one hour and preserve the remaining
 server cooldown; forward changes make a due check eligible once. The cache is
+stored at second resolution; absolute deadlines round up so server guidance is
+never shortened by discarding a fractional completion timestamp. The cache is
 bounded to 64 KiB/16 contexts without eviction. Corrupt/unknown metadata recovers
 checks with notifications suppressed rather than losing deduplication silently.
 Windows CLI and desktop executables in one bundle share context. In-place upgrades

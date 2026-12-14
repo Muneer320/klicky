@@ -163,6 +163,72 @@ fn dropped_owner_reserves_retry_and_clock_rollback_recovers() {
 }
 
 #[test]
+fn fractional_completion_does_not_shorten_cadence_or_server_cooldowns() {
+    let fixture = Fixture::new();
+    started(fixture.begin(100, Trigger::Manual, true))
+        .complete_at(
+            Completion::Failure {
+                retry_after: Some(Duration::from_secs(1)),
+            },
+            wall(100) + Duration::from_millis(900),
+        )
+        .unwrap();
+    let cache = fixture.store.load().unwrap();
+    assert_eq!(cache.entries[0].observed_at, 100);
+    assert_eq!(cache.entries[0].rate_limit_until, 102);
+    let admission = fixture
+        .store
+        .begin_with(
+            Trigger::Manual,
+            deadline(),
+            || Ok(false),
+            || Ok(fixture.installation()),
+            || wall(101) + Duration::from_millis(800),
+        )
+        .unwrap();
+    assert!(matches!(admission, Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(1)));
+
+    let success = Fixture::new();
+    started(success.begin(100, Trigger::Manual, true))
+        .complete_at(
+            Completion::Release { latest: "1.0.0".into() },
+            wall(100) + Duration::from_millis(900),
+        )
+        .unwrap();
+    let cache = success.store.load().unwrap();
+    assert_eq!(cache.entries[0].next_automatic, 86_501);
+    assert!(cache.validate().is_ok());
+    assert!(matches!(success.begin(100, Trigger::Automatic, true), Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(86_401)));
+}
+
+#[test]
+fn rollback_retains_the_server_floor_across_fractional_clock_phases() {
+    let fixture = Fixture::new();
+    started(fixture.begin(100, Trigger::Manual, true))
+        .complete_at(
+            Completion::Failure {
+                retry_after: Some(Duration::from_millis(100)),
+            },
+            wall(100) + Duration::from_millis(1),
+        )
+        .unwrap();
+    let admission = fixture
+        .store
+        .begin_with(
+            Trigger::Manual,
+            deadline(),
+            || Ok(false),
+            || Ok(fixture.installation()),
+            || wall(50) + Duration::from_millis(999),
+        )
+        .unwrap();
+    assert!(matches!(admission, Admission::Deferred(Decision::Wait(_))));
+    let cache = fixture.store.load().unwrap();
+    assert_eq!(cache.entries[0].rate_limit_until, 52);
+    assert_eq!(cache.entries[0].observed_at, 50);
+}
+
+#[test]
 fn impossible_deadlines_recover_but_long_server_guidance_survives_rollback() {
     let fixture = Fixture::new();
     success(

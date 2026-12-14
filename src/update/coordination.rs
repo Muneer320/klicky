@@ -157,14 +157,24 @@ impl Entry {
         }
     }
 
-    fn set_history(&mut self, now: u64, history: History) -> Result<()> {
-        self.next_automatic = now
-            .checked_add(seconds_ceil(history.automatic_in))
-            .context("automatic deadline overflow")?;
-        self.rate_limit_until = now
-            .checked_add(seconds_ceil(history.rate_limit_in))
-            .context("rate-limit deadline overflow")?;
-        self.observed_at = now;
+    fn set_history(&mut self, now: SystemTime, history: History) -> Result<()> {
+        let observed = now.duration_since(UNIX_EPOCH)?;
+        // Round the absolute deadline up. Truncating completion first can admit
+        // a request before the server's lower bound. Keep observation floored
+        // so another admission in the same second is not a clock rollback.
+        let absolute = |delay: Duration| -> Result<u64> {
+            if delay.is_zero() {
+                return Ok(observed.as_secs());
+            }
+            Ok(seconds_ceil(
+                observed.checked_add(delay).context("update deadline overflow")?,
+            ))
+        };
+        let next_automatic = absolute(history.automatic_in)?;
+        let rate_limit_until = absolute(history.rate_limit_in)?;
+        self.next_automatic = next_automatic;
+        self.rate_limit_until = rate_limit_until;
+        self.observed_at = observed.as_secs();
         self.failures = history.failures;
         Ok(())
     }
@@ -212,7 +222,8 @@ impl Cache {
                     && entry.rate_limit_until >= entry.observed_at
                     && entry.next_automatic - entry.observed_at
                         <= super::schedule::DAY
-                            .as_secs()
+                        .as_secs()
+                        .saturating_add(1)
                             .max(entry.rate_limit_until - entry.observed_at),
                 "inconsistent cached update deadlines"
             );
@@ -385,7 +396,8 @@ impl Store {
         // Every eligibility/context decision below happens after OS ownership.
         let installation = installation()?;
         installation.validate()?;
-        let now = wall_seconds(now())?;
+        let timestamp = now();
+        let now = wall_seconds(timestamp)?;
         let enabled = trigger == Trigger::Manual || automatic_enabled()?;
         if !enabled {
             return Ok(Admission::Deferred(Decision::Disabled));
@@ -435,11 +447,14 @@ impl Store {
         }
         if now < entry.observed_at {
             let remaining_limit = entry.rate_limit_until.saturating_sub(entry.observed_at);
-            entry.observed_at = now;
-            entry.next_automatic = now.checked_add(HOUR).context("clock recovery overflow")?;
-            entry.rate_limit_until = now
-                .checked_add(remaining_limit)
-                .context("rate-limit recovery overflow")?;
+            entry.set_history(
+                timestamp,
+                History {
+                    automatic_in: Duration::from_secs(HOUR),
+                    rate_limit_in: Duration::from_secs(remaining_limit),
+                    failures: entry.failures,
+                },
+            )?;
             publish_needed = true;
         }
         let history = cache.entries[index].history(now);
@@ -453,7 +468,7 @@ impl Store {
         }
         // Publish a retry reservation before launching work. Crash/drop cannot storm checks.
         let reservation = after_check(history, CheckResult::Failure { retry_after: None })?;
-        cache.entries[index].set_history(now, reservation)?;
+        cache.entries[index].set_history(timestamp, reservation)?;
         self.publish(&cache, deadline)?;
         Ok(Admission::Started(Lease {
             store: Self {
@@ -537,7 +552,6 @@ impl Lease {
                 (StoredResult::Failure, CheckResult::Failure { retry_after })
             }
         };
-        let now = wall_seconds(now)?;
         let history = after_check(self.history, policy)?;
         let entry = &mut self.cache.entries[self.index];
         entry.set_history(now, history)?;
