@@ -144,6 +144,22 @@ def check_typing_pad(browser, url, output):
     page.wait_for_function("document.querySelector('#typing-state').textContent.includes('unavailable')")
     pad.click()
     page.wait_for_function("document.querySelector('#typing-state').textContent === 'Ready'")
+    # A slow resume must not let a key sound escape after the pad loses focus.
+    page.evaluate("""() => {
+        const resume = AudioContext.prototype.resume;
+        window.beforeBlur = starts;
+        AudioContext.prototype.resume = () => new Promise(resolve => {
+            window.resumeLater = () => {
+                AudioContext.prototype.resume = resume;
+                resolve();
+            };
+        });
+    }""")
+    pad.press("x")
+    page.keyboard.press("Tab")
+    page.evaluate("resumeLater()")
+    assert page.evaluate("starts === beforeBlur && activeVoices.size === 0")
+    assert state.inner_text() == "Stopped"
     page.close()
 
 
@@ -179,6 +195,7 @@ def check_site(site: Path):
                         assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
                         assert link_page.evaluate("document.styleSheets[0].cssRules.length > 0"), filename
                         if not filename:
+                            assert link_page.locator(".typing-demo").is_hidden()
                             link_page.locator(".hero-art").evaluate("img => img.decode()")
                             assert link_page.locator(".hero-art").evaluate("img => img.naturalWidth > 0")
                         for link in link_page.locator("a[href]").all():
