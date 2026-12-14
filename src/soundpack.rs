@@ -25,6 +25,8 @@ struct SoundConfig {
     defines: HashMap<String, [u64; 2]>,
 }
 
+type DecodedAudio = (Vec<i16>, u16, u32);
+
 pub struct SoundPack {
     pub samples: HashMap<String, Arc<Vec<i16>>>,
     pub channels: u16,
@@ -46,24 +48,41 @@ impl SoundPack {
             .with_context(|| format!("read {}", config_path.display()))?;
 
         let ogg_path = dir.join("sound.ogg");
-        let (all_samples, channels, sample_rate) = decode_ogg_cancellable(&ogg_path, cancelled)
+        let decoded = decode_ogg_cancellable(&ogg_path, cancelled)
             .with_context(|| format!("load {}", ogg_path.display()))?;
 
-        let mut key_samples = HashMap::new();
+        Self::prepare(config, decoded, cancelled, None)
+    }
 
-        for (key_name, [start_ms, duration_ms]) in &config.defines {
+    fn prepare(
+        config: SoundConfig,
+        (all_samples, channels, sample_rate): DecodedAudio,
+        cancelled: &impl Fn() -> bool,
+        prepared_limit: Option<usize>,
+    ) -> Result<Self> {
+        let mut key_samples = HashMap::new();
+        let mut prepared_count = 0;
+
+        for (key_name, [start_ms, duration_ms]) in config.defines {
             anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
             let range = sample_range(
-                *start_ms,
-                *duration_ms,
+                start_ms,
+                duration_ms,
                 sample_rate,
                 channels,
                 all_samples.len(),
             );
             if range.start < all_samples.len() {
+                if let Some(limit) = prepared_limit {
+                    anyhow::ensure!(
+                        range.len() <= limit.saturating_sub(prepared_count),
+                        "prepared sound-pack samples exceed the offline validation limit"
+                    );
+                    prepared_count += range.len();
+                }
                 let mut samples = all_samples[range].to_vec();
                 normalize_cancellable(&mut samples, cancelled)?;
-                key_samples.insert(key_name.clone(), Arc::new(samples));
+                key_samples.insert(key_name, Arc::new(samples));
             }
         }
 
@@ -73,6 +92,73 @@ impl SoundPack {
             sample_rate,
         })
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+impl SoundPack {
+    /// Uses the regular Unix format and slice rules within offline resource limits.
+    pub(crate) fn load_for_validation(dir: &Path) -> Result<Self> {
+        use std::io::Cursor;
+
+        const MIB: usize = 1024 * 1024;
+        const MAX_PCM_SAMPLES: usize = 256 * MIB / size_of::<i16>();
+
+        let config_path = dir.join("config.json");
+        let config = serde_json::from_slice(&read_validation_file(&config_path, MIB)?)
+            .with_context(|| format!("read {}", config_path.display()))?;
+        let ogg_path = dir.join("sound.ogg");
+        let source = MediaSourceStream::new(
+            Box::new(Cursor::new(read_validation_file(&ogg_path, 32 * MIB)?)),
+            Default::default(),
+        );
+        let decoded = decode(source, &|| false, Some(MAX_PCM_SAMPLES))
+            .with_context(|| format!("load {}", ogg_path.display()))?;
+        Self::prepare(config, decoded, &|| false, Some(MAX_PCM_SAMPLES))
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn read_validation_file(path: &Path, limit: usize) -> Result<Vec<u8>> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let file = File::options()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .with_context(|| format!("open {}", path.display()))?;
+    let metadata = file.metadata()?;
+    anyhow::ensure!(
+        metadata.is_file(),
+        "{} is not a regular file",
+        path.display()
+    );
+    let exceeds_limit = || {
+        format!(
+            "{} exceeds the {limit}-byte validation limit",
+            path.display()
+        )
+    };
+    anyhow::ensure!(metadata.len() <= limit as u64, "{}", exceeds_limit());
+    let mut bytes = Vec::new();
+    file.take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("read {}", path.display()))?;
+    anyhow::ensure!(bytes.len() <= limit, "{}", exceeds_limit());
+    Ok(bytes)
+}
+
+fn reserve_samples(buffer: &mut Vec<i16>, incoming: usize, limit: usize, kind: &str) -> Result<()> {
+    anyhow::ensure!(
+        incoming <= limit.saturating_sub(buffer.len()),
+        "{kind} sound-pack samples exceed the offline validation limit"
+    );
+    let required = buffer.len() + incoming;
+    if required > buffer.capacity() {
+        let capacity = buffer.capacity().saturating_mul(2).max(required).min(limit);
+        buffer.try_reserve_exact(capacity - buffer.len())?;
+    }
+    Ok(())
 }
 
 fn sample_range(
@@ -133,25 +219,29 @@ fn normalize_cancellable(samples: &mut [i16], cancelled: &impl Fn() -> bool) -> 
 }
 
 #[cfg(test)]
-fn decode_ogg_fully(path: &Path) -> Result<(Vec<i16>, u16, u32)> {
+fn decode_ogg_fully(path: &Path) -> Result<DecodedAudio> {
     decode_ogg_cancellable(path, &|| false)
 }
 
-fn decode_ogg_cancellable(
-    path: &Path,
-    cancelled: &impl Fn() -> bool,
-) -> Result<(Vec<i16>, u16, u32)> {
+fn decode_ogg_cancellable(path: &Path, cancelled: &impl Fn() -> bool) -> Result<DecodedAudio> {
     anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
     let file = File::open(path)?;
     anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let source = MediaSourceStream::new(Box::new(file), Default::default());
+    decode(source, cancelled, None)
+}
 
+fn decode(
+    source: MediaSourceStream,
+    cancelled: &impl Fn() -> bool,
+    decoded_limit: Option<usize>,
+) -> Result<DecodedAudio> {
     let mut hint = Hint::new();
     hint.with_extension("ogg");
 
     let probed = symphonia::default::get_probe().format(
         &hint,
-        mss,
+        source,
         &FormatOptions::default(),
         &MetadataOptions::default(),
     )?;
@@ -180,6 +270,12 @@ fn decode_ogg_cancellable(
         };
 
         let decoded = decoder.decode(&packet)?;
+        if let Some(limit) = decoded_limit {
+            let incoming = decoded
+                .frames()
+                .saturating_mul(decoded.spec().channels.count());
+            reserve_samples(&mut all_samples, incoming, limit, "decoded")?;
+        }
         let mut sample_buf = SampleBuffer::<i16>::new(decoded.capacity() as u64, *decoded.spec());
         sample_buf.copy_interleaved_ref(decoded);
         all_samples.extend_from_slice(sample_buf.samples());
@@ -357,6 +453,28 @@ mod tests {
         })();
         std::fs::remove_dir_all(dir)?;
         result
+    }
+
+    #[test]
+    fn validation_caps_decoding_and_accumulated_slices() -> Result<()> {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/cherrymx-black-abs/sound.ogg");
+        let input = MediaSourceStream::new(Box::new(File::open(path)?), Default::default());
+        let error = decode(input, &|| false, Some(16)).unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("decoded sound-pack samples exceed"));
+
+        let config = || SoundConfig {
+            defines: HashMap::from([("KeyA".into(), [0, 4]), ("KeyB".into(), [0, 4])]),
+        };
+        let decoded = || (vec![1; 4], 1, 1000);
+        assert!(SoundPack::prepare(config(), decoded(), &|| false, Some(8)).is_ok());
+        let result = SoundPack::prepare(config(), decoded(), &|| false, Some(7));
+        assert!(
+            matches!(result, Err(error) if error.to_string().contains("prepared sound-pack samples exceed"))
+        );
+        Ok(())
     }
 
     #[test]

@@ -1,4 +1,4 @@
-#![cfg(target_os = "windows")]
+#![cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,6 +38,9 @@ impl Fixture {
         Command::new(env!("CARGO_BIN_EXE_klicky"))
             .arg("validate-pack")
             .arg(directory)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .env("XDG_RUNTIME_DIR", home.join("runtime"))
             .env("USERPROFILE", &home)
             .env("APPDATA", home.join("Roaming"))
             .env("LOCALAPPDATA", home.join("Local"))
@@ -131,6 +134,7 @@ fn missing_and_malformed_files_are_rejected() {
     fixture.rejected(&fixture.pack, "config.json");
 }
 
+#[cfg(target_os = "windows")]
 #[test]
 fn existing_bounds_still_reject() {
     let fixture = Fixture::new();
@@ -143,4 +147,44 @@ fn existing_bounds_still_reject() {
     fixture.rejected(&fixture.pack, "1 to 64 bytes");
     fixture.write_config(r#"{"defines":{"A":[4000000000,10]}}"#);
     fixture.rejected(&fixture.pack, "out-of-range");
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn unix_validation_preserves_legacy_slice_ranges() {
+    let fixture = Fixture::new();
+    fixture
+        .write_config(r#"{"defines":{"KeyA":[0,4000000000],"KeyB":[0,0],"KeyC":[4000000000,10]}}"#);
+    let before = fixture.snapshot();
+    let output = fixture.validate(&fixture.pack);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    fixture.untouched(&before);
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn unix_validation_bounds_files_and_rejects_non_regular_input() {
+    let fixture = Fixture::new();
+    let config = fixture.pack.join("config.json");
+    fs::write(&config, vec![b' '; 1024 * 1024 + 1]).unwrap();
+    fixture.rejected(&fixture.pack, "1048576-byte validation limit");
+    let audio = fixture.pack.join("sound.ogg");
+    fixture.write_config(r#"{"defines":{"KeyA":[0,10]}}"#);
+    fs::File::options()
+        .write(true)
+        .open(&audio)
+        .unwrap()
+        .set_len(32 * 1024 * 1024 + 1)
+        .unwrap();
+    fixture.rejected(&fixture.pack, "33554432-byte validation limit");
+
+    fs::remove_file(&audio).unwrap();
+    fs::create_dir(&audio).unwrap();
+    let output = fixture.validate(&fixture.pack);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("is not a regular file"));
 }

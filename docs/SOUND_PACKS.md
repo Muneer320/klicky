@@ -158,7 +158,7 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 - At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
 - One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
 
-The Linux/macOS loader does not currently enforce these Windows preparation limits or the same container-integrity checks. Keep custom recordings small and verify the pack on each platform you intend to support.
+The Linux/macOS playback loader does not currently enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
 
 Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 

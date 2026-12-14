@@ -181,6 +181,20 @@ These text-status changes are in [#284](https://github.com/Muneer320/klicky/pull
 
 Pause is independent of volume and login startup, and resets on a daemon restart. It cancels active and queued sources. Resume discards input captured before the resume transition. Muting with `volume 0` keeps the daemon active.
 
+## Offline pack validation
+
+On Linux and macOS, run `klicky validate-pack DIRECTORY` to check a directory
+with `config.json` and `sound.ogg`. The command prints a plain success line or
+exits nonzero with a path-specific error. It works with Klicky stopped and
+does not start the engine, open audio or input devices, or modify configuration
+or the pack.
+
+The check preserves the Unix loader's [format and slice rules](SOUND_PACKS.md#range-validation-and-platform-limits).
+Its offline budget is 1 MiB for JSON, 32 MiB for encoded audio, and 256 MiB each
+for decoded and prepared 16-bit samples. Both input files must be regular files.
+These limits apply to this command. See [Windows-only controls](#windows-only-controls)
+for the released Windows validator and its stricter format checks.
+
 ## Windows-only controls
 
 | Command | What it does |
