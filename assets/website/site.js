@@ -95,6 +95,9 @@ const revealFragment = () => {
       select();
       found = true;
     }
+    if (node.matches("details.pack[hidden]")) {
+      clearSoundFilters?.();
+    }
     if (node.matches("details.pack") && !node.open) {
       node.open = true;
       found = true;
@@ -104,8 +107,7 @@ const revealFragment = () => {
     target.scrollIntoView();
   }
 };
-revealFragment();
-window.addEventListener("hashchange", revealFragment);
+let clearSoundFilters;
 
 const copyStatus = document.getElementById("copy-status");
 let announcementTimer;
@@ -166,10 +168,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 for (const link of document.querySelectorAll(".preview-link")) {
-  const label = "Copy preview link";
-  link.textContent = label;
-  link.setAttribute("aria-label", "Copy " + link.getAttribute("aria-label").replace(/^Preview/, "preview"));
-  let labelTimer;
+  let feedbackTimer;
   const copyPreviewLink = async (request) => {
     const url = link.href;
     let copied = false;
@@ -183,19 +182,17 @@ for (const link of document.querySelectorAll(".preview-link")) {
       return;
     }
     if (copied) {
-      link.textContent = "Link copied";
+      link.classList.add("copied");
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = window.setTimeout(() => link.classList.remove("copied"), 2200);
       announceCopy("Preview link copied.", request);
     } else {
       if (location.href !== url) {
         history.pushState(null, "", url);
       }
-      link.textContent = "Copy from address bar";
+      link.classList.remove("copied");
       announceCopy("Copy the preview link from the address bar.", request);
     }
-    window.clearTimeout(labelTimer);
-    labelTimer = window.setTimeout(() => {
-      link.textContent = label;
-    }, 2200);
   };
   link.addEventListener("click", (event) => {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -265,11 +262,19 @@ if (soundRoom && soundFilters) {
     reflectPlayback();
   };
 
+  clearSoundFilters = () => {
+    packSearch.value = "";
+    switchType.value = "all";
+    updateSoundFilters();
+  };
   packSearch.addEventListener("input", updateSoundFilters);
   switchType.addEventListener("change", updateSoundFilters);
   soundFilters.hidden = false;
   updateSoundFilters();
 }
+
+revealFragment();
+window.addEventListener("hashchange", revealFragment);
 
 const contributorWindow = document.querySelector(".contributor-window");
 if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {

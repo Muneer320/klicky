@@ -431,6 +431,7 @@ def check_site(site: Path):
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
                     # Follow a second variant on the same document to exercise hash changes.
+                    page.locator("#sound-pack-search").fill("oreo")
                     set_hash(page, "preview-cherrymx-blue-abs")
                     assert page.locator("#preview-cherrymx-blue-abs audio").is_visible()
                     page.go_back()
@@ -440,7 +441,7 @@ def check_site(site: Path):
                     assert page.goto(base + "guide.html").status == 200
                     assert page.goto(base + "#sounds").status == 200
                     page.locator(".pack summary").first.click()
-                    link = panel.get_by_role("link", name="Copy preview link for Cherry MX Black · ABS keycaps")
+                    link = panel.get_by_role("link", name="Share preview link for Cherry MX Black · ABS keycaps")
                     page.evaluate(
                         """() => {
                             window.previewCopies = [];
@@ -451,10 +452,14 @@ def check_site(site: Path):
                         }"""
                     )
                     link.focus()
+                    bounds = link.bounding_box()
+                    assert bounds["height"] >= 40
                     page.keyboard.press("Enter")
                     page.wait_for_function(
                         "() => document.querySelector('#copy-status').textContent === 'Preview link copied.'"
                     )
+                    assert link.inner_text() == "Share"
+                    assert link.bounding_box() == bounds
                     assert page.evaluate("window.previewCopies") == [shared_url]
                     assert page.url == base + "#sounds"
                     assert link.evaluate("node => document.activeElement === node && node.matches(':focus-visible')")
@@ -473,7 +478,8 @@ def check_site(site: Path):
                         """() => document.querySelector('#copy-status').textContent
                             === 'Copy the preview link from the address bar.'"""
                     )
-                    assert link.inner_text() == "Copy from address bar"
+                    assert link.inner_text() == "Share"
+                    assert link.bounding_box() == bounds
                     assert link.evaluate("node => document.activeElement === node")
                     assert variant.evaluate("audio => audio.paused && audio.currentTime === 0")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
