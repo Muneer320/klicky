@@ -65,6 +65,88 @@ def main():
         check_site(site)
 
 
+def check_typing_pad(browser, url, output):
+    page = browser.new_page(has_touch=True, reduced_motion="reduce")
+    page.add_init_script("""
+        window.starts = 0;
+        window.activeVoices = new Set();
+        const original = AudioContext.prototype.createBufferSource;
+        AudioContext.prototype.createBufferSource = function () {
+            const voice = original.call(this);
+            const start = voice.start.bind(voice);
+            const stop = voice.stop.bind(voice);
+            voice.start = (...args) => {
+                window.starts++;
+                window.activeVoices.add(voice);
+                start(...args);
+            };
+            voice.stop = () => { window.activeVoices.delete(voice); stop(); };
+            voice.addEventListener("ended", () => window.activeVoices.delete(voice));
+            return voice;
+        };
+    """)
+    pad = page.locator("#typing-pad")
+    state = page.locator("#typing-state")
+    demo = page.locator(".typing-demo")
+    for width in (360, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(url)
+        assert page.locator("#typing-pack option").count() == 10
+        page.keyboard.press("a")
+        assert page.evaluate("starts") == 0
+        page.locator("#typing-pack").focus()
+        page.keyboard.press("Tab")
+        assert pad.evaluate("el => el === document.activeElement")
+        assert state.inner_text() == "Ready"
+        demo.screenshot(path=str(output / f"typing-focused-{width}.png"))
+        page.keyboard.press("x")
+        page.wait_for_function("starts === 1")
+        page.keyboard.press("Tab")
+        assert state.inner_text() == "Stopped"
+        assert page.evaluate("activeVoices.size") == 0
+        demo.screenshot(path=str(output / f"typing-stopped-{width}.png"))
+        pad.tap()
+        page.wait_for_function("starts === 2")
+        page.keyboard.press("Enter")
+        page.wait_for_function("starts === 3")
+        page.keyboard.press("Escape")
+        assert state.inner_text() == "Stopped"
+        page.locator("#typing-mute").click()
+        pad.tap()
+        assert state.inner_text() == "Muted"
+        assert page.evaluate("starts") == 3
+        page.locator("#typing-mute").click()
+        pad.focus()
+        # Use one browser turn so natural sample completion cannot hide an overlap bug.
+        peak = pad.evaluate("""async el => {
+            const resume = AudioContext.prototype.resume;
+            AudioContext.prototype.resume = () => Promise.resolve();
+            for (let i = 0; i < 8; i++) {
+                el.dispatchEvent(new KeyboardEvent('keydown', {key: 'j'}));
+                await Promise.resolve();
+            }
+            AudioContext.prototype.resume = resume;
+            return activeVoices.size;
+        }""")
+        assert 0 < peak <= 3
+        page.locator("#typing-stop").click()
+        assert state.inner_text() == "Stopped"
+        assert page.evaluate("activeVoices.size") == 0
+    page.evaluate("""() => {
+        const decode = AudioContext.prototype.decodeAudioData;
+        AudioContext.prototype.decodeAudioData = function () {
+            AudioContext.prototype.decodeAudioData = decode;
+            return Promise.reject(new Error('simulated decode failure'));
+        };
+    }""")
+    page.locator("#typing-pack").select_option(index=1)
+    pad.click()
+    page.wait_for_function("document.querySelector('#typing-state').textContent.includes('unavailable')")
+    pad.click()
+    page.wait_for_function("document.querySelector('#typing-state').textContent === 'Ready'")
+    page.close()
+
+
 def check_site(site: Path):
     output = ROOT / "target/website-review"
     output.mkdir(parents=True, exist_ok=True)
@@ -360,6 +442,7 @@ def check_site(site: Path):
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "greeting"
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
+            check_typing_pad(browser, url, output)
             browser.close()
     finally:
         server.shutdown()

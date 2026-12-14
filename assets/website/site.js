@@ -1,4 +1,4 @@
-// Progressive enhancement only. No analytics or storage; keyboard handling stays on tabs.
+// Progressive enhancement only. No analytics or storage; keyboard handling stays on focused controls.
 const platform = navigator.userAgentData?.platform || navigator.platform;
 const unsupportedOS =
   /Android|iPhone|iPad|iPod|CrOS/i.test(navigator.userAgent) ||
@@ -180,6 +180,139 @@ for (const player of players) {
   });
   player.addEventListener("pause", reflectPlayback);
   player.addEventListener("ended", reflectPlayback);
+}
+
+// Only the focused button hears typing. Its native click also covers touch,
+// assistive technology, Enter and Space without capturing text in an input.
+const demo = document.querySelector(".typing-demo");
+if (demo && previews.length && window.AudioContext) {
+  const pad = demo.querySelector("#typing-pad");
+  const select = demo.querySelector("#typing-pack");
+  const mute = demo.querySelector("#typing-mute");
+  const state = demo.querySelector("#typing-state");
+  for (const preview of previews) {
+    const label = document.getElementById(preview.getAttribute("aria-labelledby"));
+    select.add(new Option(label.textContent.trim(), preview.src));
+  }
+
+  const voices = new Set();
+  const maxVoices = 3;
+  let context;
+  let sample;
+  let pending;
+  let muted = false;
+
+  const announce = (message) => {
+    if (state.textContent !== message) {
+      state.textContent = message;
+    }
+  };
+  const stop = () => {
+    pending?.abort();
+    pending = null;
+    for (const voice of voices) {
+      voice.stop();
+      voice.disconnect();
+    }
+    voices.clear();
+    announce(muted ? "Muted" : "Stopped");
+  };
+
+  const strike = async () => {
+    if (muted || pending || document.hidden || document.activeElement !== pad) {
+      return;
+    }
+    const request = new AbortController();
+    pending = request;
+    try {
+      for (const player of players) {
+        if (!player.paused) {
+          player.pause();
+        }
+      }
+      context ??= new AudioContext();
+      await context.resume();
+      if (request.signal.aborted) {
+        return;
+      }
+      if (!sample) {
+        announce("Loading…");
+        const response = await fetch(select.value, { signal: request.signal });
+        if (!response.ok) {
+          throw new Error("Preview unavailable");
+        }
+        const decoded = await context.decodeAudioData(await response.arrayBuffer());
+        if (request.signal.aborted) {
+          return;
+        }
+        sample = decoded;
+      }
+      if (voices.size >= maxVoices) {
+        const oldest = voices.values().next().value;
+        oldest.stop();
+        oldest.disconnect();
+        voices.delete(oldest);
+      }
+      const voice = context.createBufferSource();
+      voice.buffer = sample;
+      voice.connect(context.destination);
+      voice.onended = () => {
+        voices.delete(voice);
+        voice.disconnect();
+      };
+      // The prepared MP3 sequences start with about 140 ms of silence.
+      voice.start(0, 0.13, 0.16);
+      voices.add(voice);
+      announce("Ready");
+    } catch {
+      if (!request.signal.aborted) {
+        stop();
+        announce("Sound unavailable. Tap to retry.");
+      }
+    } finally {
+      if (pending === request) {
+        pending = null;
+      }
+    }
+  };
+
+  pad.addEventListener("focus", () => announce(muted ? "Muted" : "Ready"));
+  pad.addEventListener("click", () => {
+    pad.focus({ preventScroll: true });
+    void strike();
+  });
+  pad.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat) {
+      return;
+    }
+    if (event.key === "Escape") {
+      pad.blur();
+    } else if (event.key.length === 1 && event.key !== " ") {
+      void strike();
+    }
+  });
+  select.addEventListener("change", () => {
+    stop();
+    sample = null;
+  });
+  mute.addEventListener("click", () => {
+    muted = !muted;
+    mute.setAttribute("aria-pressed", String(muted));
+    stop();
+  });
+  demo.querySelector("#typing-stop").addEventListener("click", stop);
+  pad.addEventListener("blur", stop);
+  window.addEventListener("blur", stop);
+  window.addEventListener("pagehide", stop);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stop();
+    }
+  });
+  for (const player of players) {
+    player.addEventListener("play", stop);
+  }
+  demo.hidden = false;
 }
 
 const contributorWindow = document.querySelector(".contributor-window");
