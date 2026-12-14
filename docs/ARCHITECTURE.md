@@ -7,9 +7,41 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 `src/update/schedule.rs` is a pure, inactive foundation for future automatic
 discovery: a 15-second startup gate, daily success cadence, bounded exponential
 failure retries, server cooldowns and local request coalescing. Its caller supplies
-suspend-inclusive monotonic time. Persistence, cross-process coordination, default
-preferences and native notifications are follow-up work. Nothing currently calls
-the scheduler, so checks still require an explicit action.
+suspend-inclusive monotonic time. `src/update/coordination.rs` adds a worker-only
+cache/exclusion foundation. `src/config.rs` defines and serializes the persistent
+`updates.automatic` preference (default true). No native helper calls coordination automatically yet, so checks still
+require an explicit action. Native notification and shutdown integration follows
+separately and must update the privacy/security statements before enabling requests.
+
+The coordination lease holds OS-backed exclusion across a caller-owned bounded
+check, rechecks the live preference and actual current executable's installation
+route after acquiring ownership, and atomically publishes private, versioned
+metadata separately from playback configuration. Windows denies sharing on the
+persistent lock handle; Unix uses `flock`. Never unlink an owned lock to recover.
+Dropping or crashing releases exclusion; a prepublished retry reservation prevents
+automatic retry storms. A waiting manual caller reuses a completed result. Native
+callers still coalesce their own in-flight work and own the 15-second startup gate,
+network/subprocess deadline, cancellation, priority and confirmed worker shutdown.
+
+UTC deadlines bridge restarts and suspend. Each admission translates validated
+history into the scheduler's relative clock under exclusion. Backward wall-clock
+changes re-anchor automatic eligibility to one hour and preserve the remaining
+server cooldown; forward changes make a due check eligible once. The cache is
+stored at second resolution; absolute deadlines round up so server guidance is
+never shortened by discarding a fractional completion timestamp. The cache is
+bounded to 64 KiB/16 contexts without eviction. Corrupt/unknown metadata recovers
+checks with notifications suppressed rather than losing deduplication silently.
+Windows CLI and desktop executables in one bundle share context. In-place upgrades
+refresh the live installed version/route while retaining cadence and notice history.
+Store package families, validated Scoop app roots and Homebrew Cellar app roots
+stay stable across version directories. Other portable copies remain separate. Cached routes never
+authorize a handoff. Current-executable detection remains the authority.
+
+Newer-version notifications reserve submission before delivery and retain a
+per-context maximum version. A crash can lose a notification. Guarantees depend
+on retained metadata and describe at-most-once submission, never exactly-once
+visible delivery. Cached GitHub release availability does not prove availability
+in the Store or a package manager. This layer neither downloads nor installs.
 
 The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
 
