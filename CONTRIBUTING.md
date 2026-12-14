@@ -13,16 +13,11 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests
 
 ## Before starting
 
-Open an issue before changing any of these areas:
-
-- Public CLI commands or configuration keys
-- Sound-pack format
-- Input permissions
-- Audio engine or buffer policy
-- Platform support claims
-- Production dependencies
-
-Straightforward bug fixes, documentation corrections, and narrowly scoped tests can go directly to a pull request.
+Before implementing any change, including a small fix, documentation update or
+test, find the issue that covers it. Reuse the existing issue when the scope
+matches. If none does, open a focused issue first. Follow the issue's claim and
+assignment instructions, coordinate planned or reserved work there, and link the
+issue in your pull request.
 
 All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging. The generated-avatar job below is a narrowly scoped automation exception, still subject to branch protection.
 
