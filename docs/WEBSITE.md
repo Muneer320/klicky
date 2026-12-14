@@ -16,7 +16,7 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 | [Archive builder](../scripts/build-apt-repository.py) | Signed archive, pages, media and install/remove endpoints |
 | [Browser checker](../scripts/check-website.py) | Local preview, responsive checks, axe audit and screenshots |
 
-There is no frontend framework, remote font service, account, analytics or global keyboard listener. The small script is progressive enhancement: commands remain visible and native audio/disclosures work without JavaScript. Audio never autoplays. The mascot's greeting is finite, with all animation disabled under reduced motion.
+There is no frontend framework, remote font service, account, analytics or global keyboard listener. The small script is progressive enhancement: commands remain visible and native audio/disclosures work without JavaScript. Audio never autoplays. The typing pad handles printable keys only on its focused button. Tap, Enter and Space activate that same button. It decodes a selected preview locally and caps playback at three short voices. Blur, Escape, Stop, Mute, page hiding and ordinary media playback cancel the pad, including pending audio. The mascot's greeting is finite, with all animation disabled under reduced motion.
 
 Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and `FINGERPRINT`. The builder escapes dynamic metadata. Preserve relative links to `klicky.sources`, both signing-key formats and `dists/stable/InRelease`; the site must work at `/` and `/klicky/`.
 

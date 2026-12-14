@@ -617,9 +617,31 @@
               </div>
             </details>
           </div>
+          <section class="typing-demo" aria-labelledby="typing-title" hidden>
+            <div>
+              <h3 id="typing-title">Try a few keystrokes</h3>
+              <p id="typing-help">
+                Focus the pad and type, or tap it to play a sample. Tab away or
+                press Escape to stop. Nothing you type is saved or sent.
+              </p>
+              <label for="typing-pack">Preview sound</label>
+              <select id="typing-pack"></select>
+            </div>
+            <div>
+              <button type="button" id="typing-pad" aria-describedby="typing-help">
+                Tap or type here
+              </button>
+              <div class="typing-controls">
+                <button type="button" id="typing-stop">Stop</button>
+                <button type="button" id="typing-mute" aria-pressed="false">Mute</button>
+                <span id="typing-state" role="status">Stopped</span>
+              </div>
+            </div>
+          </section>
           <p class="section-note">
-            These are short rendered sample sequences, not a live typing or
-            latency demonstration. Audio plays only when you press Play.
+            The Play buttons start prerecorded sequences, not a live typing or
+            latency demonstration. When available, the focused typing pad plays
+            a short sample per keystroke.
             <a href="guide.html#sound-packs">Make your own pack →</a>
           </p>
         </div>

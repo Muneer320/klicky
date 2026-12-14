@@ -1,4 +1,4 @@
-// Progressive enhancement only. No analytics or storage; keyboard handling stays on tabs.
+// Progressive enhancement only. No analytics or storage; keyboard handling stays on focused controls.
 const platform = navigator.userAgentData?.platform || navigator.platform;
 const unsupportedOS =
   /Android|iPhone|iPad|iPod|CrOS/i.test(navigator.userAgent) ||
@@ -163,6 +163,155 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 }
 const previews = [...document.querySelectorAll("audio")];
 const players = [...document.querySelectorAll("audio, video")];
+// Only the focused button hears typing. Its native click also covers touch,
+// assistive technology, Enter and Space without capturing text in an input.
+const demo = document.querySelector(".typing-demo");
+if (demo && previews.length && window.AudioContext) {
+  const pad = demo.querySelector("#typing-pad");
+  const select = demo.querySelector("#typing-pack");
+  const mute = demo.querySelector("#typing-mute");
+  const state = demo.querySelector("#typing-state");
+  for (const preview of previews) {
+    const label = document.getElementById(preview.getAttribute("aria-labelledby"));
+    select.add(new Option(label.textContent.trim(), preview.src));
+  }
+
+  const voices = new Set();
+  const maxVoices = 3;
+  let context;
+  let sample;
+  let pending;
+  let muted = false;
+
+  const announce = (message) => {
+    if (state.textContent !== message) {
+      state.textContent = message;
+    }
+  };
+  const stop = () => {
+    pending?.controller.abort();
+    pending = null;
+    for (const voice of voices) {
+      voice.stop();
+      voice.disconnect();
+    }
+    voices.clear();
+    announce(muted ? "Muted" : "Stopped");
+  };
+
+  const playVoice = (when) => {
+    if (voices.size >= maxVoices) {
+      const oldest = voices.values().next().value;
+      oldest.stop();
+      oldest.disconnect();
+      voices.delete(oldest);
+    }
+    const voice = context.createBufferSource();
+    voice.buffer = sample;
+    voice.connect(context.destination);
+    voice.onended = () => {
+      voices.delete(voice);
+      voice.disconnect();
+    };
+    // The prepared MP3 sequences start with about 140 ms of silence.
+    voice.start(when, 0.13, 0.16);
+    voices.add(voice);
+  };
+
+  const strike = async () => {
+    if (muted || document.hidden || document.activeElement !== pad) {
+      return;
+    }
+    // Keep only a bounded count during resume or decode, never the keys.
+    if (pending) {
+      pending.count = Math.min(maxVoices, pending.count + 1);
+      return;
+    }
+    const controller = new AbortController();
+    const request = { controller, count: 1 };
+    pending = request;
+    try {
+      for (const player of players) {
+        if (!player.paused) {
+          player.pause();
+        }
+      }
+      context ??= new AudioContext();
+      await context.resume();
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (!sample) {
+        announce("Loading…");
+        const response = await fetch(select.value, { signal: controller.signal });
+        if (!response.ok) {
+          throw new Error("Preview unavailable");
+        }
+        const decoded = await context.decodeAudioData(await response.arrayBuffer());
+        if (controller.signal.aborted) {
+          return;
+        }
+        sample = decoded;
+      }
+      const first = context.currentTime;
+      for (let index = 0; index < request.count; index++) {
+        playVoice(first + index * 0.045);
+      }
+      announce("Ready");
+    } catch {
+      if (!controller.signal.aborted) {
+        stop();
+        announce("Sound unavailable. Tap to retry.");
+      }
+    } finally {
+      if (pending === request) {
+        pending = null;
+      }
+    }
+  };
+
+  pad.addEventListener("focus", () => announce(muted ? "Muted" : "Ready"));
+  pad.addEventListener("click", () => {
+    pad.focus({ preventScroll: true });
+    void strike();
+  });
+  pad.addEventListener("keydown", (event) => {
+    const altGraph = event.getModifierState("AltGraph");
+    const option = /Mac/i.test(platform) && event.altKey && !event.ctrlKey;
+    const shortcut = !altGraph && !option && (event.ctrlKey || event.altKey);
+    if (shortcut || event.metaKey || event.isComposing || event.repeat) {
+      return;
+    }
+    if (event.key === "Escape") {
+      pad.blur();
+    } else if (event.key.length === 1 && event.key !== " ") {
+      void strike();
+    }
+  });
+  select.addEventListener("change", () => {
+    stop();
+    sample = null;
+  });
+  mute.addEventListener("click", () => {
+    muted = !muted;
+    mute.setAttribute("aria-pressed", String(muted));
+    stop();
+  });
+  demo.querySelector("#typing-stop").addEventListener("click", stop);
+  pad.addEventListener("blur", stop);
+  window.addEventListener("blur", stop);
+  window.addEventListener("pagehide", stop);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stop();
+    }
+  });
+  for (const player of players) {
+    player.addEventListener("play", stop);
+  }
+  demo.hidden = false;
+}
+
 const soundRoom = document.getElementById("sounds");
 const reflectPlayback = () =>
   soundRoom?.classList.toggle(
