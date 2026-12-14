@@ -648,7 +648,7 @@ audio {
   margin-bottom: 14px;
   color-scheme: dark;
 }
-.preview-link {
+.night .preview-link {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
