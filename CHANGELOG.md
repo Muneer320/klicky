@@ -8,6 +8,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add inactive update coordination with private bounded metadata, OS-backed exclusion, crash retry reservations, notification deduplication and a persistent automatic-discovery opt-out; native activation follows separately ([#358](https://github.com/Muneer320/klicky/issues/358)).
+
+- Integrate independent quiet reasons into both engine owners with voice/input fencing and dedicated typed IPC, preserving manual Pause status and installer state; CLI snooze and detector controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
+
+- Add an inactive update-discovery scheduler with daily success cadence, retry backoff, server cooldowns and local request coalescing; automatic checks are not enabled yet ([#358](https://github.com/Muneer320/klicky/issues/358)).
+
+- Add an inactive shared quiet-state foundation with independent manual Pause, session snooze and microphone reasons; engine and user controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
+
+- Add an optional Qt Home window for confirmed playback and output status, Pause, Resume, and volume ([#293](https://github.com/Muneer320/klicky/issues/293)).
 - Add progressive pack-name and switch-type filters to the website sound room, with an announced result count and empty state ([#386](https://github.com/Muneer320/klicky/issues/386)).
 
 - Summarize local Windows login trials by startup route and load, including polling uncertainty and missing observations ([#62](https://github.com/Muneer320/klicky/issues/62)).
@@ -21,6 +30,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Clarify separate removal of the optional Linux tray and fix the Windows sound-pack help link ([#421](https://github.com/Muneer320/klicky/issues/421)).
+
+- Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
+
 - Keep the website install hint in sync with the selected operating system, including direct links ([#370](https://github.com/Muneer320/klicky/issues/370)).
 
 - Name the command in website copy feedback and announce repeated copies without moving focus ([#364](https://github.com/Muneer320/klicky/issues/364)).
@@ -28,6 +41,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
 
 - Include the affected sound pack directory in Unix pack-listing errors while preserving the original filesystem error ([#365](https://github.com/Muneer320/klicky/issues/365)).
+
+- Escape Windows output-device, active-output and output-error menu labels exactly once in the tray menu, so ampersands in device names render literally once instead of twice ([#419](https://github.com/Muneer320/klicky/issues/419)).
 
 ### Changed
 

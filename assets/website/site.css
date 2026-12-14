@@ -687,6 +687,22 @@ details > p:last-child {
   margin-bottom: 12px;
   font-size: 0.72rem;
 }
+.listen-command {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.listen-command code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.listen-command .copy {
+  position: static;
+  flex: none;
+}
 audio {
   display: block;
   width: 100%;
@@ -1550,4 +1566,3 @@ audio {
   white-space: nowrap;
   border: 0;
 }
-

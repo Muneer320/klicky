@@ -23,6 +23,7 @@ mod media_keys;
 mod native_sink;
 mod playback;
 mod player;
+pub mod quiet;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod service;
 mod soundpack;
@@ -37,7 +38,7 @@ pub mod windows;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use cli::run as run_cli;
-pub use config::Config;
+pub use config::{Config, UpdatePreferences};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use engine::run as run_engine;
 pub use listener::{KeyEvent, KeySender};

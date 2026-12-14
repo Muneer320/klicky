@@ -211,7 +211,7 @@ curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-These stop Klicky and remove its installed desktop controls. Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
+These stop Klicky and remove the engine and its bundled desktop controls. If you installed the optional source-built Linux tray, [remove it separately](docs/LINUX_TRAY.md#login-startup-upgrade-and-removal). Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
 
 Installed with Homebrew or Scoop? Use [package-manager removal](docs/INSTALLATION.md#package-manager-removal) instead. Portable Windows copies have [separate removal steps](docs/INSTALLATION.md#uninstall).
 
@@ -253,6 +253,10 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
 <a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
 <a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
+<a href="https://github.com/zgy"><img src="https://github.com/zgy.png?size=96" width="48" height="48" alt="zgy" title="zgy"></a><br>
+<a href="https://github.com/ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="48" height="48" alt="ethereal19" title="ethereal19"></a>
+<a href="https://github.com/polu1907"><img src="https://github.com/polu1907.png?size=96" width="48" height="48" alt="polu1907" title="polu1907"></a>
+<a href="https://github.com/flaviomartil"><img src="https://github.com/flaviomartil.png?size=96" width="48" height="48" alt="flaviomartil" title="flaviomartil"></a>
 <!-- /contributor-avatars -->
 </p>
 
