@@ -19,9 +19,11 @@ all project documentation for every task.
 - Start with the relevant symbols, callers and existing tests. Prefer the simplest
   complete fix; avoid speculative abstractions, unrelated cleanup and tests that
   merely repeat the implementation. Reuse regression coverage when it already fits.
-- Search existing issues/PRs before proposing work. Agree scopes for planned or
-  reserved work; straightforward fixes/docs/tests can go directly to a PR as
-  CONTRIBUTING describes. Leave unrelated failures noted instead of expanding scope.
+- Before implementing any change, find the matching issue or open a focused one
+  if none covers it. Follow the issue's claim and assignment instructions in
+  line with [the contribution workflow](CONTRIBUTING.md#before-starting).
+  Coordinate planned or reserved work on the issue and link it in the PR.
+  Record unrelated failures separately.
 
 ## Find the owning component
 
