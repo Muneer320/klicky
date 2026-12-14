@@ -116,6 +116,34 @@ Linux distribution packages can install shared packs under `/usr/share/klicky/so
 
 On macOS, user packs go in `~/Library/Application Support/klicky/sounds`. Windows standalone/Scoop copies use `%LOCALAPPDATA%\Klicky\sounds`; new Microsoft Store data uses the [package-private sounds folder](WINDOWS.md#files-and-custom-sounds). Back up Store custom packs before Reset or uninstall. Bundled packs stay in `sounds` beside the executable. Windows user packs override bundled names using Windows ordinal comparison. Windows validates pack names, bounds discovery/preparation and rejects malformed or incomplete OGG containers; see the [Windows guide](WINDOWS.md). Use the tray or CLI for live changes instead of editing active configuration.
 
+### Generate a pack from a slice table
+
+The optional [authoring tool](../tools/build_sound_pack.py) copies an existing
+Vorbis OGG and converts explicit slice rows into `config.json`. It needs Python
+3, FFmpeg's `ffprobe`, and a Klicky executable that provides `validate-pack`
+(for example, Windows v0.9.0). Write a UTF-8 CSV like this in `slices.csv`:
+
+```csv
+key,start_ms,duration_ms
+KeyA,0,120
+Space,120,160
+Return,280,150
+```
+
+Use [supported key names](#supported-key-names) and whole milliseconds. Each
+key may appear once, and the full range must fit within the recording. From the
+repository root, run:
+
+```text
+python tools/build_sound_pack.py recording.ogg slices.csv my-pack
+```
+
+If the executables are outside PATH, pass `--klicky PATH` and
+`--ffprobe PATH`. The tool leaves the source OGG intact, checks the generated
+pack with Klicky, and refuses an existing destination. Install the resulting
+folder with the steps under [Directory layout](#directory-layout). To remove an
+installed copy, use [Remove a custom pack](#remove-a-custom-pack).
+
 ## Configuration format
 
 ```json
