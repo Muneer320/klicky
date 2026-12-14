@@ -24,6 +24,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [zgy](https://github.com/zgy) | Percent-encoded local link handling in the documentation checker | [retained contribution](https://github.com/Muneer320/klicky/commit/c6cebb5d6960b8318da8b20fb8e4f1fbb76e2778) |
 | [ethereal19](https://github.com/ethereal19) | Website copy buttons and no-JavaScript testing | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aethereal19) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=ethereal19) |
 | [polu1907](https://github.com/polu1907) | Website sound-pack copy commands and review fixes | [Commits](https://github.com/Muneer320/klicky/commits/master/?author=polu1907) |
+| [flaviomartil](https://github.com/flaviomartil) | Windows tray menu label escaping and regression tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aflaviomartil) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=flaviomartil) |
 
 ## Join the contributors
 

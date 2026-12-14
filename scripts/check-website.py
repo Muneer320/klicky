@@ -61,6 +61,7 @@ def main():
         site = Path(directory)
         apt.copy_site_assets(site)
         (site / "index.html").write_bytes(PAGE)
+        apt.version_site_assets(site)
         check_site(site)
 
 
@@ -93,6 +94,11 @@ def check_site(site: Path):
                     for filename in ("", "guide.html", "privacy.html", "404.html"):
                         response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
                         assert response is not None and response.status == 200, filename
+                        assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
+                        assert link_page.evaluate("document.styleSheets[0].cssRules.length > 0"), filename
+                        if not filename:
+                            link_page.locator(".hero-art").evaluate("img => img.decode()")
+                            assert link_page.locator(".hero-art").evaluate("img => img.naturalWidth > 0")
                         for link in link_page.locator("a[href]").all():
                             href = link.get_attribute("href")
                             parsed = urlsplit(href)
@@ -119,7 +125,7 @@ def check_site(site: Path):
                     assert page.title() == "Klicky | Free Keyboard Sounds for Windows, macOS & Linux"
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     assert page.locator("h1").count() == 1
-                    assert page.locator('script[src="assets/site.js"]').count() == 1
+                    assert page.locator('script[src^="assets/site.js?v="]').count() == 1
                     assert "{{" not in page.content()
                     for link in page.locator('a[href^="#"]').all():
                         assert page.locator(link.get_attribute("href")).count() == 1
