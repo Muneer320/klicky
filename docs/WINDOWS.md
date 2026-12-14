@@ -69,13 +69,14 @@ The installer rechecks the user PATH before writing or deleting it. If the text,
 ### Optional Pause and Resume keyboard shortcuts
 
 With Klicky running, Windows shortcuts can send the same `pause` and `resume`
-commands as the [CLI](CLI.md). First find the full path to `klicky.exe`:
+commands as the [CLI](CLI.md). A console window may briefly appear when you
+trigger either shortcut. First find the full path to `klicky.exe`:
 
 | Installation | Where to find the executable |
 | --- | --- |
 | Standalone installer | Open `%LOCALAPPDATA%\Programs\Klicky` in File Explorer. |
 | Portable ZIP | Use `klicky.exe` from the folder where you extracted the ZIP. |
-| Scoop | Run `(Get-Command klicky.exe -CommandType Application).Source` in PowerShell. Use the Scoop shim path if multiple installs are listed. |
+| Scoop | Run `(Get-Command klicky.exe -CommandType Application -All).Source` in PowerShell. Use the Scoop shim path if multiple installs are listed. |
 | Microsoft Store | Run the same command and use the enabled alias under `%LOCALAPPDATA%\Microsoft\WindowsApps`. If it is missing, look for Klicky under **Settings → Apps → Advanced app settings → App execution aliases**. |
 
 1. On your desktop, right-click and choose **New → Shortcut**. In the location
