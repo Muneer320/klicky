@@ -189,7 +189,7 @@ if (demo && previews.length && window.AudioContext) {
     }
   };
   const stop = () => {
-    pending?.abort();
+    pending?.controller.abort();
     pending = null;
     for (const voice of voices) {
       voice.stop();
@@ -199,11 +199,36 @@ if (demo && previews.length && window.AudioContext) {
     announce(muted ? "Muted" : "Stopped");
   };
 
+  const playVoice = (when) => {
+    if (voices.size >= maxVoices) {
+      const oldest = voices.values().next().value;
+      oldest.stop();
+      oldest.disconnect();
+      voices.delete(oldest);
+    }
+    const voice = context.createBufferSource();
+    voice.buffer = sample;
+    voice.connect(context.destination);
+    voice.onended = () => {
+      voices.delete(voice);
+      voice.disconnect();
+    };
+    // The prepared MP3 sequences start with about 140 ms of silence.
+    voice.start(when, 0.13, 0.16);
+    voices.add(voice);
+  };
+
   const strike = async () => {
-    if (muted || pending || document.hidden || document.activeElement !== pad) {
+    if (muted || document.hidden || document.activeElement !== pad) {
       return;
     }
-    const request = new AbortController();
+    // Keep only a bounded count during resume or decode, never the keys.
+    if (pending) {
+      pending.count = Math.min(maxVoices, pending.count + 1);
+      return;
+    }
+    const controller = new AbortController();
+    const request = { controller, count: 1 };
     pending = request;
     try {
       for (const player of players) {
@@ -213,40 +238,28 @@ if (demo && previews.length && window.AudioContext) {
       }
       context ??= new AudioContext();
       await context.resume();
-      if (request.signal.aborted) {
+      if (controller.signal.aborted) {
         return;
       }
       if (!sample) {
         announce("Loading…");
-        const response = await fetch(select.value, { signal: request.signal });
+        const response = await fetch(select.value, { signal: controller.signal });
         if (!response.ok) {
           throw new Error("Preview unavailable");
         }
         const decoded = await context.decodeAudioData(await response.arrayBuffer());
-        if (request.signal.aborted) {
+        if (controller.signal.aborted) {
           return;
         }
         sample = decoded;
       }
-      if (voices.size >= maxVoices) {
-        const oldest = voices.values().next().value;
-        oldest.stop();
-        oldest.disconnect();
-        voices.delete(oldest);
+      const first = context.currentTime;
+      for (let index = 0; index < request.count; index++) {
+        playVoice(first + index * 0.045);
       }
-      const voice = context.createBufferSource();
-      voice.buffer = sample;
-      voice.connect(context.destination);
-      voice.onended = () => {
-        voices.delete(voice);
-        voice.disconnect();
-      };
-      // The prepared MP3 sequences start with about 140 ms of silence.
-      voice.start(0, 0.13, 0.16);
-      voices.add(voice);
       announce("Ready");
     } catch {
-      if (!request.signal.aborted) {
+      if (!controller.signal.aborted) {
         stop();
         announce("Sound unavailable. Tap to retry.");
       }
@@ -263,7 +276,10 @@ if (demo && previews.length && window.AudioContext) {
     void strike();
   });
   pad.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat) {
+    const altGraph = event.getModifierState("AltGraph");
+    const option = /Mac/i.test(platform) && event.altKey && !event.ctrlKey;
+    const shortcut = !altGraph && !option && (event.ctrlKey || event.altKey);
+    if (shortcut || event.metaKey || event.isComposing || event.repeat) {
       return;
     }
     if (event.key === "Escape") {

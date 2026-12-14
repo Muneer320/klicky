@@ -65,10 +65,20 @@ def main():
         check_site(site)
 
 
-def check_typing_pad(browser, url, output):
+def monitor_errors(page, errors):
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda message: errors.append(message.text)
+            if message.type == "error" else None)
+
+
+def check_typing_pad(browser, url, output, errors):
     page = browser.new_page(has_touch=True, reduced_motion="reduce")
+    monitor_errors(page, errors)
     page.add_init_script("""
         window.starts = 0;
+        window.stops = 0;
+        // Simulate a Mac layout for Option without requiring Apple hardware.
+        Object.defineProperty(navigator, "userAgentData", {value: {platform: "macOS"}});
         window.activeVoices = new Set();
         const original = AudioContext.prototype.createBufferSource;
         AudioContext.prototype.createBufferSource = function () {
@@ -78,9 +88,15 @@ def check_typing_pad(browser, url, output):
             voice.start = (...args) => {
                 window.starts++;
                 window.activeVoices.add(voice);
-                start(...args);
+                if (window.starts === 1) {
+                    // Hold the first voice until blur explicitly stops it.
+                    voice.loop = true;
+                    start();
+                } else {
+                    start(...args);
+                }
             };
-            voice.stop = () => { window.activeVoices.delete(voice); stop(); };
+            voice.stop = () => { window.stops++; window.activeVoices.delete(voice); stop(); };
             voice.addEventListener("ended", () => window.activeVoices.delete(voice));
             return voice;
         };
@@ -101,7 +117,9 @@ def check_typing_pad(browser, url, output):
         demo.screenshot(path=str(output / f"typing-focused-{width}.png"))
         page.keyboard.press("x")
         page.wait_for_function("starts === 1")
+        assert page.evaluate("stops === 0 && activeVoices.size === 1")
         page.keyboard.press("Tab")
+        assert page.evaluate("stops === 1")
         assert state.inner_text() == "Stopped"
         assert page.evaluate("activeVoices.size") == 0
         demo.screenshot(path=str(output / f"typing-stopped-{width}.png"))
@@ -144,6 +162,35 @@ def check_typing_pad(browser, url, output):
     page.wait_for_function("document.querySelector('#typing-state').textContent.includes('unavailable')")
     pad.click()
     page.wait_for_function("document.querySelector('#typing-state').textContent === 'Ready'")
+    # Hold decode while a burst of printable keys arrives, including AltGr
+    # and Option. Shortcuts must leave the count unchanged.
+    page.locator("#typing-pack").select_option(index=2)
+    page.evaluate("""() => {
+        const decode = AudioContext.prototype.decodeAudioData;
+        window.beforeLoad = starts;
+        AudioContext.prototype.decodeAudioData = async function (bytes) {
+            AudioContext.prototype.decodeAudioData = decode;
+            const buffer = await decode.call(this, bytes);
+            return new Promise(resolve => { window.finishDecode = () => resolve(buffer); });
+        };
+    }""")
+    pad.press("x")
+    page.wait_for_function("typeof finishDecode === 'function'")
+    pad.evaluate("""el => {
+        el.dispatchEvent(new KeyboardEvent("keydown", {
+            key: "@", ctrlKey: true, altKey: true, modifierAltGraph: true
+        }));
+        el.dispatchEvent(new KeyboardEvent("keydown", {key: "ø", altKey: true}));
+        finishDecode();
+    }""")
+    page.wait_for_function("starts === beforeLoad + 3")
+    pad.evaluate("""async el => {
+        for (const modifiers of [{ctrlKey: true}, {metaKey: true}, {ctrlKey: true, altKey: true}]) {
+            el.dispatchEvent(new KeyboardEvent("keydown", {key: "k", ...modifiers}));
+        }
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }""")
+    assert page.evaluate("starts === beforeLoad + 3")
     # A slow resume must not let a key sound escape after the pad loses focus.
     page.evaluate("""() => {
         const resume = AudioContext.prototype.resume;
@@ -156,6 +203,7 @@ def check_typing_pad(browser, url, output):
         });
     }""")
     pad.press("x")
+    pad.press("y")
     page.keyboard.press("Tab")
     page.evaluate("resumeLater()")
     assert page.evaluate("starts === beforeBlur && activeVoices.size === 0")
@@ -212,9 +260,7 @@ def check_site(site: Path):
             finally:
                 link_context.close()
             errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on("console", lambda message: errors.append(message.text)
-                    if message.type == "error" else None)
+            monitor_errors(page, errors)
             url = f"http://127.0.0.1:{server.server_port}/klicky/"
             for theme in ["light", "dark"]:
                 page.emulate_media(color_scheme=theme, reduced_motion="reduce")
@@ -266,7 +312,7 @@ def check_site(site: Path):
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
                     print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
-            check_typing_pad(browser, url, output)
+            check_typing_pad(browser, url, output, errors)
             sound_commands = [
                 "klicky switch cherrymx-black-pbt",
                 "klicky switch cherrymx-black-abs",
