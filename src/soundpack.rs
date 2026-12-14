@@ -254,6 +254,87 @@ fn decode_ogg_cancellable(path: &Path, cancelled: &impl Fn() -> bool) -> Result<
     decode(source, cancelled, None)
 }
 
+// Symphonia 0.5 stores the 30-byte Vorbis identification header immediately
+// before the setup packet. Walk its codebooks without allocating their tables.
+fn check_vorbis_setup(headers: &[u8]) -> Result<()> {
+    use symphonia::core::io::{BitReaderRtl, ReadBitsRtl};
+
+    let setup = headers
+        .get(30..)
+        .and_then(|data| data.strip_prefix(b"\x05vorbis"))
+        .context("missing Vorbis setup header")?;
+    let mut bits = BitReaderRtl::new(setup);
+    let mut entries_left = 1_u32 << 20;
+    let mut values_left = 8_u32 << 20;
+    let count = bits.read_bits_leq32(8)? + 1;
+    for _ in 0..count {
+        anyhow::ensure!(
+            bits.read_bits_leq32(24)? == 0x564342,
+            "invalid Vorbis codebook"
+        );
+        let dimensions = bits.read_bits_leq32(16)?;
+        let entries = bits.read_bits_leq32(24)?;
+        anyhow::ensure!(dimensions > 0 && entries > 0, "empty Vorbis codebook");
+        entries_left = entries_left
+            .checked_sub(entries)
+            .context("Vorbis codebook entry limit exceeded")?;
+
+        if bits.read_bool()? {
+            // Ordered lengths encode one run per codeword length.
+            let mut remaining = entries;
+            let first = bits.read_bits_leq32(5)? + 1;
+            for _ in first..=32 {
+                let run = bits.read_bits_leq32(remaining.ilog2() + 1)?;
+                remaining = remaining
+                    .checked_sub(run)
+                    .context("invalid Vorbis codeword run")?;
+                if remaining == 0 {
+                    break;
+                }
+            }
+            anyhow::ensure!(remaining == 0, "invalid Vorbis codeword lengths");
+        } else if bits.read_bool()? {
+            for _ in 0..entries {
+                if bits.read_bool()? {
+                    bits.ignore_bits(5)?;
+                }
+            }
+        } else {
+            bits.ignore_bits(entries * 5)?;
+        }
+
+        let lookup = bits.read_bits_leq32(4)?;
+        if lookup == 0 {
+            continue;
+        }
+        anyhow::ensure!(lookup <= 2, "invalid Vorbis lookup type");
+        // Both lookup types expand to one f32 per entry per dimension.
+        let values = entries
+            .checked_mul(dimensions)
+            .context("Vorbis lookup size overflow")?;
+        values_left = values_left
+            .checked_sub(values)
+            .context("Vorbis lookup limit exceeded")?;
+        bits.ignore_bits(64)?;
+        let width = bits.read_bits_leq32(4)? + 1;
+        bits.ignore_bits(1)?;
+        let packed = if lookup == 1 {
+            // Match Symphonia's lookup1_values and check its integer power assertions.
+            let n = (entries as f32).powf(1.0 / dimensions as f32).floor() as u32;
+            anyhow::ensure!(
+                n.checked_pow(dimensions).is_some_and(|v| v <= entries)
+                    && (n + 1).checked_pow(dimensions).is_some_and(|v| v > entries),
+                "invalid Vorbis lookup dimensions"
+            );
+            n
+        } else {
+            values
+        };
+        bits.ignore_bits(packed * width)?;
+    }
+    Ok(())
+}
+
 fn decode(
     source: MediaSourceStream,
     cancelled: &impl Fn() -> bool,
@@ -278,6 +359,15 @@ fn decode(
         .channels
         .map(|c| c.count() as u16)
         .context("no channels")?;
+
+    if decoded_limit.is_some() && codec_params.codec == symphonia::core::codecs::CODEC_TYPE_VORBIS {
+        check_vorbis_setup(
+            codec_params
+                .extra_data
+                .as_deref()
+                .context("missing Vorbis headers")?,
+        )?;
+    }
 
     let mut decoder =
         symphonia::default::get_codecs().make(&codec_params, &DecoderOptions::default())?;
@@ -313,6 +403,45 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::{fs, io};
+
+    #[test]
+    fn validation_bounds_vorbis_codebooks_before_decoding() {
+        let mut headers = vec![0; 30];
+        headers.extend_from_slice(b"\x05vorbis\x00BCV");
+        headers.extend_from_slice(&1_u16.to_le_bytes());
+        headers.extend_from_slice(&((1_u32 << 20) + 1).to_le_bytes()[..3]);
+        assert!(check_vorbis_setup(&headers)
+            .unwrap_err()
+            .to_string()
+            .contains("entry limit"));
+
+        headers.truncate(41);
+        headers.extend_from_slice(&8193_u16.to_le_bytes());
+        headers.extend_from_slice(&1024_u32.to_le_bytes()[..3]);
+        // Dense, unordered lengths followed by a type 1 lookup.
+        headers.extend_from_slice(&[0; 640]);
+        headers.push(4);
+        assert!(check_vorbis_setup(&headers)
+            .unwrap_err()
+            .to_string()
+            .contains("lookup limit"));
+        headers.pop();
+        assert!(check_vorbis_setup(&headers).is_err());
+    }
+
+    #[test]
+    fn bundled_vorbis_headers_fit_validation_budget() -> Result<()> {
+        for entry in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds"))? {
+            let path = entry?.path().join("sound.ogg");
+            if path.is_file() {
+                let source =
+                    MediaSourceStream::new(Box::new(File::open(&path)?), Default::default());
+                decode(source, &|| false, Some(128 * 1024 * 1024))
+                    .with_context(|| format!("validate {}", path.display()))?;
+            }
+        }
+        Ok(())
+    }
 
     struct PackFixture(PathBuf);
 

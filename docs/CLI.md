@@ -196,7 +196,10 @@ handler can run before the validator detects the change.
 
 The check preserves the Unix loader's [format and slice rules](SOUND_PACKS.md#range-validation-and-platform-limits).
 Its offline budget is 1 MiB for JSON, 32 MiB for encoded audio, and 256 MiB each
-for decoded and prepared 16-bit samples. Both input files must be regular files rather than symbolic links. On Linux the
+for decoded and prepared 16-bit samples. Before decoder initialization, the
+validator limits Vorbis codebooks to a combined 1,048,576 entries and
+8,388,608 expanded lookup values (32 MiB of floats).
+Both input files must be regular files rather than symbolic links. On Linux the
 validator uses `/proc/self/fd` to read the file it checked.
 These limits apply to this command. See [Windows-only controls](#windows-only-controls)
 for the released Windows validator and its stricter format checks.
