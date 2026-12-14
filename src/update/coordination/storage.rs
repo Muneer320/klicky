@@ -124,16 +124,38 @@ pub(super) fn lock(path: &Path, deadline: Instant) -> Result<Option<Lock>> {
         std::thread::sleep(
             Duration::from_millis(10).min(deadline.saturating_duration_since(Instant::now())),
         );
+        if Instant::now() >= deadline {
+            return Ok(None);
+        }
     }
 }
 
 pub(super) fn read(path: &Path) -> Result<Option<Vec<u8>>> {
+    // Publication can unlink the old inode between open and metadata. Reopen
+    // that snapshot, while retaining strict single-link checks for live files.
+    for _ in 0..4 {
+        if let Some(bytes) = read_snapshot(path)? {
+            return Ok(bytes);
+        }
+    }
+    anyhow::bail!("update cache changed repeatedly while reading")
+}
+
+fn read_snapshot(path: &Path) -> Result<Option<Option<Vec<u8>>>> {
     let file = match options().read(true).open(path) {
         Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Some(None)),
         Err(error) => return Err(error.into()),
     };
-    checked(&file.metadata()?, false)?;
+    let metadata = file.metadata()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.nlink() == 0 {
+            return Ok(None);
+        }
+    }
+    checked(&metadata, false)?;
     let mut bytes = Vec::new();
     file.take((LIMIT + 1) as u64).read_to_end(&mut bytes)?;
     if bytes.len() > LIMIT {
@@ -143,7 +165,7 @@ pub(super) fn read(path: &Path) -> Result<Option<Vec<u8>>> {
         )
         .into());
     }
-    Ok(Some(bytes))
+    Ok(Some(Some(bytes)))
 }
 
 struct Temporary(PathBuf);
@@ -207,12 +229,16 @@ pub(super) fn publish(
     }
     #[cfg(unix)]
     {
+        // Fail before replacement if the directory cannot be opened for sync.
+        let parent = File::open(directory)?;
         ensure!(
             Instant::now() < deadline,
             "update cache publication expired"
         );
         fs::rename(&temporary.0, path).context("publish update cache")?;
-        File::open(directory)?.sync_all()?;
+        parent
+            .sync_all()
+            .context("update cache replacement is visible but durability is unconfirmed")?;
     }
     Ok(())
 }

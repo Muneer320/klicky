@@ -106,7 +106,16 @@ fn success(lease: Lease, now: u64, latest: &str) {
 fn persisted_cadence_opt_out_manual_refresh_and_rate_limits() {
     let fixture = Fixture::new();
     assert!(matches!(
-        fixture.begin(100, Trigger::Automatic, false),
+        fixture
+            .store
+            .begin_with(
+                Trigger::Automatic,
+                deadline(),
+                || Ok(false),
+                || anyhow::bail!("opt-out probed installation"),
+                || panic!("opt-out read clock"),
+            )
+            .unwrap(),
         Admission::Deferred(Decision::Disabled)
     ));
     // A malformed configuration must not disable an explicit manual check.
@@ -447,7 +456,7 @@ fn exclusion_survives_process_crash() {
 }
 
 #[test]
-fn failed_publication_keeps_old_cache_and_releases_exclusion() {
+fn pre_publication_failures_keep_old_cache_and_release_exclusion() {
     let fixture = Fixture::new();
     success(
         started(fixture.begin(100, Trigger::Manual, true)),
@@ -472,6 +481,20 @@ fn failed_publication_keeps_old_cache_and_releases_exclusion() {
     .is_err());
     assert_eq!(fs::read(fixture.store.path()).unwrap(), before);
     assert_eq!(fs::read_dir(&fixture.store.directory).unwrap().count(), 2);
+    #[cfg(unix)]
+    if unsafe { libc::geteuid() } != 0 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fixture.store.directory, fs::Permissions::from_mode(0o300)).unwrap();
+        let result = storage::publish(
+            &fixture.store.directory,
+            &fixture.store.path(),
+            b"replacement",
+            deadline(),
+        );
+        fs::set_permissions(&fixture.store.directory, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(result.is_err());
+        assert_eq!(fs::read(fixture.store.path()).unwrap(), before);
+    }
     let pending = fixture.store.directory.join("metadata-v1.pending");
     let mut open = fs::OpenOptions::new();
     open.write(true).create_new(true);

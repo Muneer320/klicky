@@ -396,14 +396,14 @@ impl Store {
     ) -> Result<Admission> {
         let (observed, lock) = ownership;
         // Every eligibility/context decision below happens after OS ownership.
-        let installation = installation()?;
-        installation.validate()?;
-        let timestamp = now();
-        let now = wall_seconds(timestamp)?;
         let enabled = trigger == Trigger::Manual || automatic_enabled()?;
         if !enabled {
             return Ok(Admission::Deferred(Decision::Disabled));
         }
+        let installation = installation()?;
+        installation.validate()?;
+        let timestamp = now();
+        let now = wall_seconds(timestamp)?;
         let mut cache = self.load()?;
         let index = match cache
             .entries
