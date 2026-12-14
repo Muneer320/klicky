@@ -167,7 +167,9 @@ impl Entry {
                 return Ok(observed.as_secs());
             }
             Ok(seconds_ceil(
-                observed.checked_add(delay).context("update deadline overflow")?,
+                observed
+                    .checked_add(delay)
+                    .context("update deadline overflow")?,
             ))
         };
         let next_automatic = absolute(history.automatic_in)?;
@@ -222,8 +224,8 @@ impl Cache {
                     && entry.rate_limit_until >= entry.observed_at
                     && entry.next_automatic - entry.observed_at
                         <= super::schedule::DAY
-                        .as_secs()
-                        .saturating_add(1)
+                            .as_secs()
+                            .saturating_add(1)
                             .max(entry.rate_limit_until - entry.observed_at),
                 "inconsistent cached update deadlines"
             );

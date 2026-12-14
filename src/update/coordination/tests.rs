@@ -186,19 +186,25 @@ fn fractional_completion_does_not_shorten_cadence_or_server_cooldowns() {
             || wall(101) + Duration::from_millis(800),
         )
         .unwrap();
-    assert!(matches!(admission, Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(1)));
+    assert!(
+        matches!(admission, Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(1))
+    );
 
     let success = Fixture::new();
     started(success.begin(100, Trigger::Manual, true))
         .complete_at(
-            Completion::Release { latest: "1.0.0".into() },
+            Completion::Release {
+                latest: "1.0.0".into(),
+            },
             wall(100) + Duration::from_millis(900),
         )
         .unwrap();
     let cache = success.store.load().unwrap();
     assert_eq!(cache.entries[0].next_automatic, 86_501);
     assert!(cache.validate().is_ok());
-    assert!(matches!(success.begin(100, Trigger::Automatic, true), Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(86_401)));
+    assert!(
+        matches!(success.begin(100, Trigger::Automatic, true), Admission::Deferred(Decision::Wait(delay)) if delay == Duration::from_secs(86_401))
+    );
 }
 
 #[test]
