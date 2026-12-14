@@ -779,6 +779,10 @@ impl State {
                 }
             }
             Command::Pause { paused } => {
+                if self.quiet.reasons().manual_paused == paused {
+                    pending.respond(self.success());
+                    return;
+                }
                 self.quiet.set_manual_paused(paused);
                 match self.fence_quiet() {
                     Ok(()) => {
