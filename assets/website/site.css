@@ -763,6 +763,11 @@ audio {
   font-weight: 800;
   font-size: 0.85rem;
 }
+#linux-source .method-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
 .note {
   border-left: 3px solid var(--violet);
   padding: 12px 18px;
@@ -1254,6 +1259,10 @@ audio {
     margin-top: 24px;
     gap: 12px;
     font-size: 0.7rem;
+    width: fit-content;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background-color: #29172f;
   }
   .hero .eyebrow {
     font-size: 0.65rem;
