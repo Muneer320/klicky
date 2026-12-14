@@ -187,4 +187,14 @@ fn unix_validation_bounds_files_and_rejects_non_regular_input() {
     let output = fixture.validate(&fixture.pack);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("is not a regular file"));
+    assert!(output.stdout.is_empty());
+    assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
+
+    fs::remove_dir(&audio).unwrap();
+    std::os::unix::fs::symlink(fixture.pack.join("config.json"), &audio).unwrap();
+    let output = fixture.validate(&fixture.pack);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
+    assert!(audio.symlink_metadata().unwrap().is_symlink());
 }

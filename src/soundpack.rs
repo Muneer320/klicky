@@ -120,19 +120,9 @@ impl SoundPack {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn read_validation_file(path: &Path, limit: usize) -> Result<Vec<u8>> {
     use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
 
-    let file = File::options()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK)
-        .open(path)
-        .with_context(|| format!("open {}", path.display()))?;
+    let file = open_validation_file(path).with_context(|| format!("open {}", path.display()))?;
     let metadata = file.metadata()?;
-    anyhow::ensure!(
-        metadata.is_file(),
-        "{} is not a regular file",
-        path.display()
-    );
     let exceeds_limit = || {
         format!(
             "{} exceeds the {limit}-byte validation limit",
@@ -146,6 +136,37 @@ fn read_validation_file(path: &Path, limit: usize) -> Result<Vec<u8>> {
         .with_context(|| format!("read {}", path.display()))?;
     anyhow::ensure!(bytes.len() <= limit, "{}", exceeds_limit());
     Ok(bytes)
+}
+
+#[cfg(target_os = "linux")]
+fn open_validation_file(path: &Path) -> Result<File> {
+    use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt};
+
+    // O_PATH obtains a reference without invoking a device or FIFO open handler.
+    let handle = File::options()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_NOFOLLOW)
+        .open(path)?;
+    anyhow::ensure!(handle.metadata()?.is_file(), "input is not a regular file");
+    Ok(File::open(format!("/proc/self/fd/{}", handle.as_raw_fd()))?)
+}
+
+#[cfg(target_os = "macos")]
+fn open_validation_file(path: &Path) -> Result<File> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+
+    let before = std::fs::symlink_metadata(path)?;
+    anyhow::ensure!(before.is_file(), "input is not a regular file");
+    let file = File::options()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    let after = file.metadata()?;
+    anyhow::ensure!(
+        after.is_file() && before.dev() == after.dev() && before.ino() == after.ino(),
+        "validation input changed while opening"
+    );
+    Ok(file)
 }
 
 fn reserve_samples(buffer: &mut Vec<i16>, incoming: usize, limit: usize, kind: &str) -> Result<()> {
