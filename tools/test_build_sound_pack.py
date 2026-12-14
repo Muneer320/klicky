@@ -21,6 +21,13 @@ class SliceTableTests(unittest.TestCase):
     def test_explicit_ranges_include_the_exact_end_of_the_audio(self):
         self.assertEqual(self.read("KeyA,0,15\nSpace,15,85\n"), {"KeyA": [0, 15], "Space": [15, 85]})
 
+    def test_keypad_uses_names_emitted_by_klicky(self):
+        self.assertEqual(self.read("KpReturn,0,40\nKpDelete,40,60\n"),
+                         {"KpReturn": [0, 40], "KpDelete": [40, 60]})
+        for key in ("KpEnter", "KpDecimal", "KpNumLock"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "unknown key"):
+                self.read(f"{key},0,40\n")
+
     def test_invalid_rows_are_rejected(self):
         for rows, reason in (
             ("", "at least one slice"),

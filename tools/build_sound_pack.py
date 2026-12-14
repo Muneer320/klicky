@@ -21,7 +21,7 @@ KEYS = {
         PageDown UpArrow DownArrow LeftArrow RightArrow ShiftLeft ShiftRight
         ControlLeft ControlRight Alt AltGr MetaLeft MetaRight CapsLock Comma Dot
         Slash SemiColon Quote LeftBracket RightBracket BackSlash BackQuote Minus
-        Equal KpPlus KpMinus KpMultiply KpDivide KpNumLock KpDecimal KpEnter
+        Equal KpPlus KpMinus KpMultiply KpDivide KpReturn KpDelete
         NumLock PrintScreen ScrollLock Pause""".split(),
 }
 
