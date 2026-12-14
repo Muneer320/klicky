@@ -140,6 +140,62 @@ def check_site(site: Path):
                     assert page.locator(".pack audio[controls]").count() == 10
                     assert page.locator(".pack code").count() == 10
                     assert page.locator(".pack .listen-command .copy").count() == 10
+                    assert page.locator(".sound-filters").is_visible()
+                    assert page.locator("#sound-results").inner_text() == "Showing 6 of 6 packs"
+                    search = page.locator("#sound-pack-search")
+                    switch_filter = page.locator("#sound-switch-type")
+                    search.fill("cherrymx-black-pbt")
+                    assert page.locator(".pack:visible").count() == 1
+                    assert page.locator(".pack:visible summary").inner_text().strip() == "Cherry MX Black"
+                    search.fill("blue")
+                    assert page.locator(".pack:visible").count() == 1
+                    assert page.locator("#sound-results").inner_text() == "Showing 1 of 6 packs"
+                    assert page.locator(".pack:visible summary").inner_text().strip() == "Cherry MX Blue"
+                    switch_filter.select_option("clicky")
+                    assert page.locator(".pack:visible").count() == 1
+                    search.fill("no matching pack")
+                    assert page.locator(".pack:visible").count() == 0
+                    assert page.locator("#sound-empty").is_visible()
+                    assert page.locator("#sound-results").inner_text() == "Showing 0 of 6 packs"
+                    assert search.evaluate("e => e === document.activeElement")
+                    search.fill("")
+                    switch_filter.select_option("linear")
+                    assert page.locator(".pack:visible").count() == 2
+                    switch_filter.select_option("tactile")
+                    assert page.locator(".pack:visible").count() == 1
+                    switch_filter.select_option("clicky")
+                    assert page.locator(".pack:visible").count() == 1
+                    switch_filter.select_option("other")
+                    assert page.locator(".pack:visible").count() == 2
+                    switch_filter.select_option("all")
+                    assert page.locator(".pack:visible").count() == 6
+                    assert page.locator("#sound-empty").is_hidden()
+                    pauses_other_preview = page.evaluate("""() => {
+                        const [first, second] = document.querySelectorAll(".pack audio");
+                        const originalPause = second.pause;
+                        let calls = 0;
+                        second.pause = () => { calls += 1; };
+                        first.dispatchEvent(new Event("play"));
+                        second.pause = originalPause;
+                        return calls;
+                    }""")
+                    assert pauses_other_preview == 1
+                    pauses_hidden_preview = page.evaluate("""() => {
+                        const pack = document.querySelector('[data-pack-name~="cherrymx-black-pbt"]');
+                        const preview = pack.querySelector("audio");
+                        Object.defineProperty(preview, "paused", { configurable: true, get: () => false });
+                        Object.defineProperty(preview, "ended", { configurable: true, get: () => false });
+                        let calls = 0;
+                        preview.pause = () => {
+                            calls += 1;
+                            Object.defineProperty(preview, "paused", { configurable: true, get: () => true });
+                        };
+                        const search = document.querySelector("#sound-pack-search");
+                        search.value = "blue";
+                        search.dispatchEvent(new Event("input", { bubbles: true }));
+                        return calls;
+                    }""")
+                    assert pauses_hidden_preview == 1
                     assert page.locator("audio[autoplay]").count() == 0
                     assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "none"
                     for image in page.locator("img").all():
@@ -429,6 +485,13 @@ def check_site(site: Path):
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "greeting"
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
+            no_js_page = browser.new_page(java_script_enabled=False)
+            assert no_js_page.goto(url).status == 200
+            assert no_js_page.locator(".pack").count() == 6
+            assert no_js_page.locator(".pack audio[controls]").count() == 10
+            assert no_js_page.locator(".sound-filters").is_hidden()
+            assert no_js_page.locator(".sound-grid").is_visible()
+            no_js_page.close()
             browser.close()
     finally:
         server.shutdown()

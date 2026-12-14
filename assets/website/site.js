@@ -230,6 +230,47 @@ for (const player of players) {
   player.addEventListener("ended", reflectPlayback);
 }
 
+const soundFilters = document.querySelector(".sound-filters");
+if (soundRoom && soundFilters) {
+  const packSearch = soundFilters.querySelector("#sound-pack-search");
+  const switchType = soundFilters.querySelector("#sound-switch-type");
+  const resultCount = soundRoom.querySelector("#sound-results");
+  const emptyState = soundRoom.querySelector("#sound-empty");
+  const packs = [...soundRoom.querySelectorAll(".sound-grid > .pack")];
+
+  const updateSoundFilters = () => {
+    const query = packSearch.value.trim().toLowerCase();
+    const type = switchType.value;
+    let visible = 0;
+
+    for (const pack of packs) {
+      const nameMatches = pack.dataset.packName.includes(query);
+      const typeMatches = type === "all" || pack.dataset.switchType === type;
+      const matches = nameMatches && typeMatches;
+
+      if (!matches) {
+        for (const audio of pack.querySelectorAll("audio")) {
+          if (!audio.paused && !audio.ended) {
+            audio.pause();
+          }
+        }
+        pack.open = false;
+      }
+      pack.hidden = !matches;
+      visible += Number(matches);
+    }
+
+    resultCount.textContent = `Showing ${visible} of ${packs.length} packs`;
+    emptyState.hidden = visible !== 0;
+    reflectPlayback();
+  };
+
+  packSearch.addEventListener("input", updateSoundFilters);
+  switchType.addEventListener("change", updateSoundFilters);
+  soundFilters.hidden = false;
+  updateSoundFilters();
+}
+
 const contributorWindow = document.querySelector(".contributor-window");
 if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {
   const track = contributorWindow.querySelector(".contributor-track");
