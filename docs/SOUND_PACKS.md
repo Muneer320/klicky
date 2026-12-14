@@ -223,11 +223,13 @@ second click after the sound you want. Try it with this
 
 ![Before trimming, a 550 ms waveform has stray clicks outside a shaded 115–245 ms selection. After trimming, the retained waveform spans 0–130 ms.](media/trim-click-waveforms.png)
 
+Run the commands below from the repository root.
+
 1. **Find the attack and tail.** Play the source, then use the quiet stretches
    as a starting point for choosing the bounds:
 
    ```bash
-   ffmpeg -hide_banner -i trim-click-example.wav -af "silencedetect=noise=-40dB:d=0.02" -f null -
+   ffmpeg -hide_banner -i docs/media/trim-click-example.wav -af "silencedetect=noise=-40dB:d=0.02" -f null -
    ```
 
    FFmpeg reports seconds. In the example, the attack begins near **120 ms**.
@@ -241,7 +243,7 @@ second click after the sound you want. Try it with this
    command creates a separate WAV and refuses to overwrite an existing output.
 
    ```bash
-   ffmpeg -n -i trim-click-example.wav -af "atrim=start=0.115:end=0.245,asetpts=PTS-STARTPTS" click-trimmed.wav
+   ffmpeg -n -i docs/media/trim-click-example.wav -af "atrim=start=0.115:end=0.245,asetpts=PTS-STARTPTS" click-trimmed.wav
    ffprobe -v error -show_entries format=duration -of csv=p=0 click-trimmed.wav
    ```
 
