@@ -378,6 +378,7 @@ fn print_outcome(outcome: Outcome) -> Result<()> {
         Outcome::Failure { code, message } => bail!("{code:?}: {message}"),
         Outcome::UpdatePrepared { .. } => bail!("Unexpected installer preparation response"),
         Outcome::Diagnostics { .. } => bail!("Unexpected diagnostics response"),
+        Outcome::Quiet { .. } => bail!("Unexpected quiet response"),
     }
 }
 fn print_snapshot(snapshot: &Snapshot) {
