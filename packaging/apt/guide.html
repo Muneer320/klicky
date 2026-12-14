@@ -1022,8 +1022,8 @@ systemctl --user start klicky.service</code></pre>
         <section id="remove">
           <h2>Until the next click.</h2>
           <p>
-            Removal stops the app, disables owned login startup and removes
-            installed controls.
+            The download helpers stop Klicky, disable its owned login startup
+            and remove the engine and its bundled desktop controls.
             <strong>Download-helper removal keeps settings and custom sounds by default.</strong> Purge explicitly deletes them. Microsoft Store removal clears package-private data.
           </p>
           <h3>Microsoft Store</h3>
@@ -1049,6 +1049,10 @@ systemctl --user start klicky.service</code></pre>
             stop packaged copies first. macOS unloads daemon/helper and removes
             their binaries, LaunchAgents and menu images. Rust and Apple tools
             remain; macOS keyboard-access permissions can be removed manually.
+          </p>
+          <p id="optional-tray-removal">
+            If you installed the optional source-built Linux tray,
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/LINUX_TRAY.md#login-startup-upgrade-and-removal" target="_blank" rel="noopener noreferrer">remove it separately</a>.
           </p>
           <h3>Windows installer setup</h3>
           <div class="command">
