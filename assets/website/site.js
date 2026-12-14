@@ -163,25 +163,6 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 }
 const previews = [...document.querySelectorAll("audio")];
 const players = [...document.querySelectorAll("audio, video")];
-const soundRoom = document.getElementById("sounds");
-const reflectPlayback = () =>
-  soundRoom?.classList.toggle(
-    "is-playing",
-    previews.some((audio) => !audio.paused && !audio.ended),
-  );
-for (const player of players) {
-  player.addEventListener("play", () => {
-    for (const other of players) {
-      if (other !== player) {
-        other.pause();
-      }
-    }
-    reflectPlayback();
-  });
-  player.addEventListener("pause", reflectPlayback);
-  player.addEventListener("ended", reflectPlayback);
-}
-
 // Only the focused button hears typing. Its native click also covers touch,
 // assistive technology, Enter and Space without capturing text in an input.
 const demo = document.querySelector(".typing-demo");
@@ -313,6 +294,25 @@ if (demo && previews.length && window.AudioContext) {
     player.addEventListener("play", stop);
   }
   demo.hidden = false;
+}
+
+const soundRoom = document.getElementById("sounds");
+const reflectPlayback = () =>
+  soundRoom?.classList.toggle(
+    "is-playing",
+    previews.some((audio) => !audio.paused && !audio.ended),
+  );
+for (const player of players) {
+  player.addEventListener("play", () => {
+    for (const other of players) {
+      if (other !== player) {
+        other.pause();
+      }
+    }
+    reflectPlayback();
+  });
+  player.addEventListener("pause", reflectPlayback);
+  player.addEventListener("ended", reflectPlayback);
 }
 
 const contributorWindow = document.querySelector(".contributor-window");

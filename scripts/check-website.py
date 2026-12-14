@@ -266,6 +266,7 @@ def check_site(site: Path):
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
                     print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
+            check_typing_pad(browser, url, output)
             sound_commands = [
                 "klicky switch cherrymx-black-pbt",
                 "klicky switch cherrymx-black-abs",
@@ -459,7 +460,6 @@ def check_site(site: Path):
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "greeting"
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
-            check_typing_pad(browser, url, output)
             browser.close()
     finally:
         server.shutdown()
