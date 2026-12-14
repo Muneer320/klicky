@@ -170,12 +170,7 @@ for (const link of document.querySelectorAll(".preview-link")) {
   link.textContent = label;
   link.setAttribute("aria-label", "Copy " + link.getAttribute("aria-label").replace(/^Preview/, "preview"));
   let labelTimer;
-  link.addEventListener("click", async (event) => {
-    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-      return;
-    }
-    event.preventDefault();
-    const request = ++latestCopy;
+  const copyPreviewLink = async (request) => {
     const url = link.href;
     let copied = false;
     try {
@@ -201,6 +196,16 @@ for (const link of document.querySelectorAll(".preview-link")) {
     labelTimer = window.setTimeout(() => {
       link.textContent = label;
     }, 2200);
+  };
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    const request = ++latestCopy;
+    copyPreviewLink(request).catch(() => {
+      announceCopy("Copy unavailable. Use the preview link's context menu.", request);
+    });
   });
 }
 
