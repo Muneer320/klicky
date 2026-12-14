@@ -209,7 +209,10 @@ fn cmd_list() -> Result<()> {
 
 fn cmd_switch(name: String) -> Result<()> {
     if config::resolve_sound_pack(&name, &config::sound_roots()).is_none() {
-        bail!("Sound pack '{}' not found", name);
+        bail!(
+            "Sound pack '{}' not found. Run 'klicky list' to see available sound packs.",
+            name
+        );
     }
 
     match ipc::send_command(&ipc::Command::Switch { pack: name.clone() }) {
