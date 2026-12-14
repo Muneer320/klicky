@@ -211,7 +211,7 @@ curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-These stop Klicky and remove its installed desktop controls. Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
+These stop Klicky and remove the engine and its bundled desktop controls. If you installed the optional source-built Linux tray, [remove it separately](docs/LINUX_TRAY.md#login-startup-upgrade-and-removal). Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
 
 Installed with Homebrew or Scoop? Use [package-manager removal](docs/INSTALLATION.md#package-manager-removal) instead. Portable Windows copies have [separate removal steps](docs/INSTALLATION.md#uninstall).
 
