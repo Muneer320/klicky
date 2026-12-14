@@ -71,16 +71,35 @@ flowchart LR
 
 ## Module map
 
-The shared `quiet` module is an inactive foundation for independent manual Pause,
-session snooze and microphone quiet reasons. It takes suspend-inclusive monotonic
-time from its caller and performs no I/O. Engine gates, input invalidation, native
-clocks and user controls are follow-up work; current playback behavior is unchanged.
+The shared `quiet` policy arbitrates independent manual Pause, session snooze and
+microphone reasons inside the existing Unix playback owner and Windows coordinator.
+Existing public Pause fields and installer preparation carry manual Pause only.
+Playback additionally requires no quiet reason and the existing lifecycle, session
+and audio gates. Reason changes and expiry clear voices and fence pending input.
+No quiet state is persisted. Microphone detection and user-facing snooze/shortcut
+controls are separate follow-ups; no detector is started here.
+
+`quiet::clock` reads suspend-inclusive boot time: Linux `CLOCK_BOOTTIME`, macOS
+`mach_continuous_time` with the native timebase, and Windows `GetTickCount64`.
+Only the existing engine loop owns expiry. It checks before input dispatch and
+does not query a timer on the normal key path when snooze is inactive. Native
+clock failures stop the Unix engine rather than silently changing timer semantics.
+
+Typed quiet IPC supplies Status, atomic TogglePause, Snooze in integer minutes
+(1 through 1440) and CancelSnooze. Windows protocol v1 retains every old shape;
+only the new command receives the dedicated versioned quiet outcome. Older
+servers reject this command, so future clients must report unsupported behavior
+without emulating toggle through a status/read/write sequence. Old clients keep
+their existing responses. Unix playback status also retains its manual Pause
+field; consumers needing all reasons use the dedicated quiet response.
 
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
-| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines; not yet connected to an engine |
+| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines |
+| `src/quiet/control.rs` | Typed quiet controls and versioned reason status |
+| `src/quiet/clock.rs` | Native suspend-inclusive monotonic clock adapters |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
 | `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
