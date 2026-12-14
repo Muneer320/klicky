@@ -89,8 +89,11 @@ List user and system sound packs.
 .TP
 .BI validate-pack " DIRECTORY"
 Validate a sound-pack directory offline. Report success or exit nonzero with
-an error. The check does not start the engine, open audio or keyboard input,
-or change settings.
+an error. The check does not start the engine or change settings.
+On macOS, use a private local copy and keep the files and their paths unchanged
+throughout validation. Otherwise, a device substituted between the file check
+and open can be opened before the change is detected.
+With stable inputs, validation opens no audio or keyboard devices.
 .TP
 .BI switch " NAME"
 Select a sound pack immediately, or save it for the next start when the daemon is stopped.

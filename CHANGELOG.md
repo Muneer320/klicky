@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add offline sound-pack validation with `klicky validate-pack DIRECTORY` on Linux and macOS ([#393](https://github.com/Muneer320/klicky/issues/393)).
+
 - Add inactive update coordination with private bounded metadata, OS-backed exclusion, crash retry reservations, notification deduplication and a persistent automatic-discovery opt-out; native activation follows separately ([#358](https://github.com/Muneer320/klicky/issues/358)).
 
 - Integrate independent quiet reasons into both engine owners with voice/input fencing and dedicated typed IPC, preserving manual Pause status and installer state; CLI snooze and detector controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).

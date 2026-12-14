@@ -186,8 +186,13 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 On Linux and macOS, run `klicky validate-pack DIRECTORY` to check a directory
 with `config.json` and `sound.ogg`. The command prints a plain success line or
 exits nonzero with a path-specific error. It works with Klicky stopped and
-does not start the engine, open audio or input devices, or modify configuration
-or the pack.
+does not start the engine or modify configuration or the pack.
+
+On macOS, validate only a stable local copy in a private directory. Make sure
+nobody can replace the files or any part of their path during validation.
+Under these conditions the check opens no audio or input devices. If a device
+node replaces a regular file between the metadata check and open, its open
+handler can run before the validator detects the change.
 
 The check preserves the Unix loader's [format and slice rules](SOUND_PACKS.md#range-validation-and-platform-limits).
 Its offline budget is 1 MiB for JSON, 32 MiB for encoded audio, and 256 MiB each

@@ -155,6 +155,8 @@ fn open_validation_file(path: &Path) -> Result<File> {
 fn open_validation_file(path: &Path) -> Result<File> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
+    // Requires a stable path (docs/CLI.md). The identity check cannot prevent
+    // a substituted device's open handler from running before the check.
     let before = std::fs::symlink_metadata(path)?;
     anyhow::ensure!(before.is_file(), "input is not a regular file");
     let file = File::options()
