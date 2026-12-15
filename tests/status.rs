@@ -1,15 +1,47 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+use std::time::{Duration, Instant};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+/// Waits a bounded time for the CLI to connect. A missing request panics the
+/// fixture thread instead of hanging the test suite.
+fn accept_request(listener: &UnixListener, expected: &str) -> UnixStream {
+    listener.set_nonblocking(true).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let stream = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                assert!(
+                    Instant::now() < deadline,
+                    "fixture did not receive {expected} within 5s"
+                );
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("fixture accept failed: {error}"),
+        }
+    };
+    stream.set_nonblocking(false).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+}
+
+fn read_request(stream: &UnixStream) -> String {
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).unwrap();
+    line.trim().to_owned()
+}
 struct Runtime(PathBuf);
 impl Runtime {
     fn new(pid: &str) -> Self {
@@ -124,7 +156,7 @@ fn matching_reply_requires_the_pid_to_still_be_recorded() {
             let pid = std::process::id();
             writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
             if !remove_pid {
-                let (mut stream, _) = listener.accept().unwrap();
+                let mut stream = accept_request(&listener, "\"PlaybackStatus\"");
                 line.clear();
                 BufReader::new(&stream).read_line(&mut line).unwrap();
                 assert_eq!(line.trim(), "\"PlaybackStatus\"");
@@ -186,10 +218,8 @@ fn json_status_uses_live_state_when_saved_config_is_malformed() {
     let server = thread::spawn(move || {
         let pid = std::process::id();
         for expected in ["\"Status\"", "\"PlaybackStatus\""] {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut line = String::new();
-            BufReader::new(&stream).read_line(&mut line).unwrap();
-            assert_eq!(line.trim(), expected);
+            let mut stream = accept_request(&listener, expected);
+            assert_eq!(read_request(&stream), expected);
             if expected == "\"Status\"" {
                 writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
             } else {
@@ -232,10 +262,8 @@ fn json_status_fails_when_playback_reply_is_invalid_after_live_probe() {
     let server = thread::spawn(move || {
         let pid = std::process::id();
         for expected in ["\"Status\"", "\"PlaybackStatus\""] {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut line = String::new();
-            BufReader::new(&stream).read_line(&mut line).unwrap();
-            assert_eq!(line.trim(), expected);
+            let mut stream = accept_request(&listener, expected);
+            assert_eq!(read_request(&stream), expected);
             if expected == "\"Status\"" {
                 writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
             } else {
