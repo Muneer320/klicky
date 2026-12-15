@@ -61,6 +61,7 @@ def main():
         site = Path(directory)
         apt.copy_site_assets(site)
         (site / "index.html").write_bytes(PAGE)
+        apt.version_site_assets(site)
         check_site(site)
 
 
@@ -85,6 +86,32 @@ def check_site(site: Path):
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
+            # Check every published page without JavaScript or external navigation.
+            link_context = browser.new_context(java_script_enabled=False)
+            try:
+                link_page = link_context.new_page()
+                for prefix in ("", "/klicky"):
+                    for filename in ("", "guide.html", "privacy.html", "404.html"):
+                        response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
+                        assert response is not None and response.status == 200, filename
+                        assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
+                        assert link_page.evaluate("document.styleSheets[0].cssRules.length > 0"), filename
+                        if not filename:
+                            link_page.locator(".hero-art").evaluate("img => img.decode()")
+                            assert link_page.locator(".hero-art").evaluate("img => img.naturalWidth > 0")
+                        for link in link_page.locator("a[href]").all():
+                            href = link.get_attribute("href")
+                            parsed = urlsplit(href)
+                            external = parsed.scheme.lower() in ("https", "http") or href.startswith("//")
+                            if parsed.hostname in ("muneer320.github.io", "klicky.muneer320.tech"):
+                                external = False
+                            if external:
+                                assert link.get_attribute("target") == "_blank", href
+                                assert {"noopener", "noreferrer"} <= set((link.get_attribute("rel") or "").split()), href
+                            else:
+                                assert link.get_attribute("target") in (None, "_self"), href
+            finally:
+                link_context.close()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("console", lambda message: errors.append(message.text)
@@ -98,7 +125,7 @@ def check_site(site: Path):
                     assert page.title() == "Klicky | Free Keyboard Sounds for Windows, macOS & Linux"
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     assert page.locator("h1").count() == 1
-                    assert page.locator('script[src="assets/site.js"]').count() == 1
+                    assert page.locator('script[src^="assets/site.js?v="]').count() == 1
                     assert "{{" not in page.content()
                     for link in page.locator('a[href^="#"]').all():
                         assert page.locator(link.get_attribute("href")).count() == 1
@@ -113,6 +140,62 @@ def check_site(site: Path):
                     assert page.locator(".pack audio[controls]").count() == 10
                     assert page.locator(".pack code").count() == 10
                     assert page.locator(".pack .listen-command .copy").count() == 10
+                    assert page.locator(".sound-filters").is_visible()
+                    assert page.locator("#sound-results").inner_text() == "Showing 6 of 6 packs"
+                    search = page.locator("#sound-pack-search")
+                    switch_filter = page.locator("#sound-switch-type")
+                    search.fill("cherrymx-black-pbt")
+                    assert page.locator(".pack:visible").count() == 1
+                    assert page.locator(".pack:visible summary").inner_text().strip() == "Cherry MX Black"
+                    search.fill("blue")
+                    assert page.locator(".pack:visible").count() == 1
+                    assert page.locator("#sound-results").inner_text() == "Showing 1 of 6 packs"
+                    assert page.locator(".pack:visible summary").inner_text().strip() == "Cherry MX Blue"
+                    switch_filter.select_option("clicky")
+                    assert page.locator(".pack:visible").count() == 1
+                    search.fill("no matching pack")
+                    assert page.locator(".pack:visible").count() == 0
+                    assert page.locator("#sound-empty").is_visible()
+                    assert page.locator("#sound-results").inner_text() == "Showing 0 of 6 packs"
+                    assert search.evaluate("e => e === document.activeElement")
+                    search.fill("")
+                    switch_filter.select_option("linear")
+                    assert page.locator(".pack:visible").count() == 2
+                    switch_filter.select_option("tactile")
+                    assert page.locator(".pack:visible").count() == 1
+                    switch_filter.select_option("clicky")
+                    assert page.locator(".pack:visible").count() == 1
+                    switch_filter.select_option("other")
+                    assert page.locator(".pack:visible").count() == 2
+                    switch_filter.select_option("all")
+                    assert page.locator(".pack:visible").count() == 6
+                    assert page.locator("#sound-empty").is_hidden()
+                    pauses_other_preview = page.evaluate("""() => {
+                        const [first, second] = document.querySelectorAll(".pack audio");
+                        const originalPause = second.pause;
+                        let calls = 0;
+                        second.pause = () => { calls += 1; };
+                        first.dispatchEvent(new Event("play"));
+                        second.pause = originalPause;
+                        return calls;
+                    }""")
+                    assert pauses_other_preview == 1
+                    pauses_hidden_preview = page.evaluate("""() => {
+                        const pack = document.querySelector('[data-pack-name~="cherrymx-black-pbt"]');
+                        const preview = pack.querySelector("audio");
+                        Object.defineProperty(preview, "paused", { configurable: true, get: () => false });
+                        Object.defineProperty(preview, "ended", { configurable: true, get: () => false });
+                        let calls = 0;
+                        preview.pause = () => {
+                            calls += 1;
+                            Object.defineProperty(preview, "paused", { configurable: true, get: () => true });
+                        };
+                        const search = document.querySelector("#sound-pack-search");
+                        search.value = "blue";
+                        search.dispatchEvent(new Event("input", { bubbles: true }));
+                        return calls;
+                    }""")
+                    assert pauses_hidden_preview == 1
                     assert page.locator("audio[autoplay]").count() == 0
                     assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "none"
                     for image in page.locator("img").all():
@@ -327,12 +410,94 @@ def check_site(site: Path):
             check_tabs(page, ["os-windows", "windows-scoop"])
             check_os_hint(page, "Windows")
             page.locator("#install").screenshot(path=str(output / "install-hint-windows-scoop.png"))
+            for base in (f"http://127.0.0.1:{server.server_port}/", url):
+                for width in (320, 1440):
+                    page.set_viewport_size({"width": width, "height": 1000})
+                    slug = "preview-cherrymx-black-abs"
+                    shared_url = f"{base}#{slug}"
+                    assert page.goto(base + "guide.html").status == 200
+                    assert page.goto(shared_url).status == 200
+                    panel = page.locator(f"#{slug}")
+                    variant = panel.locator("audio")
+                    assert panel.evaluate("node => node.closest('details').open")
+                    assert variant.is_visible()
+                    assert urlsplit(variant.get_attribute("src")).path.endswith("cherrymx-black-abs.mp3")
+                    assert page.locator(".pack[open]").count() == 1
+                    assert page.evaluate("document.activeElement === document.body")
+                    assert page.evaluate(
+                        "[...document.querySelectorAll('audio')].every(a => a.paused && a.currentTime === 0)"
+                    )
+                    assert page.locator(".listen[id^='preview-'] .preview-link").count() == 10
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+                    # Follow a second variant on the same document to exercise hash changes.
+                    page.locator("#sound-pack-search").fill("oreo")
+                    set_hash(page, "preview-cherrymx-blue-abs")
+                    assert page.locator("#preview-cherrymx-blue-abs audio").is_visible()
+                    page.go_back()
+                    page.wait_for_url(shared_url)
+                    assert variant.is_visible()
+
+                    assert page.goto(base + "guide.html").status == 200
+                    assert page.goto(base + "#sounds").status == 200
+                    page.locator(".pack summary").first.click()
+                    link = panel.get_by_role("link", name="Share preview link for Cherry MX Black · ABS keycaps")
+                    page.evaluate(
+                        """() => {
+                            window.previewCopies = [];
+                            Object.defineProperty(navigator, "clipboard", {
+                                configurable: true,
+                                value: {writeText: async url => window.previewCopies.push(url)},
+                            });
+                        }"""
+                    )
+                    link.focus()
+                    bounds = link.bounding_box()
+                    assert bounds["height"] >= 40
+                    page.keyboard.press("Enter")
+                    page.wait_for_function(
+                        "() => document.querySelector('#copy-status').textContent === 'Preview link copied.'"
+                    )
+                    assert link.inner_text() == "Share"
+                    assert link.bounding_box() == bounds
+                    assert page.evaluate("window.previewCopies") == [shared_url]
+                    assert page.url == base + "#sounds"
+                    assert link.evaluate("node => document.activeElement === node && node.matches(':focus-visible')")
+                    if base == url:
+                        panel.screenshot(path=str(output / f"share-preview-{width}.png"))
+
+                    page.evaluate(
+                        """() => Object.defineProperty(navigator, "clipboard", {
+                            configurable: true,
+                            value: {writeText: async () => { throw new Error("clipboard denied"); }},
+                        })"""
+                    )
+                    page.keyboard.press("Enter")
+                    page.wait_for_url(shared_url)
+                    page.wait_for_function(
+                        """() => document.querySelector('#copy-status').textContent
+                            === 'Copy the preview link from the address bar.'"""
+                    )
+                    assert link.inner_text() == "Share"
+                    assert link.bounding_box() == bounds
+                    assert link.evaluate("node => document.activeElement === node")
+                    assert variant.evaluate("audio => audio.paused && audio.currentTime === 0")
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    print(f"PASS {base} {width}px: preview links, clipboard, focus and no autoplay")
+
             page.emulate_media(reduced_motion="no-preference")
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto(url)
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationName") == "greeting"
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
+            no_js_page = browser.new_page(java_script_enabled=False)
+            assert no_js_page.goto(url).status == 200
+            assert no_js_page.locator(".pack").count() == 6
+            assert no_js_page.locator(".pack audio[controls]").count() == 10
+            assert no_js_page.locator(".sound-filters").is_hidden()
+            assert no_js_page.locator(".sound-grid").is_visible()
+            no_js_page.close()
             browser.close()
     finally:
         server.shutdown()
