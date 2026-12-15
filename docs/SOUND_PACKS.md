@@ -242,6 +242,48 @@ This example turns one short click in a recording you made into a working pack t
 
 Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
 
+### Trim silence and stray clicks
+
+Trim a working copy when a recording includes a false start, a long tail or a
+second click after the sound you want. Try it with this
+[original example WAV](media/trim-click-example.wav), available under the
+[repository license](../LICENSE).
+
+![Before trimming, a 550 ms waveform has stray clicks outside a shaded 115–245 ms selection. After trimming, the retained waveform spans 0–130 ms.](media/trim-click-waveforms.png)
+
+Run the commands below from the repository root.
+
+1. **Find the attack and tail.** Play the source, then use the quiet stretches
+   as a starting point for choosing the bounds:
+
+   ```bash
+   ffmpeg -hide_banner -i docs/media/trim-click-example.wav -af "silencedetect=noise=-40dB:d=0.02" -f null -
+   ```
+
+   FFmpeg reports seconds. In the example, the attack begins near **120 ms**.
+   Start the selection at **115 ms** to leave a little room before it. Listen
+   past the main transient for the decay and end the selection at **245 ms**,
+   before the next stray click. For a noisier recording, adjust the threshold
+   and listen to the result. If a stray click overlaps the sound, choose another
+   take.
+
+2. **Export and listen.** Use those start and end timestamps in seconds. The
+   command creates a separate WAV and refuses to overwrite an existing output.
+
+   ```bash
+   ffmpeg -n -i docs/media/trim-click-example.wav -af "atrim=start=0.115:end=0.245,asetpts=PTS-STARTPTS" click-trimmed.wav
+   ffprobe -v error -show_entries format=duration -of csv=p=0 click-trimmed.wav
+   ```
+
+   The duration is `0.130000` seconds. Listen for the full attack and decay. If
+   you hear a cut at either edge, move that boundary into the nearby quiet
+   stretch and export again to a new file.
+
+Use the trimmed file as the input to the [Vorbis conversion above](#make-a-pack-from-your-own-recording).
+If this is the only sound in the resulting OGG, use `[0, 130]` for the example
+slice. [Loudness normalization](#loudness-normalization) adjusts the gain of a
+slice when the pack loads. Trimming chooses which samples go into that slice.
+
 ## Supported key names
 
 ### Letters and digits
