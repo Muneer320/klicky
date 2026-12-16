@@ -10,6 +10,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).
 
+- Build a sound pack from an OGG recording and a key-by-key slice table with `tools/build_sound_pack.py` ([#394](https://github.com/Muneer320/klicky/issues/394)).
+
 - Add inactive update coordination with private bounded metadata, OS-backed exclusion, crash retry reservations, notification deduplication and a persistent automatic-discovery opt-out; native activation follows separately ([#358](https://github.com/Muneer320/klicky/issues/358)).
 
 - Integrate independent quiet reasons into both engine owners with voice/input fencing and dedicated typed IPC, preserving manual Pause status and installer state; CLI snooze and detector controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
@@ -38,6 +40,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Show actionable errors when selecting missing sound packs, including a `klicky list` hint for long pack names (fixes [#390](https://github.com/Muneer320/klicky/issues/390)).
 
 - Clarify separate removal of the optional Linux tray and fix the Windows sound-pack help link ([#421](https://github.com/Muneer320/klicky/issues/421)).
+
+- Query the live daemon before loading saved configuration in `status --json`, so a malformed config file no longer hides confirmed live pack, volume and Pause state ([#417](https://github.com/Muneer320/klicky/issues/417)).
 
 - Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
 
