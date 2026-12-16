@@ -60,7 +60,16 @@ jobs:
           credits=$(mktemp)
           git show FETCH_HEAD:CONTRIBUTORS.md > "$credits"
           status=0
-          python3 -B scripts/sync-contributor-avatars.py --check-author "$PR_AUTHOR" --credits-file "$credits" || status=$?
+          python3 -I -B - scripts/sync-contributor-avatars.py "$credits" "$PR_AUTHOR" <<'PY' || status=$?
+          import runpy
+          import sys
+
+          checker = runpy.run_path(sys.argv[1])
+          with open(sys.argv[2], encoding="utf-8") as credits:
+              names = {name.lower() for name in checker["profiles"](credits.read())}
+          if sys.argv[3].lower() not in names:
+              sys.exit(2)
+          PY
           if [ "$status" = 0 ]; then exit 0; fi
           if [ "$status" != 2 ]; then exit "$status"; fi
           marker='<!-- klicky-contributor-credit-reminder -->'
