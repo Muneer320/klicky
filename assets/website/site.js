@@ -79,7 +79,7 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
   select(Math.max(0, initial));
 }
 
-// A link to a tab panel, or to anything inside one, reveals it and its parents.
+// Reveal tab panels and pack disclosures before scrolling to a fragment.
 const revealFragment = () => {
   let id = location.hash.slice(1);
   try {
@@ -95,13 +95,19 @@ const revealFragment = () => {
       select();
       found = true;
     }
+    if (node.matches("details.pack[hidden]")) {
+      clearSoundFilters?.();
+    }
+    if (node.matches("details.pack") && !node.open) {
+      node.open = true;
+      found = true;
+    }
   }
   if (found) {
     target.scrollIntoView();
   }
 };
-revealFragment();
-window.addEventListener("hashchange", revealFragment);
+let clearSoundFilters;
 
 const copyStatus = document.getElementById("copy-status");
 let announcementTimer;
@@ -161,6 +167,45 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     });
   });
 }
+for (const link of document.querySelectorAll(".preview-link")) {
+  let feedbackTimer;
+  const copyPreviewLink = async (request) => {
+    const url = link.href;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      // Leave a shareable URL in the address bar if clipboard access is denied.
+    }
+    if (request !== latestCopy) {
+      return;
+    }
+    if (copied) {
+      link.classList.add("copied");
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = window.setTimeout(() => link.classList.remove("copied"), 2200);
+      announceCopy("Preview link copied.", request);
+    } else {
+      if (location.href !== url) {
+        history.pushState(null, "", url);
+      }
+      link.classList.remove("copied");
+      announceCopy("Copy the preview link from the address bar.", request);
+    }
+  };
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    const request = ++latestCopy;
+    copyPreviewLink(request).catch(() => {
+      announceCopy("Copy unavailable. Use the preview link's context menu.", request);
+    });
+  });
+}
+
 const previews = [...document.querySelectorAll("audio")];
 const players = [...document.querySelectorAll("audio, video")];
 const soundRoom = document.getElementById("sounds");
@@ -217,11 +262,19 @@ if (soundRoom && soundFilters) {
     reflectPlayback();
   };
 
+  clearSoundFilters = () => {
+    packSearch.value = "";
+    switchType.value = "all";
+    updateSoundFilters();
+  };
   packSearch.addEventListener("input", updateSoundFilters);
   switchType.addEventListener("change", updateSoundFilters);
   soundFilters.hidden = false;
   updateSoundFilters();
 }
+
+revealFragment();
+window.addEventListener("hashchange", revealFragment);
 
 const contributorWindow = document.querySelector(".contributor-window");
 if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {

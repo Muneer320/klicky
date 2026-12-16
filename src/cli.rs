@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
 use crate::{config, engine, ipc, lifecycle, service};
 
@@ -43,6 +44,8 @@ enum Commands {
     Stop,
     /// List available sound packs
     List,
+    /// Validate a sound-pack directory without starting Klicky
+    ValidatePack { directory: PathBuf },
     /// Switch to a different sound pack
     Switch { name: String },
     /// Set volume (0.0 - 1.0)
@@ -104,6 +107,14 @@ pub fn run() -> Result<()> {
         Commands::Start { benchmark } => engine::run(benchmark)?,
         Commands::Stop => service::stop()?,
         Commands::List => cmd_list()?,
+        Commands::ValidatePack { directory } => {
+            if !directory.is_dir() {
+                bail!("{} is not a directory", directory.display());
+            }
+            crate::soundpack::SoundPack::load_for_validation(&directory)
+                .with_context(|| format!("sound pack {} is not valid", directory.display()))?;
+            println!("Sound pack is valid: {}", directory.display());
+        }
         Commands::Switch { name } => cmd_switch(name)?,
         Commands::Volume { level } => cmd_volume(level)?,
         Commands::Status { json: false } => cmd_status()?,
