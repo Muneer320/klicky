@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 from string import ascii_uppercase, digits
 import subprocess
+import sys
 import tempfile
 
 COLUMNS = ["key", "start_ms", "duration_ms"]
@@ -53,7 +54,7 @@ def read_slices(table, length_ms):
 
 
 def run_check(arguments):
-    result = subprocess.run(arguments, capture_output=True, text=True, timeout=120, check=False)
+    result = subprocess.run(arguments, capture_output=True, text=True, encoding="utf-8", timeout=120, check=False)
     if result.returncode:
         raise ValueError(result.stderr.strip() or result.stdout.strip() or f"{arguments[0]} failed")
     return result.stdout
@@ -112,6 +113,8 @@ def build_pack(audio, table, destination, klicky, ffprobe):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", type=Path, help="existing Vorbis .ogg file")
     parser.add_argument("table", type=Path, help="CSV with key,start_ms,duration_ms columns")
