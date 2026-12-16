@@ -43,6 +43,8 @@ class TimeoutCleanupTest(unittest.TestCase):
         before = threading.active_count()
         started = []
         real_popen = subprocess.Popen
+        real_killpg = os.killpg
+        terminated = set()
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "descendant-ready"
 
@@ -57,8 +59,20 @@ class TimeoutCleanupTest(unittest.TestCase):
                 self.assertTrue(marker.exists(), "descendant never inherited the test pipe")
                 return child
 
+            def stop_owned_group(pid, signum):
+                try:
+                    real_killpg(pid, signum)
+                except ProcessLookupError:
+                    terminated.add(pid)
+                    raise
+                else:
+                    terminated.add(pid)
+
             try:
-                with mock.patch.object(bar.subprocess, "Popen", side_effect=start_ready):
+                with (
+                    mock.patch.object(bar.subprocess, "Popen", side_effect=start_ready),
+                    mock.patch.object(bar.os, "killpg", side_effect=stop_owned_group),
+                ):
                     for _ in range(5):
                         marker.unlink(missing_ok=True)
                         with self.assertRaises(bar.Unavailable):
@@ -68,8 +82,9 @@ class TimeoutCleanupTest(unittest.TestCase):
                 self.assertEqual(before, after, f"retained {after - before} pipe reader thread(s)")
             finally:
                 for child in started:
-                    with contextlib.suppress(ProcessLookupError):
-                        os.killpg(child.pid, signal.SIGKILL)
+                    if child.pid not in terminated:
+                        with contextlib.suppress(ProcessLookupError):
+                            real_killpg(child.pid, signal.SIGKILL)
                     child.wait()
                 deadline = time.monotonic() + 2
                 while threading.active_count() > before and time.monotonic() < deadline:
