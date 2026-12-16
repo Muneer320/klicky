@@ -864,6 +864,7 @@ audio {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+  padding-block: 2px;
 }
 .note {
   border-left: 3px solid var(--violet);
@@ -1360,6 +1361,14 @@ audio {
     padding: 6px 10px;
     border-radius: 10px;
     background-color: #29172f;
+    color: #f3e8f7;
+  }
+  @supports (backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px)) {
+    .hero-facts {
+      background: linear-gradient(135deg, #29172fd1, #29172fbd);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
   }
   .hero .eyebrow {
     font-size: 0.65rem;
