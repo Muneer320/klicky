@@ -53,7 +53,8 @@ class TimeoutCleanupTest(unittest.TestCase):
                 kwargs["start_new_session"] = True
                 child = real_popen(*args, **kwargs)
                 started.append(child)
-                deadline = time.monotonic() + 5
+                # Returns as soon as the marker exists; the bound only matters on a badly loaded runner.
+                deadline = time.monotonic() + 30
                 while not marker.exists() and time.monotonic() < deadline:
                     time.sleep(0.01)
                 self.assertTrue(marker.exists(), "descendant never inherited the test pipe")
