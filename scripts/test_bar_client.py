@@ -2,14 +2,18 @@
 """Checks that bar-client commands release their pipe readers and keep successful helpers."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import os
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("bar_client", ROOT / "packaging/bar_client.py")
@@ -19,16 +23,16 @@ spec.loader.exec_module(bar)
 # The leader prints and exits, but a descendant keeps the inherited stdout open.
 # The descendant lives far longer than the test, so retained readers are observed
 # deterministically; the fix must stop the command group instead of waiting for it.
-LONG_DESCENDANT = "import time; time.sleep(30)"
+LONG_DESCENDANT = "import pathlib,sys,time; pathlib.Path(sys.argv[1]).write_text('ready'); time.sleep(30)"
 STDOUT_LEADER = (
     "import subprocess,sys; subprocess.Popen([sys.executable,'-c',"
-    f"{LONG_DESCENDANT!r}],stdin=subprocess.DEVNULL,"
+    f"{LONG_DESCENDANT!r},sys.argv[1]],stdin=subprocess.DEVNULL,"
     "stderr=subprocess.DEVNULL); print('ready',flush=True)"
 )
 # The descendant inherits stderr but not stdout, so only the diagnostic reader is held.
 STDERR_LEADER = (
     "import subprocess,sys; subprocess.Popen([sys.executable,'-c',"
-    f"{LONG_DESCENDANT!r}],stdin=subprocess.DEVNULL,"
+    f"{LONG_DESCENDANT!r},sys.argv[1]],stdin=subprocess.DEVNULL,"
     "stdout=subprocess.DEVNULL); print('ready',flush=True)"
 )
 
@@ -37,11 +41,39 @@ STDERR_LEADER = (
 class TimeoutCleanupTest(unittest.TestCase):
     def assert_readers_released(self, leader, diagnostics=False):
         before = threading.active_count()
-        for _ in range(5):
-            with self.assertRaises(bar.Unavailable):
-                bar.run([sys.executable, "-c", leader], [], timeout=0.15, diagnostics=diagnostics)
-        after = threading.active_count()
-        self.assertEqual(before, after, f"retained {after - before} pipe reader thread(s)")
+        started = []
+        real_popen = subprocess.Popen
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "descendant-ready"
+
+            def start_ready(*args, **kwargs):
+                # Keep cleanup isolated even when checking the old implementation.
+                kwargs["start_new_session"] = True
+                child = real_popen(*args, **kwargs)
+                started.append(child)
+                deadline = time.monotonic() + 5
+                while not marker.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(marker.exists(), "descendant never inherited the test pipe")
+                return child
+
+            try:
+                with mock.patch.object(bar.subprocess, "Popen", side_effect=start_ready):
+                    for _ in range(5):
+                        marker.unlink(missing_ok=True)
+                        with self.assertRaises(bar.Unavailable):
+                            bar.run([sys.executable, "-c", leader, str(marker)], [],
+                                    timeout=0.15, diagnostics=diagnostics)
+                after = threading.active_count()
+                self.assertEqual(before, after, f"retained {after - before} pipe reader thread(s)")
+            finally:
+                for child in started:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                    child.wait()
+                deadline = time.monotonic() + 2
+                while threading.active_count() > before and time.monotonic() < deadline:
+                    time.sleep(0.01)
 
     def test_timed_out_calls_release_stdout_readers(self):
         self.assert_readers_released(STDOUT_LEADER)
