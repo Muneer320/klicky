@@ -116,7 +116,7 @@ fn mismatched_response_is_not_daemon_health() {
     let runtime = Runtime::new(&std::process::id().to_string());
     let listener = UnixListener::bind(runtime.0.join("klicky/klicky.sock")).unwrap();
     let server = thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
+        let mut stream = accept_request(&listener, "Status");
         let mut line = String::new();
         BufReader::new(&stream).read_line(&mut line).unwrap();
         assert_eq!(line.trim(), "\"Status\"");
@@ -146,7 +146,7 @@ fn matching_reply_requires_the_pid_to_still_be_recorded() {
         let listener = UnixListener::bind(runtime.0.join("klicky/klicky.sock")).unwrap();
         let pid_file = runtime.0.join("klicky/klicky.pid");
         let server = thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
+            let mut stream = accept_request(&listener, "Status");
             let mut line = String::new();
             BufReader::new(&stream).read_line(&mut line).unwrap();
             assert_eq!(line.trim(), "\"Status\"");
