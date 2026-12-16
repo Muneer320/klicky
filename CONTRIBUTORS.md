@@ -26,7 +26,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [ethereal19](https://github.com/ethereal19) | Website copy buttons and no-JavaScript testing | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aethereal19) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=ethereal19) |
 | [polu1907](https://github.com/polu1907) | Website sound-pack copy commands and review fixes | [Commits](https://github.com/Muneer320/klicky/commits/master/?author=polu1907) |
 | [flaviomartil](https://github.com/flaviomartil) | Windows tray menu label escaping and regression tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aflaviomartil) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=flaviomartil) |
-| [jay23606](https://github.com/jay23606) | Unix live status JSON queries before loading saved configuration | [Pull requests](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+author%3Ajay23606) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=jay23606) |
+| [jay23606](https://github.com/jay23606) | Unix live JSON status and bar-client timeout cleanup | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Ajay23606) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=jay23606) |
 
 ## Join the contributors
 
