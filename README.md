@@ -265,4 +265,6 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 
 [Meet the contributors and their work](CONTRIBUTORS.md) · [Find a task](https://github.com/Muneer320/klicky/issues/396) · [Make your first contribution](CONTRIBUTING.md)
 
+New here? Start with the [community welcome](https://github.com/Muneer320/klicky/discussions/166), then read about [winter programs](https://github.com/Muneer320/klicky/discussions/456), [using the tracker and board](https://github.com/Muneer320/klicky/discussions/457), or [preparing your first PR](https://github.com/Muneer320/klicky/discussions/458).
+
 [MIT license](LICENSE) · [Acknowledgements and third-party credits](ACKNOWLEDGEMENTS.md). Third-party notices are included with packaged downloads.
