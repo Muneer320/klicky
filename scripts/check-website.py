@@ -65,6 +65,82 @@ def main():
         check_site(site)
 
 
+def check_native_share(page, panel, link, shared_url):
+    # Log invocation order before the first microtask, independent of permissions.
+    page.evaluate(
+        """() => {
+            window.shareLog = [];
+            Object.defineProperty(navigator, "canShare", {
+                configurable: true, value: () => window.shareMode !== "unsupported",
+            });
+            Object.defineProperty(navigator, "share", {
+                configurable: true, value: async data => {
+                    shareLog.push(["share", data]);
+                    queueMicrotask(() => shareLog.push(["tick"]));
+                    if (shareMode === "cancel") throw new DOMException("closed", "AbortError");
+                    if (shareMode === "reject") throw new Error("denied");
+                },
+            });
+            Object.defineProperty(navigator, "clipboard", {
+                configurable: true, value: {writeText: async url => {
+                    shareLog.push(["copy", url]);
+                    if (window.denyCopy) throw new Error("denied");
+                }},
+            });
+        }"""
+    )
+    title = "Klicky · Cherry MX Black · ABS keycaps"
+    copied = "Preview link copied."
+    manual = "Use Copy link to copy the preview URL."
+    address = "Copy the preview link from the address bar."
+    initial = page.url
+    assert link.evaluate("""node => {
+        let native;
+        node.addEventListener("click", event => {
+            native = !event.defaultPrevented;
+            event.preventDefault();
+        }, {once: true});
+        node.dispatchEvent(new MouseEvent("click", {ctrlKey: true, cancelable: true}));
+        return native && !shareLog.length;
+    }""")
+    for mode, denied, message in [
+        ("success", False, copied),
+        ("cancel", False, copied),
+        ("reject", False, copied),
+        ("unsupported", False, copied),
+        ("success", True, manual),
+        ("cancel", True, manual),
+        ("reject", True, address),
+    ]:
+        page.evaluate(
+            """([mode, denied]) => {
+                window.shareMode = mode;
+                window.denyCopy = denied;
+                shareLog.length = 0;
+                document.querySelector("#copy-status").textContent = "";
+            }""",
+            [mode, denied],
+        )
+        link.press("Enter")
+        page.wait_for_function("msg => document.querySelector('#copy-status').textContent === msg", arg=message)
+        calls = [["copy", shared_url]]
+        if mode != "unsupported":
+            calls = [["share", {"title": title, "url": shared_url}], *calls, ["tick"]]
+        assert page.evaluate("shareLog") == calls
+        assert page.url == (shared_url if message == address else initial)
+        assert link.inner_text() == "Share"
+        assert link.evaluate("node => document.activeElement === node")
+        assert panel.locator("audio").evaluate("a => a.paused && a.currentTime === 0")
+        if message == manual:
+            page.evaluate("window.denyCopy = false; shareLog.length = 0")
+            page.keyboard.press("Tab")
+            assert panel.locator(".preview-copy").evaluate("node => document.activeElement === node")
+            page.keyboard.press("Enter")
+            page.wait_for_function("msg => document.querySelector('#copy-status').textContent === msg", arg=copied)
+            assert page.evaluate("shareLog") == [["copy", shared_url]]
+    print("PASS native preview share, cancellation, rejection, activation and copy retry")
+
+
 def check_site(site: Path):
     output = ROOT / "target/website-review"
     output.mkdir(parents=True, exist_ok=True)
@@ -412,6 +488,7 @@ def check_site(site: Path):
             page.locator("#install").screenshot(path=str(output / "install-hint-windows-scoop.png"))
             for base in (f"http://127.0.0.1:{server.server_port}/", url):
                 for width in (320, 1440):
+                    page.emulate_media(color_scheme="light" if base == url else "dark")
                     page.set_viewport_size({"width": width, "height": 1000})
                     slug = "preview-cherrymx-black-abs"
                     shared_url = f"{base}#{slug}"
@@ -444,6 +521,7 @@ def check_site(site: Path):
                     link = panel.get_by_role("link", name="Share preview link for Cherry MX Black · ABS keycaps")
                     page.evaluate(
                         """() => {
+                            Object.defineProperty(navigator, "share", {configurable: true, value: undefined});
                             window.previewCopies = [];
                             Object.defineProperty(navigator, "clipboard", {
                                 configurable: true,
@@ -483,6 +561,12 @@ def check_site(site: Path):
                     assert link.evaluate("node => document.activeElement === node")
                     assert variant.evaluate("audio => audio.paused && audio.currentTime === 0")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    page.evaluate("history.replaceState(null, '', '#sounds')")
+                    check_native_share(page, panel, link, shared_url)
+                    assert link.bounding_box() == bounds
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    theme = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'")
+                    panel.screenshot(path=str(output / f"copy-fallback-{theme}-{width}.png"))
                     print(f"PASS {base} {width}px: preview links, clipboard, focus and no autoplay")
 
             page.emulate_media(reduced_motion="no-preference")
@@ -497,6 +581,9 @@ def check_site(site: Path):
             assert no_js_page.locator(".pack audio[controls]").count() == 10
             assert no_js_page.locator(".sound-filters").is_hidden()
             assert no_js_page.locator(".sound-grid").is_visible()
+            no_js_page.locator(".pack summary").first.click()
+            no_js_page.locator(".preview-link").first.click()
+            no_js_page.wait_for_url(url + "#preview-cherrymx-black-pbt")
             no_js_page.close()
             browser.close()
     finally:

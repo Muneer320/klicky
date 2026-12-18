@@ -730,6 +730,11 @@ audio {
   color: #fff3e6;
   text-decoration: none;
 }
+.listen .preview-copy {
+  position: static;
+  flex-basis: 100%;
+  min-height: 42px;
+}
 .preview-link::before {
   content: "";
   width: 16px;
