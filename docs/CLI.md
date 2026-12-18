@@ -4,6 +4,34 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Configuration and sound locations
+
+**Unreleased.** Run `klicky paths` to find the settings file and sound folders,
+even with Klicky stopped. It does not load settings, create directories, contact
+the engine or check whether the displayed files exist. Paths can include your
+account name. Redact them before sharing output.
+
+Use `klicky paths --json` for scripts. Schema version 1 contains:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `config_file` | Configuration file used by the platform resolver. |
+| `user_sounds_dir` | First location searched for sound packs. |
+| `bundled_sounds_dirs` | Remaining search directories in order. Can be empty on macOS. Includes the system sounds override when set. |
+| `package_private_root` | Store destination for new data, otherwise `null`. |
+| `legacy_roots` | Shared locations that may retain pre-Store files, otherwise an empty array. |
+
+On Windows, the first two paths are logical paths. For a [Store installation](WINDOWS.md#files-and-custom-sounds),
+look for new `config.toml` and `sounds` entries under the package-private root.
+Older files may still be in the shared folder. The command does not inspect
+individual files to determine which copy Windows will read.
+
+The [platform defaults](CONFIGURATION.md) apply unless overridden.
+`KLICKY_SYSTEM_SOUNDS_DIR` must be absolute on Windows. If resolution fails or
+a path cannot be represented as Unicode in JSON, the command exits nonzero
+without writing partial JSON.
+
 ## Fish shell completions
 
 Linux and macOS users can optionally copy the static completion file from a

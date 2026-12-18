@@ -22,6 +22,12 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
+    /// Show configuration and sound locations without starting Klicky
+    Paths {
+        /// Print schema-versioned JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Query or control this app's audio output
     Audio {
         #[command(subcommand)]
@@ -110,6 +116,7 @@ enum ServiceAction {
 
 pub fn run() -> Result<()> {
     match Cli::parse().command {
+        Commands::Paths { json } => crate::path_report::run(json),
         Commands::Audio { action } => audio(action),
         Commands::Update { check, yes, json } => {
             if json {

@@ -21,6 +21,8 @@ mod macos_audio;
 mod media_keys;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod native_sink;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod path_report;
 mod playback;
 mod player;
 pub mod quiet;
