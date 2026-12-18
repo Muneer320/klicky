@@ -167,42 +167,92 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     });
   });
 }
-for (const link of document.querySelectorAll(".preview-link")) {
-  let feedbackTimer;
-  const copyPreviewLink = async (request) => {
-    const url = link.href;
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-    } catch {
-      // Leave a shareable URL in the address bar if clipboard access is denied.
+// Start both operations in the click task. A browser may consume user
+// activation for sharing, so a denied copy also gets a separate gesture.
+const sharePreview = async (data) => {
+  try {
+    if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) {
+      return false;
     }
+    await navigator.share(data);
+    return true;
+  } catch (error) {
+    // Closing the sheet should leave the address bar alone.
+    return error?.name === "AbortError";
+  }
+};
+
+const copyPreview = async (url) => {
+  try {
+    await navigator.clipboard.writeText(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+for (const link of document.querySelectorAll(".preview-link")) {
+  const variant = link.closest(".listen").querySelector(".variant").textContent.trim();
+  let feedbackTimer;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "copy preview-copy";
+  retry.textContent = "Copy link";
+  retry.setAttribute("aria-label", "Copy link for " + variant);
+  retry.hidden = true;
+  link.after(retry);
+
+  const finish = (request, url, copied, sheetHandled) => {
     if (request !== latestCopy) {
       return;
     }
+    window.clearTimeout(feedbackTimer);
+    link.classList.toggle("copied", copied);
     if (copied) {
-      link.classList.add("copied");
-      window.clearTimeout(feedbackTimer);
+      retry.hidden = document.activeElement !== retry;
       feedbackTimer = window.setTimeout(() => link.classList.remove("copied"), 2200);
       announceCopy("Preview link copied.", request);
-    } else {
+      return;
+    }
+    retry.hidden = false;
+    if (sheetHandled) {
+      announceCopy("Use Copy link to copy the preview URL.", request);
+      return;
+    }
+    try {
       if (location.href !== url) {
         history.pushState(null, "", url);
       }
-      link.classList.remove("copied");
       announceCopy("Copy the preview link from the address bar.", request);
+    } catch {
+      announceCopy("Use the preview link's context menu to copy its address.", request);
     }
   };
+
+  retry.addEventListener("blur", () => {
+    if (link.classList.contains("copied")) {
+      retry.hidden = true;
+    }
+  });
+  const start = (nativeShare) => {
+    const request = ++latestCopy;
+    const url = link.href;
+    Promise.all([
+      nativeShare && sharePreview({ title: "Klicky · " + variant, url }),
+      copyPreview(url),
+    ]).then(([sheetHandled, copied]) => {
+      finish(request, url, copied, sheetHandled);
+    }).catch(() => {
+      announceCopy("Use the preview link's context menu to copy its address.", request);
+    });
+  };
+  retry.addEventListener("click", () => start(false));
   link.addEventListener("click", (event) => {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return;
     }
     event.preventDefault();
-    const request = ++latestCopy;
-    copyPreviewLink(request).catch(() => {
-      announceCopy("Copy unavailable. Use the preview link's context menu.", request);
-    });
+    start(true);
   });
 }
 
