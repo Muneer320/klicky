@@ -8,9 +8,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Link the community welcome, winter-program guide, tracker walkthrough and first-PR guide from the README and website contributor sections ([#459](https://github.com/Muneer320/klicky/issues/459)).
+
+- Add a copyable PowerShell documentation-check command and retain separate APT/website validation guidance ([#369](https://github.com/Muneer320/klicky/issues/369)).
+
 - Show configuration and sound locations offline with `klicky paths` and `klicky paths --json` ([#392](https://github.com/Muneer320/klicky/issues/392)).
 
 - Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).
+
+- Open the native share sheet for individual sound previews where supported and offer a separate copy action when clipboard access is blocked ([#385](https://github.com/Muneer320/klicky/issues/385)).
 
 - Build a sound pack from an OGG recording and a key-by-key slice table with `tools/build_sound_pack.py` ([#394](https://github.com/Muneer320/klicky/issues/394)).
 
@@ -38,11 +44,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
+
 - Improve Linux source-link targets and mobile hero text contrast with a subtle frosted surface ([#420](https://github.com/Muneer320/klicky/issues/420)).
 - Show actionable errors when selecting missing sound packs, including a `klicky list` hint for long pack names (fixes [#390](https://github.com/Muneer320/klicky/issues/390)).
 
 - Clarify separate removal of the optional Linux tray and fix the Windows sound-pack help link ([#421](https://github.com/Muneer320/klicky/issues/421)).
 
+- Release Waybar, i3blocks and Polybar client pipe readers after command timeouts by stopping the command's process group, so descendants holding stdout or stderr no longer retain threads until they exit ([#412](https://github.com/Muneer320/klicky/issues/412)).
 - Query the live daemon before loading saved configuration in `status --json`, so a malformed config file no longer hides confirmed live pack, volume and Pause state ([#417](https://github.com/Muneer320/klicky/issues/417)).
 
 - Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
