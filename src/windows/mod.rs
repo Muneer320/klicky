@@ -33,7 +33,8 @@ impl TestRoot {
         let nonce = u128::from_le_bytes(process::current_identity().unwrap().nonce);
         let root = std::env::temp_dir().join(format!("klicky-{nonce:x}"));
         std::fs::create_dir(&root).unwrap();
-        Self(root)
+        // Match Paths::discover even when TEMP contains a short path alias.
+        Self(root.canonicalize().unwrap())
     }
     fn paths(&self) -> Paths {
         Paths::isolated(self.0.clone())
