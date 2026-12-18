@@ -34,8 +34,7 @@ impl Report {
         if let Some(family) = family {
             // MSIX redirects new writes. Existing standalone files may remain
             // visible through the same logical paths, even within one folder.
-            let shared = paths.data_dir();
-            let local = shared.parent().context("missing LocalAppData root")?;
+            let local = crate::windows::Paths::shared_local_app_data()?;
             report.package_private_root = Some(
                 local
                     .join("Packages")
@@ -44,7 +43,7 @@ impl Report {
                     .join("Local")
                     .join("Klicky"),
             );
-            report.legacy_roots.push(shared.to_owned());
+            report.legacy_roots.push(local.join("Klicky"));
         }
         Ok(report)
     }
@@ -93,7 +92,10 @@ pub(crate) fn run(json: bool) -> Result<()> {
 #[cfg(all(test, target_os = "windows"))]
 #[test]
 fn store_keeps_logical_paths_and_distinguishes_redirected_data() -> Result<()> {
-    let paths = crate::windows::Paths::discover()?;
+    // Simulate a default lookup already redirected inside the package.
+    let local = crate::windows::Paths::shared_local_app_data()?;
+    let private = local.join(r"Packages\Example_123\LocalCache\Local\Klicky");
+    let paths = crate::windows::Paths::isolated(private.clone());
     let standalone = Report::windows(&paths, None)?;
     assert!(standalone.package_private_root.is_none());
     assert!(standalone.legacy_roots.is_empty());
@@ -101,14 +103,7 @@ fn store_keeps_logical_paths_and_distinguishes_redirected_data() -> Result<()> {
     assert_eq!(store.config_file, standalone.config_file);
     assert_eq!(store.user_sounds_dir, standalone.user_sounds_dir);
     assert_eq!(store.bundled_sounds_dirs, standalone.bundled_sounds_dirs);
-    assert_eq!(store.legacy_roots, [paths.data_dir()]);
-    assert_eq!(
-        store.package_private_root.unwrap(),
-        paths
-            .data_dir()
-            .parent()
-            .unwrap()
-            .join(r"Packages\Example_123\LocalCache\Local\Klicky")
-    );
+    assert_eq!(store.legacy_roots, [local.join("Klicky")]);
+    assert_eq!(store.package_private_root, Some(private));
     Ok(())
 }

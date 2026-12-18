@@ -96,13 +96,22 @@ pub struct Paths {
 
 impl Paths {
     #[cfg(test)]
-    pub(super) fn isolated(data: PathBuf) -> Self {
+    pub(crate) fn isolated(data: PathBuf) -> Self {
         Self {
             bundle: data.clone(),
             data,
             session: 0,
         }
     }
+    /// Read the standalone root even when the calling package redirects LocalAppData.
+    pub(crate) fn shared_local_app_data() -> Result<PathBuf> {
+        use ::windows::Win32::UI::Shell::KF_FLAG_NO_PACKAGE_REDIRECTION;
+        let local = known_folder(&FOLDERID_LocalAppData, KF_FLAG_NO_PACKAGE_REDIRECTION)?
+            .context("shared LocalAppData is unavailable")?;
+        anyhow::ensure!(local.is_absolute(), "shared LocalAppData must be absolute");
+        Ok(local)
+    }
+
     /// Resolve known per-user data and the real executable directory; no CWD fallback.
     pub fn discover() -> Result<Self> {
         let local = local_app_data().context("LocalAppData is unavailable")?;
