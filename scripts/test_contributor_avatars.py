@@ -23,6 +23,24 @@ class AvatarTests(unittest.TestCase):
         self.assertEqual(sync.render(*updated, names + ["new-person"]), updated)
         self.assertEqual(sync.render(*updated, names), current)
 
+    def test_website_avatar_opens_new_tab(self):
+        self.assertIn('target="_blank" rel="noopener noreferrer"', sync.avatar("One", website=True))
+        self.assertNotIn("target=", sync.avatar("One"))
+
+    def test_author_credit_policy(self):
+        credits = "## People behind Klicky\n| [One](https://github.com/One) | x |\n"
+        self.assertFalse(sync.credit_required(credits, "ONE", "User"))
+        self.assertTrue(sync.credit_required(credits, "Other", "User"))
+        self.assertTrue(sync.credit_required(credits, "One-extra", "User"))
+        self.assertFalse(sync.credit_required(credits, "dependabot[bot]", "Bot"))
+        self.assertTrue(sync.credit_required(credits, "automation-looking", "User"))
+        self.assertFalse(sync.credit_required(credits, "Other", "User", True))
+        self.assertFalse(sync.credit_required(
+            credits + "| [Other](https://github.com/Other) | x |\n", "Other", "User"))
+        self.assertTrue(sync.credit_required(
+            credits + "\n## Join the contributors\n| [Other](https://github.com/Other) | x |\n",
+            "Other", "User"))
+
     def test_duplicate_and_unlinked_credit(self):
         credits = "## People behind Klicky\n| [One](https://github.com/One) | x |\n| Unlinked | x |\n"
         self.assertEqual(sync.profiles(credits), ["One"])

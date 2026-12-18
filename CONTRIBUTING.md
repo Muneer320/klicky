@@ -13,26 +13,23 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests
 
 ## Before starting
 
-Open an issue before changing any of these areas:
+Before implementing any change, including a small fix, documentation update or
+test, find the issue that covers it. Reuse the existing issue when the scope
+matches. If none does, open a focused issue first. Follow the issue's claim and
+assignment instructions, coordinate planned or reserved work there, and link the
+issue in your pull request.
 
-- Public CLI commands or configuration keys
-- Sound-pack format
-- Input permissions
-- Audio engine or buffer policy
-- Platform support claims
-- Production dependencies
-
-Straightforward bug fixes, documentation corrections, and narrowly scoped tests can go directly to a pull request.
-
-All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
+All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging. The generated-avatar job below is a narrowly scoped automation exception, still subject to branch protection.
 
 ## Contributor credit
 
 For your first contribution, append your name or GitHub handle, profile link and a short contribution summary to the table in [CONTRIBUTORS.md](CONTRIBUTORS.md). You can include this in the same PR as your work; the credit ships when the PR merges. Copy an existing row and replace the handle in its profile and history links. Keep one row per person and leave existing entries in place.
 
+The required contributor policy check fails if your GitHub account is missing from the proposed contributor table. Add your entry in the same PR; existing contributors pass without a reminder. GitHub bots are exempt. If you prefer not to be listed, ask a maintainer for the `contributor-credit-exempt` PR label.
+
 For later contributions, expand your existing summary only when you contribute in a new area or need to correct it. Use the existing full merged-PR and commit-history links instead of listing every PR manually. For completed work outside Git, such as testing, design or sound recordings, link the relevant issue, discussion or artifact so the credit can be reviewed too.
 
-The README and website avatar lists are generated from GitHub profile links in CONTRIBUTORS.md. Do not edit the avatar lists manually. After a credit change merges, the contributor avatar workflow opens or updates a synchronization PR if needed. To regenerate the lists locally (this updates `README.md` and `packaging/apt/index.html`), run `python3 scripts/sync-contributor-avatars.py`. Written credits without a GitHub profile remain welcome.
+Only maintain your entry in CONTRIBUTORS.md. After maintainers complete the linked setup, the dedicated avatar workflow updates the README and website portraits automatically after merge; do not regenerate or edit those sections in your PR. Written credits without a GitHub profile remain welcome. Maintainers can find setup and recovery details in [Contributor-avatar automation](docs/CONTRIBUTOR_AVATARS.md).
 
 Please keep credits factual and limited to the work being contributed. You can request a correction or removal through a documentation PR or Discussion. Maintainers review credits alongside the rest of the contribution.
 
@@ -125,17 +122,6 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 PYTHONUTF8=1 python3 -B scripts/check-docs.py
 ```
 
-### PowerShell documentation check
-
-On Windows, run the repository documentation check from PowerShell:
-
-```powershell
-$env:PYTHONUTF8 = '1'
-py -3 -B scripts/check-docs.py
-```
-
-Use an existing Python 3 installation; the optional root `.venv/` is described in [Development setup](#development-setup).
-
 Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
 For prose-only edits, run the documentation and whitespace checks without Rust
@@ -196,7 +182,20 @@ package checks and Defender scanning. Pinned cargo-audit/cargo-deb tools are cac
 separately; RustSec still reads current advisories. Replaceable PR artifacts last
 three days; ordinary master/candidate package retention remains fourteen days.
 
-For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, use the [documentation check above](#powershell-documentation-check).
+For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, set `$env:PYTHONUTF8 = '1'` before running these Python commands.
+
+### PowerShell documentation check
+
+On Windows, run the repository documentation check from PowerShell:
+
+```powershell
+$env:PYTHONUTF8 = '1'
+py -3 -B scripts/check-docs.py
+```
+
+Use an existing Python 3 installation; the optional root `.venv/` is described in [Development setup](#development-setup).
+
+This command checks documentation only; it does not replace the APT or website checks above.
 
 ## macOS menu checks
 

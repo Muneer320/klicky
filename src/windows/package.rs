@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 
 use ::windows::ApplicationModel::{StartupTask, StartupTaskState};
 use ::windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
-use ::windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+use ::windows::Win32::Storage::Packaging::Appx::{
+    GetCurrentPackageFamilyName, GetCurrentPackageFullName,
+};
 use ::windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
 use anyhow::{bail, Context, Result};
 use windows_core::{RuntimeType, HSTRING};
@@ -19,6 +21,22 @@ pub(crate) fn current() -> Result<bool> {
         error => Err(std::io::Error::from_raw_os_error(error.0 as i32))
             .context("query Windows package identity"),
     }
+}
+
+/// Stable across Store package versions; queried only after current identity is confirmed.
+pub(crate) fn family_name() -> Result<String> {
+    let mut length = 256;
+    let mut name = [0u16; 256];
+    unsafe {
+        GetCurrentPackageFamilyName(&mut length, Some(windows_core::PWSTR(name.as_mut_ptr())))
+    }
+    .ok()
+    .context("query Windows package family")?;
+    anyhow::ensure!(
+        (2..=256).contains(&length) && name[length as usize - 1] == 0,
+        "invalid Windows package family length"
+    );
+    String::from_utf16(&name[..length as usize - 1]).context("decode Windows package family")
 }
 
 struct Apartment;
@@ -88,5 +106,17 @@ pub(super) fn startup(enabled: Option<bool>) -> Result<Status> {
         StartupTaskState::DisabledByPolicy => Ok(Status::DisabledByPolicy),
         StartupTaskState::EnabledByPolicy => Ok(Status::EnabledByPolicy),
         _ => bail!("Unrecognized Windows startup task state"),
+    }
+}
+
+#[cfg(test)]
+mod identity_tests {
+    #[test]
+    fn native_package_family_agrees_with_current_process_identity() {
+        if super::current().unwrap() {
+            assert!(!super::family_name().unwrap().is_empty());
+        } else {
+            assert!(super::family_name().is_err());
+        }
     }
 }

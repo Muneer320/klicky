@@ -1,5 +1,6 @@
 //! One coordinator activates prepared state and retains ownership through teardown.
 mod activation;
+mod quiet;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -272,7 +273,7 @@ struct State {
     config: Config,
     config_loaded: bool,
     pack: Option<SoundPack>,
-    paused: bool,
+    quiet: crate::quiet::QuietState,
     recovering: bool,
     desktop_epoch: u64,
     started: Instant,
@@ -293,7 +294,7 @@ impl State {
     fn new(paths: Paths, options: Options, shared: Arc<Shared>, wakes: Receiver<()>) -> Self {
         Self {
             paths,
-            paused: options.paused,
+            quiet: crate::quiet::QuietState::new(options.paused),
             options,
             shared,
             wakes,
@@ -384,6 +385,7 @@ impl State {
                 return Ok(());
             }
             self.apply_desktop();
+            self.refresh_quiet()?;
             for _ in 0..8 {
                 let Ok(pending) = self.commands.try_recv() else {
                     break;
@@ -393,6 +395,7 @@ impl State {
                     break;
                 }
             }
+            self.refresh_quiet()?;
             self.sync_capture();
             for _ in 0..32 {
                 let Ok(press) = self.keys.try_recv() else {
@@ -419,9 +422,16 @@ impl State {
                     select.recv(packs.availability());
                 }
             }
-            let wait = self.options.duration.map_or(TICK, |limit| {
+            let mut wait = self.options.duration.map_or(TICK, |limit| {
                 limit.saturating_sub(self.started.elapsed()).min(TICK)
             });
+            if self.quiet.reasons().snoozed {
+                wait = wait.min(
+                    self.quiet
+                        .snooze_remaining(crate::quiet::clock::now()?)
+                        .unwrap_or_default(),
+                );
+            }
             let _ = select.ready_timeout(wait);
             let _ = self.wakes.try_recv();
         }
@@ -576,7 +586,9 @@ impl State {
             EngineState::Failed
         } else if self.pack.is_none() || !self.input_ready {
             EngineState::Starting
-        } else if self.paused || !self.shared.desktop_active.load(Ordering::Acquire) {
+        } else if self.quiet.reasons().is_quiet()
+            || !self.shared.desktop_active.load(Ordering::Acquire)
+        {
             EngineState::Paused
         } else if self.output.as_ref().is_some_and(Output::is_available) {
             EngineState::Ready
@@ -620,7 +632,7 @@ impl State {
             } else {
                 Availability::Unavailable
             },
-            manual_paused: self.paused,
+            manual_paused: self.quiet.reasons().manual_paused,
             can_select: true,
             can_enumerate: true,
             can_retry: true,
@@ -663,7 +675,7 @@ impl State {
         if matches!(command, Command::Stop {} | Command::PrepareUpdate {}) {
             let update = super::protocol::UpdateState {
                 restart: !self.shared.stop.swap(true, Ordering::AcqRel) && self.stopping.is_none(),
-                paused: self.paused,
+                paused: self.quiet.reasons().manual_paused,
             };
             self.begin_stop();
             self.receipts
@@ -714,6 +726,19 @@ impl State {
             return;
         }
         match command {
+            Command::Quiet { command } => match self.apply_quiet(&command) {
+                Ok(quiet) => {
+                    pending.respond(Outcome::Quiet { quiet });
+                }
+                Err(error) => {
+                    let code = if error.downcast_ref::<crate::quiet::SnoozeError>().is_some() {
+                        ErrorCode::InvalidRequest
+                    } else {
+                        ErrorCode::Unavailable
+                    };
+                    pending.respond(failure(code, &format!("{error:#}")));
+                }
+            },
             Command::Audio { command } => {
                 use crate::audio::AudioCommand;
                 match command {
@@ -754,9 +779,20 @@ impl State {
                 }
             }
             Command::Pause { paused } => {
-                self.paused = paused;
-                self.sync_capture();
-                pending.respond(self.success());
+                if self.quiet.reasons().manual_paused == paused {
+                    pending.respond(self.success());
+                    return;
+                }
+                self.quiet.set_manual_paused(paused);
+                match self.fence_quiet() {
+                    Ok(()) => {
+                        pending.respond(self.success());
+                    }
+                    Err(error) => {
+                        self.fault = Some(format!("{error:#}"));
+                        pending.respond(failure(ErrorCode::Unavailable, &format!("{error:#}")));
+                    }
+                }
             }
             Command::Switch { pack } => {
                 let deadline = pending.deadline;
@@ -977,7 +1013,7 @@ impl State {
         let view = View {
             snapshot: self.snapshot(),
             audio: self.audio_status(),
-            paused: self.paused,
+            paused: self.quiet.reasons().manual_paused,
             busy: self.active.is_some() || self.packs.as_ref().is_some_and(Worker::is_busy),
             last_error: self
                 .failure
