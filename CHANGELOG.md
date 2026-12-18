@@ -12,6 +12,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Add a copyable PowerShell documentation-check command and retain separate APT/website validation guidance ([#369](https://github.com/Muneer320/klicky/issues/369)).
 
+- Cover Windows coordinator, local control and login startup policies with isolated regression tests ([#414](https://github.com/Muneer320/klicky/issues/414)).
+
 - Show configuration and sound locations offline with `klicky paths` and `klicky paths --json` ([#392](https://github.com/Muneer320/klicky/issues/392)).
 
 - Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).

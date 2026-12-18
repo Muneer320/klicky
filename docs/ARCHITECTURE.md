@@ -252,6 +252,19 @@ flowchart LR
 
 Pack preparation and settings persistence stay outside the coordinator/audio callback. Session gating and generation changes invalidate obsolete input; output supervision handles route/stream recovery. The native frontend, startup worker, input and renderer participate in confirmed shutdown.
 
+### Windows regression checks
+
+Run `cargo test --locked --lib windows::` on Windows. The Windows portable core job runs these tests in the full suite. Check the named tests in the job log because other platforms compile out the Windows modules.
+
+| Test module | Boundary exercised |
+| --- | --- |
+| `runtime::tests` | Reserved Stop with full queues, desktop transitions, event age and epoch, expiry, late completion, activation failure and pending receipts |
+| `transactions::tests` | Candidate decoding before persistence, unreadable configuration and saved settings before activation |
+| `control::tests` and `process` | Private named pipes, frame limits, peer identity, receipt loss, cancellation, lease lifetime and a child process exit |
+| `startup::tests` and `package::identity_tests` | Temporary standalone shortcuts, edited and foreign entries, failed publication cleanup and Store startup policy |
+
+These tests use temporary data, a separate endpoint and synthetic events. Qualify live input, audio, Store registration and actual sign-in separately using the [verification guide](../.agents/skills/verify-klicky/SKILL.md).
+
 ## Runtime files
 
 Klicky uses the operating system's config directory through the `dirs` crate.
