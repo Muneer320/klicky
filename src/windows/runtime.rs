@@ -101,7 +101,7 @@ impl Controller {
                     sound_pack: config.sound_pack,
                     volume: config.volume,
                 },
-                paused: paused,
+                paused,
                 busy: true,
                 last_error: None,
                 finished: false,

@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Cover Windows coordinator, local control and login startup policies with isolated regression tests ([#414](https://github.com/Muneer320/klicky/issues/414)).
+
 - Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).
 
 - Build a sound pack from an OGG recording and a key-by-key slice table with `tools/build_sound_pack.py` ([#394](https://github.com/Muneer320/klicky/issues/394)).

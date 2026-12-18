@@ -423,7 +423,46 @@ fn missing_sound_pack_message(name: &str) -> String {
 }
 #[cfg(test)]
 mod tests {
-    use super::missing_sound_pack_message;
+    use super::*;
+
+    #[test]
+    fn switch_prepares_before_saving_and_returns_only_persisted_changes() -> Result<()> {
+        let root = crate::windows::TestRoot::new();
+        let paths = root.paths();
+        let store = ConfigStore::new(paths.clone());
+        let dir = paths.user_sounds_dir().join("candidate");
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("config.json"), r#"{"defines":{"A":[0,10]}}"#)?;
+        let job = || Job {
+            change: Change::Switch("candidate".into()),
+            deadline: Instant::now() + Duration::from_secs(60),
+            ticket: Ticket::new(),
+        };
+        let bad_pack = job();
+        assert!(prepare(&paths, &store, &bad_pack).is_err());
+        assert_eq!(bad_pack.ticket.phase(), Phase::Preparing);
+        assert!(!paths.config_path().try_exists()?);
+
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("sounds/cherrymx-black-abs/sound.ogg");
+        std::fs::copy(source, dir.join("sound.ogg"))?;
+        std::fs::write(paths.config_path(), b"invalid = [")?;
+        let bad_config = job();
+        assert!(prepare(&paths, &store, &bad_config).is_err());
+        assert_eq!(bad_config.ticket.phase(), Phase::Persisting);
+        assert_eq!(std::fs::read(paths.config_path())?, b"invalid = [");
+
+        std::fs::remove_file(paths.config_path())?;
+        let Prepared::Playback(PlaybackChange::Pack { config, pack }) =
+            prepare(&paths, &store, &job())?
+        else {
+            panic!("missing prepared pack")
+        };
+        assert_eq!(config.sound_pack, "candidate");
+        assert_eq!(store.load()?.sound_pack, config.sound_pack);
+        assert!(!pack.samples["A"].is_empty());
+        Ok(())
+    }
 
     #[test]
     fn missing_pack_error_includes_actionable_hint() {
