@@ -24,3 +24,24 @@ pub use lifecycle::InstanceOwner;
 pub use paths::Paths;
 pub(crate) use paths::{local_app_data, profile_dir};
 pub use process::ServerProcess;
+
+#[cfg(test)]
+struct TestRoot(std::path::PathBuf);
+#[cfg(test)]
+impl TestRoot {
+    fn new() -> Self {
+        let nonce = u128::from_le_bytes(process::current_identity().unwrap().nonce);
+        let root = std::env::temp_dir().join(format!("klicky-{nonce:x}"));
+        std::fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+    fn paths(&self) -> Paths {
+        Paths::isolated(self.0.clone())
+    }
+}
+#[cfg(test)]
+impl Drop for TestRoot {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
