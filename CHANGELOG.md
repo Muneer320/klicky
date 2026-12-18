@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add a copyable PowerShell documentation-check command and retain separate APT/website validation guidance ([#369](https://github.com/Muneer320/klicky/issues/369)).
+
 - Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).
 
 - Open the native share sheet for individual sound previews where supported and offer a separate copy action when clipboard access is blocked ([#385](https://github.com/Muneer320/klicky/issues/385)).
