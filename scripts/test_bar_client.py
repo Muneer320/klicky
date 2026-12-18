@@ -49,6 +49,8 @@ class TimeoutCleanupTest(unittest.TestCase):
             marker = Path(directory) / "descendant-ready"
 
             def start_ready(*args, **kwargs):
+                self.assertIs(kwargs.get("start_new_session"), True,
+                              "production cleanup requires a private process group")
                 # Keep cleanup isolated even when checking the old implementation.
                 kwargs["start_new_session"] = True
                 child = real_popen(*args, **kwargs)
@@ -79,6 +81,9 @@ class TimeoutCleanupTest(unittest.TestCase):
                         with self.assertRaises(bar.Unavailable):
                             bar.run([sys.executable, "-c", leader, str(marker)], [],
                                     timeout=0.15, diagnostics=diagnostics)
+                deadline = time.monotonic() + 2
+                while threading.active_count() > before and time.monotonic() < deadline:
+                    time.sleep(0.01)
                 after = threading.active_count()
                 self.assertEqual(before, after, f"retained {after - before} pipe reader thread(s)")
             finally:

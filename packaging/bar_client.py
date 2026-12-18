@@ -24,7 +24,6 @@ except ImportError:
 
 TIMEOUT = 5
 MAX_OUTPUT = 64 * 1024
-READER_GRACE = 1
 STEP = 0.05
 CONTROL_LOCK = "klicky-bar.lock"
 ADAPTER_NAME = "klicky-bar"
@@ -70,7 +69,7 @@ def _read_output(pipe, output):
         output.put(error)
 
 
-def _stop_command(child, readers):
+def _stop_command(child, readers, deadline):
     """Stop the command group before reaping its leader, then bound reader cleanup."""
     if child.returncode is None:
         if os.name == "posix":
@@ -81,7 +80,7 @@ def _stop_command(child, readers):
         child.wait()
     # Killing the group closes descendants' copies of the pipes, so readers reach EOF.
     for reader in readers:
-        reader.join(READER_GRACE)
+        reader.join(max(0, deadline - time.monotonic()))
 
 
 def run(klicky, args, timeout=TIMEOUT, diagnostics=False):
@@ -130,7 +129,7 @@ def run(klicky, args, timeout=TIMEOUT, diagnostics=False):
     except (queue.Empty, subprocess.TimeoutExpired):
         raise Unavailable("klicky did not answer in time") from None
     finally:
-        _stop_command(child, readers)
+        _stop_command(child, readers, deadline)
 
 
 def _reject_constant(name):
