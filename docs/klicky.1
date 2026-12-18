@@ -85,11 +85,19 @@ instead of falling back to saved preferences. This schema is
 the Unix status contract and does not promise the same schema on Windows.
 .TP
 .B paths [\-\-json]
-Show the configuration file, user sounds directory and any bundled sound
-directories in search order. Works while stopped and does not read settings
-or create directories. JSON schema version 1 reports config_file,
-user_sounds_dir, bundled_sounds_dirs, package_private_root and legacy_roots
-alongside schema_version. Paths may contain your account name.
+Show the configuration file and sound directories in search order.
+Works while stopped without reading settings or creating directories.
+Paths may contain your account name.
+.IP
+In JSON (schema_version 1), user_sounds_dir is searched first.
+The bundled_sounds_dirs array lists secondary directories in order,
+including any KLICKY_SYSTEM_SOUNDS_DIR override.
+.IP
+For Microsoft Store installations, config_file and user_sounds_dir are
+logical paths. New data goes under package_private_root. The legacy_roots
+array lists shared locations that may still hold older files.
+For other installations, package_private_root is null and legacy_roots
+is empty.
 .TP
 .B list
 List user and system sound packs.
