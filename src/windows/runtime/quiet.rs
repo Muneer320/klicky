@@ -58,65 +58,8 @@ mod tests {
     use super::*;
     use crate::windows::control::PendingCommand;
     use crate::windows::protocol::{Command, EngineState, Outcome};
-    use crate::windows::runtime::{Options, Shared};
-    use ::windows::Win32::System::Threading::CreateEventW;
-    use crossbeam_channel::bounded;
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use std::sync::{
-        atomic::{AtomicBool, AtomicU64},
-        Arc, Mutex,
-    };
+    use crate::windows::runtime::tests::state;
     use std::time::Instant;
-
-    // No engine spawn, pipe binding, global input, audio stream or config write.
-    fn state() -> State {
-        let (wake, wakes) = bounded(1);
-        let event = unsafe { CreateEventW(None, true, false, None).unwrap() };
-        let shared = Arc::new(Shared {
-            view: Mutex::new(super::super::View {
-                snapshot: crate::windows::protocol::Snapshot {
-                    state: EngineState::Starting,
-                    sound_pack: "eg-oreo".into(),
-                    volume: 0.8,
-                },
-                audio: crate::audio::AudioStatus {
-                    schema_version: 1,
-                    requested: None,
-                    active: None,
-                    availability: crate::audio::Availability::Initializing,
-                    manual_paused: false,
-                    can_select: true,
-                    can_enumerate: true,
-                    can_retry: true,
-                },
-                paused: false,
-                busy: false,
-                last_error: None,
-                finished: false,
-                already_running: false,
-                diagnostics: None,
-            }),
-            commands: Mutex::new(None),
-            changed: unsafe { OwnedHandle::from_raw_handle(event.0) },
-            stop: AtomicBool::new(false),
-            desktop_active: AtomicBool::new(true),
-            desktop_epoch: AtomicU64::new(0),
-            wake,
-        });
-        let mut state = State::new(
-            crate::windows::Paths::discover().unwrap(),
-            Options::default(),
-            shared,
-            wakes,
-        );
-        state.input_ready = true;
-        state.pack = Some(crate::SoundPack {
-            samples: Default::default(),
-            channels: 1,
-            sample_rate: 44100,
-        });
-        state
-    }
 
     #[test]
     fn coordinator_pause_resume_and_expiry_preserve_independent_reasons() {

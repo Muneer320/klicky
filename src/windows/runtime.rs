@@ -1,6 +1,8 @@
 //! One coordinator activates prepared state and retains ownership through teardown.
 mod activation;
 mod quiet;
+#[cfg(test)]
+mod tests;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -78,6 +80,44 @@ pub struct Controller {
     shared: Arc<Shared>,
 }
 impl Controller {
+    fn new(paused: bool) -> Result<(Self, Receiver<()>)> {
+        let changed = unsafe { CreateEventW(None, true, false, None)? };
+        let (wake, wakes) = bounded(1);
+        let config = Config::default();
+        let shared = Arc::new(Shared {
+            view: Mutex::new(View {
+                audio: crate::audio::AudioStatus {
+                    schema_version: 1,
+                    requested: None,
+                    active: None,
+                    availability: crate::audio::Availability::Initializing,
+                    manual_paused: paused,
+                    can_select: true,
+                    can_enumerate: true,
+                    can_retry: true,
+                },
+                snapshot: Snapshot {
+                    state: EngineState::Starting,
+                    sound_pack: config.sound_pack,
+                    volume: config.volume,
+                },
+                paused,
+                busy: true,
+                last_error: None,
+                finished: false,
+                already_running: false,
+                diagnostics: None,
+            }),
+            commands: Mutex::new(None),
+            changed: unsafe { OwnedHandle::from_raw_handle(changed.0) },
+            stop: AtomicBool::new(false),
+            desktop_active: AtomicBool::new(false),
+            desktop_epoch: AtomicU64::new(0),
+            wake,
+        });
+        Ok((Self { shared }, wakes))
+    }
+
     pub fn changed_handle(&self) -> BorrowedHandle<'_> {
         self.shared.changed.as_handle()
     }
@@ -122,41 +162,8 @@ pub struct Host {
 impl Host {
     /// The frontend must verify its desktop/session before enabling capture.
     pub fn spawn(paths: Paths, options: Options) -> Result<Self> {
-        let changed = unsafe { CreateEventW(None, true, false, None)? };
-        let (wake, wakes) = bounded(1);
-        let config = Config::default();
-        let shared = Arc::new(Shared {
-            view: Mutex::new(View {
-                audio: crate::audio::AudioStatus {
-                    schema_version: 1,
-                    requested: None,
-                    active: None,
-                    availability: crate::audio::Availability::Initializing,
-                    manual_paused: options.paused,
-                    can_select: true,
-                    can_enumerate: true,
-                    can_retry: true,
-                },
-                snapshot: Snapshot {
-                    state: EngineState::Starting,
-                    sound_pack: config.sound_pack,
-                    volume: config.volume,
-                },
-                paused: options.paused,
-                busy: true,
-                last_error: None,
-                finished: false,
-                already_running: false,
-                diagnostics: None,
-            }),
-            commands: Mutex::new(None),
-            changed: unsafe { OwnedHandle::from_raw_handle(changed.0) },
-            stop: AtomicBool::new(false),
-            desktop_active: AtomicBool::new(false),
-            desktop_epoch: AtomicU64::new(0),
-            wake,
-        });
-        let flags = Arc::clone(&shared);
+        let (controller, wakes) = Controller::new(options.paused)?;
+        let flags = Arc::clone(&controller.shared);
         let worker = thread::Builder::new()
             .name("klicky-engine".into())
             .spawn(move || {
@@ -202,7 +209,7 @@ impl Host {
                 }
             })?;
         Ok(Self {
-            controller: Controller { shared },
+            controller,
             worker: Some(worker),
         })
     }
@@ -875,16 +882,23 @@ impl State {
         }
     }
 
+    fn accept_press(&mut self, press: &Press, epoch: u64, now: Instant) -> bool {
+        if press.epoch != epoch {
+            self.diagnostics.obsolete_epoch += 1;
+            return false;
+        }
+        if now.saturating_duration_since(press.key.timestamp) > input::MAX_KEY_AGE {
+            self.diagnostics.stale += 1;
+            return false;
+        }
+        true
+    }
+
     fn play(&mut self, press: Press) {
         let Some(input) = &self.input else {
             return;
         };
-        if press.epoch != input.epoch() {
-            self.diagnostics.obsolete_epoch += 1;
-            return;
-        }
-        if press.key.timestamp.elapsed() > input::MAX_KEY_AGE {
-            self.diagnostics.stale += 1;
+        if !self.accept_press(&press, input.epoch(), Instant::now()) {
             return;
         }
         if self.engine_state() != EngineState::Ready {
