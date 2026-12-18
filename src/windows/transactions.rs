@@ -36,6 +36,13 @@ pub struct Ticket {
     phase: Arc<AtomicU8>,
 }
 impl Ticket {
+    pub(super) fn new() -> Self {
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            phase: Arc::new(AtomicU8::new(0)),
+        }
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }
@@ -203,10 +210,7 @@ impl Worker {
         if Instant::now() >= deadline {
             bail!("configuration transaction deadline expired");
         }
-        let ticket = Ticket {
-            cancelled: Arc::new(AtomicBool::new(false)),
-            phase: Arc::new(AtomicU8::new(0)),
-        };
+        let ticket = Ticket::new();
         self.jobs
             .as_ref()
             .context("pack worker is stopping")?
