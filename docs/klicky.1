@@ -87,7 +87,9 @@ the Unix status contract and does not promise the same schema on Windows.
 .B paths [\-\-json]
 Show the configuration file and sound directories in search order.
 Works while stopped without reading settings or creating directories.
-Paths may contain your account name.
+Paths may contain your account name. Text output replaces invalid Unicode
+with replacement characters. If a path cannot be represented as Unicode,
+JSON mode exits nonzero and writes nothing to standard output.
 .IP
 In JSON (schema_version 1), user_sounds_dir is searched first.
 The bundled_sounds_dirs array lists secondary directories in order,
