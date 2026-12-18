@@ -608,11 +608,47 @@ mod tests {
     }
 
     #[test]
-    fn validation_caps_decoding_and_accumulated_slices() -> Result<()> {
+    fn regular_decoder_stops_between_packets() -> Result<()> {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/cherrymx-black-abs/sound.ogg");
         let input = MediaSourceStream::new(Box::new(File::open(path)?), Default::default());
-        let error = decode(input, &|| false, Some(16)).unwrap_err();
+        let started = std::cell::Cell::new(false);
+        let error = decode(input, &|| started.replace(true), None).unwrap_err();
+        assert!(error.to_string().contains("cancelled"));
+        Ok(())
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn validation_file_budget_is_inclusive() -> Result<()> {
+        let fixture = PackFixture::new()?;
+        let path = fixture.0.join("sound.ogg");
+        fs::write(&path, b"1234")?;
+        assert_eq!(read_validation_file(&path, 4)?, b"1234");
+        assert!(read_validation_file(&path, 3)
+            .unwrap_err()
+            .to_string()
+            .contains("3-byte validation limit"));
+        Ok(())
+    }
+
+    #[test]
+    fn validation_caps_decoding_and_accumulated_slices() -> Result<()> {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/cherrymx-black-abs/sound.ogg");
+        let input = MediaSourceStream::new(Box::new(File::open(&path)?), Default::default());
+        let (pcm, _, _) = decode(input, &|| false, None)?;
+        let source = || -> Result<_> {
+            Ok(MediaSourceStream::new(
+                Box::new(File::open(&path)?),
+                Default::default(),
+            ))
+        };
+        assert_eq!(
+            decode(source()?, &|| false, Some(pcm.len()))?.0.len(),
+            pcm.len()
+        );
+        let error = decode(source()?, &|| false, Some(pcm.len() - 1)).unwrap_err();
         assert!(error
             .to_string()
             .contains("decoded sound-pack samples exceed"));

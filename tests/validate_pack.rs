@@ -199,3 +199,83 @@ fn unix_validation_bounds_files_and_rejects_non_regular_input() {
     assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
     assert!(audio.symlink_metadata().unwrap().is_symlink());
 }
+
+// Characterize current behavior for #415. Acceptance here does not imply that
+// incomplete recordings or empty slices are supported authoring formats.
+#[test]
+fn playback_and_offline_pack_compatibility() {
+    let fixture = Fixture::new();
+    let audio = fixture.pack.join("sound.ogg");
+    let original = fs::read(&audio).unwrap();
+    let check = |case: &str, windows_error: Option<&str>| {
+        let before = fixture.snapshot();
+        let pack = klicky::SoundPack::load(&fixture.pack)
+            .unwrap_or_else(|err| panic!("{case}: regular loader: {err:#}"));
+        if let (true, Some(error)) = (cfg!(windows), windows_error) {
+            fixture.rejected(&fixture.pack, error);
+        } else {
+            let output = fixture.validate(&fixture.pack);
+            assert!(
+                output.status.success(),
+                "{case}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(output.stderr.is_empty());
+            assert!(String::from_utf8_lossy(&output.stdout).contains("Sound pack is valid"));
+        }
+        fixture.untouched(&before);
+        pack
+    };
+
+    let valid = r#"{"defines":{"A":[0,10]}}"#;
+    fixture.write_config(valid);
+    assert!(!check("control", None).samples["A"].is_empty());
+
+    // Walk the bundled stream by its lacing tables. A capture pattern can also
+    // occur inside a payload, so a reverse byte search is ambiguous.
+    let mut last = 0;
+    loop {
+        assert_eq!(&original[last..last + 4], b"OggS");
+        let table_end = last + 27 + usize::from(original[last + 26]);
+        let end = table_end
+            + original[last + 27..table_end]
+                .iter()
+                .map(|&n| usize::from(n))
+                .sum::<usize>();
+        if end == original.len() {
+            assert_ne!(original[last + 5] & 4, 0);
+            break;
+        }
+        last = end;
+    }
+    fs::write(&audio, &original[..last]).unwrap();
+    check("missing final page", Some("no complete end page"));
+    fs::write(&audio, &original[..original.len() - 1]).unwrap();
+    check("partial final page", Some("truncated Ogg page payload"));
+
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/media/trim-click-example.wav"),
+        &audio,
+    )
+    .unwrap();
+    assert!(!check("renamed WAV", Some("invalid or chained Ogg stream")).samples["A"].is_empty());
+    fs::write(&audio, original).unwrap();
+    fixture.write_config(r#"{"defines":{}}"#);
+    assert!(check("empty map", Some("between 1 and 512 keys"))
+        .samples
+        .is_empty());
+    fixture.write_config(r#"{"defines":{"A":[0,0]}}"#);
+    assert!(check("empty slice", Some("empty or out-of-range")).samples["A"].is_empty());
+
+    let mut entries: Vec<_> = (0..512).map(|i| format!(r#""K{i}":[0,1]"#)).collect();
+    fixture.write_config(&format!("{{\"defines\":{{{}}}}}", entries.join(",")));
+    assert_eq!(check("512 keys", None).samples.len(), 512);
+    entries.push(r#""extra":[0,1]"#.to_owned());
+    fixture.write_config(&format!("{{\"defines\":{{{}}}}}", entries.join(",")));
+    assert_eq!(
+        check("513 keys", Some("between 1 and 512 keys"))
+            .samples
+            .len(),
+        513
+    );
+}

@@ -188,6 +188,8 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 
 The Linux/macOS playback loader does not currently enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
 
+For a pack that works across platforms, start with a copy and keep the original recording. If a WAV was renamed to `sound.ogg`, [convert it to Vorbis](#make-a-pack-from-your-own-recording). For a truncated stream, export again from the complete recording. Check that `defines` contains at least one key, remove silent or out-of-range slices, and split large maps into separate packs within the limits above. Recheck the timings after conversion.
+
 Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
 ## Make a pack from your own recording
