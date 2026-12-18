@@ -388,7 +388,14 @@ mod tests {
         let path = startup.folder.join("Klicky.lnk");
         fs::write(&path, b"another owner")?;
         // Simulate a foreign file appearing between inspect and the final move.
-        assert!(startup.create().is_err());
+        let error = startup
+            .create()
+            .unwrap_err()
+            .downcast::<::windows::core::Error>()?;
+        assert_eq!(
+            error.code(),
+            ::windows::Win32::Foundation::ERROR_ALREADY_EXISTS.to_hresult()
+        );
         assert_eq!(fs::read(path)?, b"another owner");
         assert_eq!(fs::read_dir(&startup.folder)?.count(), 1);
         Ok(())
