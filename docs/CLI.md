@@ -175,11 +175,34 @@ IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration i
 
 These text-status changes are in [#284](https://github.com/Muneer320/klicky/pull/284); the macOS menu update action is in [#280](https://github.com/Muneer320/klicky/pull/280). Both are included in v0.9.0. In v0.8.0, use `status --json` to inspect the confirmed Pause state.
 
-`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`.
+`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. Saved configuration is read only in that case, so a malformed file does not block JSON status while a live daemon answers. A live process that does not answer is reported as `running: false, process_exists: true`.
 
 `service autostart enable` and `service autostart disable` change login startup without starting, stopping or resuming the current daemon. Existing `service enable` and `service disable` keep their start/stop behavior.
 
 Pause is independent of volume and login startup, and resets on a daemon restart. It cancels active and queued sources. Resume discards input captured before the resume transition. Muting with `volume 0` keeps the daemon active.
+
+## Offline pack validation
+
+On Linux and macOS, run `klicky validate-pack DIRECTORY` to check a directory
+with `config.json` and `sound.ogg`. The command prints a plain success line or
+exits nonzero with a path-specific error. It works with Klicky stopped and
+does not start the engine or modify configuration or the pack.
+
+On macOS, validate only a stable local copy in a private directory. Make sure
+nobody can replace the files or any part of their path during validation.
+Under these conditions the check opens no audio or input devices. If a device
+node replaces a regular file between the metadata check and open, its open
+handler can run before the validator detects the change.
+
+The check preserves the Unix loader's [format and slice rules](SOUND_PACKS.md#range-validation-and-platform-limits).
+Its offline budget is 1 MiB for JSON, 32 MiB for encoded audio, and 256 MiB each
+for decoded and prepared 16-bit samples. Before decoder initialization, the
+validator limits Vorbis codebooks to a combined 1,048,576 entries and
+8,388,608 expanded lookup values (32 MiB of floats).
+Both input files must be regular files rather than symbolic links. On Linux the
+validator uses `/proc/self/fd` to read the file it checked.
+These limits apply to this command. See [Windows-only controls](#windows-only-controls)
+for the released Windows validator and its stricter format checks.
 
 ## Windows-only controls
 

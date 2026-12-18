@@ -336,9 +336,11 @@ fn change(command: Command) -> Result<()> {
             let store = ConfigStore::new(paths.clone());
             let saved = match command {
                 Command::Switch { pack } => {
-                    paths
-                        .resolve_sound_pack(&pack)?
-                        .context("Sound pack not found")?;
+                    paths.resolve_sound_pack(&pack)?.with_context(|| {
+                        format!(
+                            "Sound pack '{pack}' not found. Run 'klicky list' to see available sound packs."
+                        )
+                    })?;
                     store.update(|config| {
                         config.sound_pack = pack;
                         Ok(())
@@ -378,6 +380,7 @@ fn print_outcome(outcome: Outcome) -> Result<()> {
         Outcome::Failure { code, message } => bail!("{code:?}: {message}"),
         Outcome::UpdatePrepared { .. } => bail!("Unexpected installer preparation response"),
         Outcome::Diagnostics { .. } => bail!("Unexpected diagnostics response"),
+        Outcome::Quiet { .. } => bail!("Unexpected quiet response"),
     }
 }
 fn print_snapshot(snapshot: &Snapshot) {

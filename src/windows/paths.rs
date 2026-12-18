@@ -95,6 +95,14 @@ pub struct Paths {
 }
 
 impl Paths {
+    #[cfg(test)]
+    pub(super) fn isolated(data: PathBuf) -> Self {
+        Self {
+            bundle: data.clone(),
+            data,
+            session: 0,
+        }
+    }
     /// Resolve known per-user data and the real executable directory; no CWD fallback.
     pub fn discover() -> Result<Self> {
         let local = local_app_data().context("LocalAppData is unavailable")?;
@@ -224,7 +232,7 @@ impl Paths {
         Ok(names)
     }
 
-    pub(super) fn ensure_data_dir(&self) -> Result<()> {
+    pub(crate) fn ensure_data_dir(&self) -> Result<()> {
         files::ensure_directory(&self.data)
     }
 
