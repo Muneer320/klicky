@@ -182,7 +182,7 @@ def check_markdown_links(errors: list[str]) -> None:
         for target in markdown_link_destinations(text):
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
-            target = target.split("#", 1)[0]
+            target = target.split("#", 1)[0].split("?", 1)[0]
             target = target.replace(r"\(", "(").replace(r"\)", ")")
             if target and not (path.parent / unquote(target)).resolve().exists():
                 errors.append(f"broken link: {path.relative_to(ROOT)} -> {target}")

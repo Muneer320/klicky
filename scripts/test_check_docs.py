@@ -35,6 +35,16 @@ class MarkdownLinkTests(unittest.TestCase):
         check_docs.check_markdown_links(errors)
         return errors
 
+    def test_local_query_with_and_without_fragment(self):
+        self.write("guide.md")
+        for suffix in ("?plain=1", "?plain=1#usage"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.errors_for(f"[Guide](guide.md{suffix})"), [])
+                self.assertEqual(
+                    self.errors_for(f"[Gone](missing.md{suffix})"),
+                    ["broken link: README.md -> missing.md"],
+                )
+
     def test_percent_encoded_space_resolves(self):
         self.write("guide with spaces.md")
         errors = self.errors_for("[Guide](guide%20with%20spaces.md#usage)")
