@@ -1,8 +1,10 @@
+mod benchmark;
 mod settings;
 use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
+use benchmark::LatencyStats;
 
 #[cfg(target_os = "linux")]
 use crate::linux_audio as audio_backend;
@@ -108,7 +110,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         };
     }
 
-    let mut latencies: Vec<f64> = Vec::new();
+    let mut latencies = LatencyStats::default();
 
     println!(
         "klicky started with '{}' (volume: {})",
@@ -204,8 +206,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     }
                     resources.player.stop();
                     let _ = request.acknowledge();
-                    if benchmark && !latencies.is_empty() {
-                        print_latency_summary(&latencies);
+                    if benchmark && !latencies.samples.is_empty() {
+                        print_latency_summary(&latencies.samples);
                     }
                     return Ok(());
                 }
@@ -287,15 +289,15 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             if benchmark {
                 let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
                 let latency_ms = latency_us / 1000.0;
-                latencies.push(latency_ms);
+                latencies.record(latency_ms);
                 eprintln!(
                     "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
                     key_event.key_name,
                     latency_ms,
-                    latencies.iter().sum::<f64>() / latencies.len() as f64,
-                    latencies.iter().cloned().fold(f64::INFINITY, f64::min),
-                    latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-                    latencies.len(),
+                    latencies.average(),
+                    latencies.min,
+                    latencies.max,
+                    latencies.samples.len(),
                 );
             }
         }

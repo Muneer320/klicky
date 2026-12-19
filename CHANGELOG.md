@@ -72,6 +72,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Keep per-event Unix latency aggregation constant-time while retaining exact end-of-run percentiles ([#418](https://github.com/Muneer320/klicky/issues/418)).
+
 - Build the Windows qualification tool’s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
 - Refresh the root and Linux tray lockfiles to Serde 1.0.230 after 1.0.229 was yanked; retain all dependency-audit checks and exceptions unchanged ([#361](https://github.com/Muneer320/klicky/pull/361)).
