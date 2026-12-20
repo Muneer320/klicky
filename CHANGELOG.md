@@ -48,6 +48,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Ignore query strings when checking local Markdown file paths ([#371](https://github.com/Muneer320/klicky/issues/371)).
+
 - Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
 
 - Improve Linux source-link targets and mobile hero text contrast with a subtle frosted surface ([#420](https://github.com/Muneer320/klicky/issues/420)).
@@ -73,6 +75,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Keep per-event Unix latency aggregation constant-time while retaining exact end-of-run percentiles ([#418](https://github.com/Muneer320/klicky/issues/418)).
+
+- Separate planning and reserved work from blocked tasks and external dependencies in the contributor tracker ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
 - Build the Windows qualification tool’s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
