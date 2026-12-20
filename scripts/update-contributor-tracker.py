@@ -60,7 +60,7 @@ def people(assignees):
 def render(issues, pulls):
     groups = {name: [] for name in (
         "Available first contributions", "More available work", "Assigned issues",
-        "Planning, blocked and external dependencies", "Other open issues",
+        "Planning and reserved work", "Blocked and external dependencies", "Other open issues",
     )}
     for issue in sorted(issues, key=lambda item: item["number"]):
         if issue.get("pull_request") or issue["number"] == TRACKER or issue["state"] != "open":
@@ -68,8 +68,10 @@ def render(issues, pulls):
         labels = {label["name"] for label in issue["labels"]}
         if issue["assignees"]:
             group = "Assigned issues"
-        elif labels & {"planning", "blocked", "reserved-for-me"}:
-            group = "Planning, blocked and external dependencies"
+        elif "blocked" in labels:
+            group = "Blocked and external dependencies"
+        elif labels & {"planning", "reserved-for-me"}:
+            group = "Planning and reserved work"
         elif "good first issue" in labels:
             group = "Available first contributions"
         elif "help wanted" in labels:
