@@ -200,7 +200,7 @@ fn offline_file_limits_are_inclusive() {
     let format_error = if cfg!(windows) {
         "invalid or chained Ogg stream"
     } else {
-        "decode "
+        "no suitable format reader found"
     };
     fixture.rejected(&fixture.pack, format_error);
     fs::OpenOptions::new()
