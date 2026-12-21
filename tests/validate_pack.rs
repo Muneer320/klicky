@@ -329,9 +329,13 @@ fn playback_and_offline_pack_compatibility() {
     fixture.write_config(&format!(r#"{{"defines":{{"{key}":[0,1]}}}}"#));
     assert!(check("64-byte key", None).samples.contains_key(&key));
     fixture.write_config(&format!(r#"{{"defines":{{"{key}x":[0,1]}}}}"#));
-    check("65-byte key", Some("1 to 64 bytes"));
+    assert!(check("65-byte key", Some("1 to 64 bytes"))
+        .samples
+        .contains_key(&format!("{key}x")));
     fixture.write_config(r#"{"defines":{"":[0,1]}}"#);
-    check("empty key", Some("1 to 64 bytes"));
+    assert!(check("empty key", Some("1 to 64 bytes"))
+        .samples
+        .contains_key(""));
 
     fixture.write_config(r#"{"defines":{"A":[1,4000000000]}}"#);
     assert!(!check("clipped end", None).samples["A"].is_empty());
