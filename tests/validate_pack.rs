@@ -165,23 +165,80 @@ fn unix_validation_preserves_legacy_slice_ranges() {
     fixture.untouched(&before);
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
-fn unix_validation_bounds_files_and_rejects_non_regular_input() {
+fn offline_file_limits_are_inclusive() {
     let fixture = Fixture::new();
-    let config = fixture.pack.join("config.json");
-    fs::write(&config, vec![b' '; 1024 * 1024 + 1]).unwrap();
-    fixture.rejected(&fixture.pack, "1048576-byte validation limit");
+    let mut config = br#"{"defines":{"A":[0,10]}}"#.to_vec();
+    config.resize(1024 * 1024, b' ');
+    let path = fixture.pack.join("config.json");
+    fs::write(&path, &config).unwrap();
+    let output = fixture.validate(&fixture.pack);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    config.push(b' ');
+    fs::write(&path, config).unwrap();
+    assert!(klicky::SoundPack::load(&fixture.pack).is_ok());
+    let limit_kind = if cfg!(windows) {
+        "sound-pack"
+    } else {
+        "validation"
+    };
+    fixture.rejected(&fixture.pack, &format!("1048576-byte {limit_kind} limit"));
+
+    fixture.write_config(r#"{"defines":{"A":[0,10]}}"#);
+    // A zero-filled file exactly at the limit must reach format checking.
+    // The extra byte must instead fail at the input budget.
     let audio = fixture.pack.join("sound.ogg");
-    fixture.write_config(r#"{"defines":{"KeyA":[0,10]}}"#);
-    fs::File::options()
+    fs::File::create(&audio)
+        .unwrap()
+        .set_len(32 * 1024 * 1024)
+        .unwrap();
+    let format_error = if cfg!(windows) {
+        "invalid or chained Ogg stream"
+    } else {
+        "decode "
+    };
+    fixture.rejected(&fixture.pack, format_error);
+    fs::OpenOptions::new()
         .write(true)
         .open(&audio)
         .unwrap()
         .set_len(32 * 1024 * 1024 + 1)
         .unwrap();
-    fixture.rejected(&fixture.pack, "33554432-byte validation limit");
+    fixture.rejected(&fixture.pack, &format!("33554432-byte {limit_kind} limit"));
+}
 
+#[test]
+fn shipped_packs_load_and_validate_offline() {
+    let fixture = Fixture::new();
+    let mut count = 0;
+    for entry in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds")).unwrap() {
+        let dir = entry.unwrap().path();
+        if !dir.is_dir() {
+            continue;
+        }
+        klicky::SoundPack::load(&dir).unwrap_or_else(|err| panic!("{}: {err:#}", dir.display()));
+        let output = fixture.validate(&dir);
+        assert!(
+            output.status.success(),
+            "{}: {}",
+            dir.display(),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        count += 1;
+    }
+    assert!(count > 0);
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn unix_validation_rejects_non_regular_input() {
+    let fixture = Fixture::new();
+    let audio = fixture.pack.join("sound.ogg");
     fs::remove_file(&audio).unwrap();
     fs::create_dir(&audio).unwrap();
     let output = fixture.validate(&fixture.pack);
@@ -266,6 +323,22 @@ fn playback_and_offline_pack_compatibility() {
         .is_empty());
     fixture.write_config(r#"{"defines":{"A":[0,0]}}"#);
     assert!(check("empty slice", Some("empty or out-of-range")).samples["A"].is_empty());
+
+    // The Windows name limit counts UTF-8 bytes, not characters.
+    let key = "é".repeat(32);
+    fixture.write_config(&format!(r#"{{"defines":{{"{key}":[0,1]}}}}"#));
+    assert!(check("64-byte key", None).samples.contains_key(&key));
+    fixture.write_config(&format!(r#"{{"defines":{{"{key}x":[0,1]}}}}"#));
+    check("65-byte key", Some("1 to 64 bytes"));
+    fixture.write_config(r#"{"defines":{"":[0,1]}}"#);
+    check("empty key", Some("1 to 64 bytes"));
+
+    fixture.write_config(r#"{"defines":{"A":[1,4000000000]}}"#);
+    assert!(!check("clipped end", None).samples["A"].is_empty());
+    fixture.write_config(r#"{"defines":{"A":[4000000000,1]}}"#);
+    assert!(check("outside", Some("empty or out-of-range"))
+        .samples
+        .is_empty());
 
     let mut entries: Vec<_> = (0..512).map(|i| format!(r#""K{i}":[0,1]"#)).collect();
     fixture.write_config(&format!("{{\"defines\":{{{}}}}}", entries.join(",")));
