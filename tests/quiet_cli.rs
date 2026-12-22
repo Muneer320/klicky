@@ -117,15 +117,19 @@ mod unix {
                 out
             })
         };
-        for args in [
-            &["status"][..],
-            &["snooze", "1"],
-            &["snooze", "1440"],
-            &["toggle-pause"],
-            &["cancel-snooze"],
+        for (args, remaining) in [
+            (&["status"][..], Some(0)),
+            (&["snooze", "1"], Some(500)),
+            (&["snooze", "1"], Some(60_000)),
+            (&["snooze", "1440"], Some(86_400_000)),
+            (&["toggle-pause"], Some(500)),
+            (&["cancel-snooze"], None),
         ] {
-            let snoozed = args[0] == "snooze";
-            let status = json!({"schema_version":1,"reasons":{"manual_paused":true,"microphone":true,"snoozed":snoozed},"snooze_remaining_ms":snoozed.then_some(500)});
+            let status = json!({
+                "schema_version":1,
+                "reasons":{"manual_paused":true,"microphone":true,"snoozed":remaining.is_some()},
+                "snooze_remaining_ms":remaining
+            });
             let out = exchange(args, Some(json!({"pid":pid,"quiet":status})));
             assert!(out.status.success(), "{out:?}");
             assert_eq!(
