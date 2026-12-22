@@ -74,6 +74,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Keep per-event Unix latency aggregation constant-time while retaining exact end-of-run percentiles ([#418](https://github.com/Muneer320/klicky/issues/418)).
+
 - Separate planning and reserved work from blocked tasks and external dependencies in the contributor tracker ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
 - Build the Windows qualification tool’s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
