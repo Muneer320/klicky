@@ -142,6 +142,9 @@ impl State {
                 self.config.volume = config.volume;
                 // Apply the mute boundary before acknowledging the volume change.
                 self.sync_capture();
+                if let Some(error) = &self.fault {
+                    return Err(format!("Volume saved, but playback is unavailable: {error}"));
+                }
             }
         }
         if let Err(error) = self.apply_output_preference() {
