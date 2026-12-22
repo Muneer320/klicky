@@ -14,30 +14,45 @@ END = "<!-- contributor-tracker:end -->"
 TOKEN = re.compile(r"""<!--.*?(?:-->|$)|<(?:[^<>"']|"[^"]*"|'[^']*')*>|<[^<>]*>|`+""", re.DOTALL)
 
 
-def markup_tokens(value):
+# In descriptions, consume a fence or a comment first, whichever opens first.
+BLOCK_TOKEN = re.compile(
+    r"(?m:^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*)|" + TOKEN.pattern, re.DOTALL
+)
+
+
+def strip_markup(value, *, blocks=False):
     # A closing delimiter can occur inside what only looks like an HTML tag.
     # Index raw runs once, then skip whole code spans when looking for markup.
     next_run = {}
     ends = {}
-    for run in reversed(list(re.finditer(r"`+", value))):
+    for run in reversed(list(re.finditer(r"\n[ \t\r]*\n|`+", value))):
+        if run[0].startswith("\n"):
+            next_run.clear()
+            continue
         width = run.end() - run.start()
         if width in next_run:
             ends[run.start()] = next_run[width]
         next_run[width] = run.end()
 
-    pos = 0
-    while token := TOKEN.search(value, pos):
-        pos = ends.get(token.start(), token.end())
-        if value[token.start()] == "<":
-            yield token
-
-
-def strip_markup(value):
+    pattern = BLOCK_TOKEN if blocks else TOKEN
     parts = []
-    start = 0
-    for token in markup_tokens(value):
+    start = pos = 0
+    while token := pattern.search(value, pos):
+        if token.lastgroup == "fence":
+            fence = token["fence"]
+            closing = re.compile(rf"(?m)^[ \t]*{fence[0]}{{{len(fence)},}}[ \t\r]*$")
+            close = closing.search(value, token.end())
+            pos = close.end() if close else len(value)
+        else:
+            pos = ends.get(token.start(), token.end())
+            if token[0].startswith("`") or (blocks and not token[0].startswith("<!--")):
+                continue
         parts.append(value[start:token.start()])
-        start = token.end()
+        # A removed block on its own line must not create a paragraph break.
+        if blocks and (not token.start() or value[token.start() - 1] == "\n"):
+            if value.startswith("\n", pos):
+                pos += 1
+        start = pos
     parts.append(value[start:])
     return "".join(parts)
 
@@ -53,33 +68,9 @@ def text(value, *, limit=None):
 
 def description(body):
     lines = []
-    fence = None
-    comment = False
-    for line in (body or "").splitlines():
-        if fence:
-            marker = re.match(r"^(`{3,}|~{3,})(.*)$", line.strip())
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= fence[1] and not marker[2].strip():
-                fence = None
-            continue
-        if comment:
-            _, close, line = line.partition("-->")
-            if not close:
-                continue
-            comment = False
-        if "<!--" in line:
-            parts = []
-            start = 0
-            for token in markup_tokens(line):
-                if token.group().startswith("<!--"):
-                    parts.append(line[start:token.start()])
-                    start = token.end()
-                    comment = not token.group().endswith("-->")
-            line = "".join(parts) + line[start:]
+    body = (body or "").replace("\r\n", "\n")
+    for line in strip_markup(body, blocks=True).splitlines():
         line = line.strip()
-        marker = re.match(r"^(`{3,}|~{3,})", line)
-        if marker:
-            fence = (marker[1][0], len(marker[1]))
-            continue
         if not line and lines:
             break
         if not line or line.startswith(("#", ">")):
