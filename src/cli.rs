@@ -17,6 +17,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Query or change live quiet reasons and print confirmed JSON
+    Quiet {
+        #[command(subcommand)]
+        command: crate::quiet::control::Command,
+    },
     /// Show configuration and sound locations without starting Klicky
     Paths {
         /// Print schema-versioned JSON
@@ -102,6 +107,7 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Quiet { command } => crate::quiet::control::run_cli(command, ipc::quiet_command)?,
         Commands::Paths { json } => crate::path_report::run(json)?,
         Commands::Audio { action } => cmd_audio(action)?,
         Commands::Update { check, yes, json } => {
