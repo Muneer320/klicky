@@ -48,6 +48,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Stop queued and playing Windows sounds on mute so they cannot resume after a quick unmute ([#487](https://github.com/Muneer320/klicky/issues/487)).
 - Ignore query strings when checking local Markdown file paths ([#371](https://github.com/Muneer320/klicky/issues/371)).
 
 - Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).

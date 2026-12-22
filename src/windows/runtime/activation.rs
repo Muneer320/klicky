@@ -138,7 +138,11 @@ impl State {
                     }
                 }
             }
-            PlaybackChange::Volume(config) => self.config.volume = config.volume,
+            PlaybackChange::Volume(config) => {
+                self.config.volume = config.volume;
+                // Apply the mute boundary before acknowledging the volume change.
+                self.sync_capture();
+            }
         }
         if let Err(error) = self.apply_output_preference() {
             self.clear_output();
