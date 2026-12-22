@@ -10,6 +10,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Add a read-only GNOME tray session diagnostic with fixture checks ([#204](https://github.com/Muneer320/klicky/issues/204)).
 
+- Add the optional `retro-pulse` synthesized retro electronic example sound pack and reproducible generator under `examples/sound-packs/retro-pulse/` ([#380](https://github.com/Muneer320/klicky/issues/380)).
+
+- Inspect quiet reasons, toggle manual Pause and manage timed Snooze with `klicky quiet` ([#465](https://github.com/Muneer320/klicky/issues/465)).
+
 - Document current sound-pack compatibility and add regression tests without changing Unix validation policy ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Link the community welcome, winter-program guide, tracker walkthrough and first-PR guide from the README and website contributor sections ([#459](https://github.com/Muneer320/klicky/issues/459)).
@@ -49,6 +53,12 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
 
 ### Fixed
+
+- Match command copy labels to their accessible names and hide a successful preview retry when focus leaves ([#485](https://github.com/Muneer320/klicky/issues/485)).
+
+- Keep key names and CLI placeholders in contributor tracker code spans ([#483](https://github.com/Muneer320/klicky/issues/483)).
+
+- Stop queued and playing Windows sounds on mute so they cannot resume after a quick unmute ([#487](https://github.com/Muneer320/klicky/issues/487)).
 
 - Ignore query strings in local Markdown paths and skip external URLs regardless of scheme casing, including protocol-relative URLs ([#371](https://github.com/Muneer320/klicky/issues/371), [#481](https://github.com/Muneer320/klicky/issues/481)).
 

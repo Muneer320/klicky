@@ -8,7 +8,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | Contributor | Contribution summary | History |
 |---|---|---|
 | [Muneer320](https://github.com/Muneer320) | Project maintenance, cross-platform development and distribution | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AMuneer320) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Muneer320) |
-| [trippusultan](https://github.com/trippusultan) | Desktop integrations, update handoffs, Windows lifecycle tests and path reporting, sound-pack tooling, documentation checks and contributor checks | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Atrippusultan) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=trippusultan) |
+| [trippusultan](https://github.com/trippusultan) | Desktop integrations, update handoffs, Windows lifecycle tests, path reporting and quiet CLI controls, sound-pack tooling, documentation checks and contributor checks | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Atrippusultan) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=trippusultan) |
 | [Sauhard74](https://github.com/Sauhard74) | Original macOS project, cached audio engine and Unix-socket controls | [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Sauhard74) |
 | [akshaj658](https://github.com/akshaj658) | macOS Core Audio output selection and menu integration | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aakshaj658) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=akshaj658) |
 | [erdellll](https://github.com/erdellll) | Documentation link checking and custom sound-pack guides | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aerdellll) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=erdellll) |
@@ -29,6 +29,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [jay23606](https://github.com/jay23606) | Unix live JSON status and bar-client timeout cleanup | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Ajay23606) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=jay23606) |
 | [Sanjai-Gopal](https://github.com/Sanjai-Gopal) | Windows contributor-check documentation and macOS manual paths | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ASanjai-Gopal) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Sanjai-Gopal) |
 | [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests, Unix benchmark aggregation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
+| [Bedang-das](https://github.com/Bedang-das) | Optional retro electronic example sound pack and reproducible synthesizer | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABedang-das) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bedang-das) |
 
 ## Join the contributors
 
