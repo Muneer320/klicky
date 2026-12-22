@@ -1,4 +1,4 @@
-"""Regression checks for contributor-tracker grouping and counts."""
+"""Regression checks for contributor-tracker text, grouping and counts."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -26,6 +26,32 @@ def group(rendered, name, count):
     return rendered.split(
         f"<summary><strong>{name} ({count})</strong></summary>", 1
     )[1].split("</details>", 1)[0]
+
+
+class TrackerTextTests(unittest.TestCase):
+    def test_key_names_survive_in_the_rendered_row(self):
+        body = "x" * 132 + " Try `klicky <Tab>` and `klicky help <Tab>`. More text follows."
+        rendered = tracker.render([issue(478, [], body=body)], [])
+        self.assertIn(
+            "Try &#96;klicky &lt;Tab&gt;&#96; and &#96;klicky help &lt;Tab&gt;&#96;.",
+            rendered,
+        )
+
+    def test_description_limit_does_not_split_an_entity(self):
+        self.assertEqual(tracker.description("x" * 176 + "|more"), "x" * 176 + "&#124;...")
+
+    def test_code_stays_escaped_and_surrounding_markup_is_removed(self):
+        body = "<b>Use</b> ``cmd ` <DIRECTORY> | @name`` <!-- hidden --> <i>here</i>"
+        self.assertEqual(
+            tracker.description(body),
+            "Use &#96;&#96;cmd &#96; &lt;DIRECTORY&gt; &#124; @\u200bname&#96;&#96; here",
+        )
+
+    def test_unmatched_delimiter_does_not_hide_later_code(self):
+        self.assertEqual(
+            tracker.text("`` <b>Try</b> `<Tab>` <br>"),
+            "&#96;&#96; Try &#96;&lt;Tab&gt;&#96;",
+        )
 
 
 class TrackerGroupingTests(unittest.TestCase):

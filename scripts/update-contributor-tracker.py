@@ -10,9 +10,35 @@ START = "<!-- contributor-tracker:start -->"
 END = "<!-- contributor-tracker:end -->"
 
 
-def text(value):
-    value = re.sub(r"<[^>]*>", "", str(value or ""))
+def strip_markup(value):
+    # Index equal-length backtick runs once so unmatched openers need no rescans.
+    runs = list(re.finditer(r"`+", value))
+    next_run = {}
+    ends = {}
+    for run in reversed(runs):
+        width = run.end() - run.start()
+        if width in next_run:
+            ends[run.start()] = next_run[width]
+        next_run[width] = run.end()
+
+    parts = []
+    start = 0
+    for run in runs:
+        if run.start() < start or run.start() not in ends:
+            continue
+        parts.append(re.sub(r"<[^>]*>", "", value[start:run.start()]))
+        start = ends[run.start()]
+        parts.append(value[run.start():start])
+    parts.append(re.sub(r"<[^>]*>", "", value[start:]))
+    return "".join(parts)
+
+
+def text(value, *, limit=None):
+    value = strip_markup(str(value or ""))
     value = " ".join(value.split())
+    # Count visible characters before escaping expands them into HTML entities.
+    if limit is not None and len(value) > limit:
+        value = value[:limit - 3] + "..."
     return value.replace("&", "&amp;").replace("\\", "&#92;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("[", "&#91;").replace("]", "&#93;").replace("`", "&#96;").replace("@", "@\u200b")
 
 
@@ -48,8 +74,7 @@ def description(body):
         if not line or line.startswith(("#", ">")):
             continue
         lines.append(line)
-    result = text(" ".join(lines))
-    return result if len(result) <= 180 else result[:177] + "..."
+    return text(" ".join(lines), limit=180)
 
 
 def people(assignees):
