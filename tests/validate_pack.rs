@@ -179,9 +179,20 @@ fn offline_file_limits_are_inclusive() {
         String::from_utf8_lossy(&output.stderr)
     );
 
+    #[cfg(feature = "pack-prototype")]
+    klicky::SoundPack::load_budgeted(&fixture.pack, &|| false).unwrap();
     config.push(b' ');
     fs::write(&path, config).unwrap();
     assert!(klicky::SoundPack::load(&fixture.pack).is_ok());
+    #[cfg(feature = "pack-prototype")]
+    let rejects = |reason: &str| {
+        let err = klicky::SoundPack::load_budgeted(&fixture.pack, &|| false)
+            .err()
+            .unwrap();
+        assert!(format!("{err:#}").contains(reason), "{err:#}");
+    };
+    #[cfg(feature = "pack-prototype")]
+    rejects("1048576-byte sound-pack limit");
     let limit_kind = if cfg!(windows) {
         "sound-pack"
     } else {
@@ -203,6 +214,8 @@ fn offline_file_limits_are_inclusive() {
         "no suitable format reader found"
     };
     fixture.rejected(&fixture.pack, format_error);
+    #[cfg(feature = "pack-prototype")]
+    rejects("invalid or chained Ogg stream");
     fs::OpenOptions::new()
         .write(true)
         .open(&audio)
@@ -210,6 +223,8 @@ fn offline_file_limits_are_inclusive() {
         .set_len(32 * 1024 * 1024 + 1)
         .unwrap();
     fixture.rejected(&fixture.pack, &format!("33554432-byte {limit_kind} limit"));
+    #[cfg(feature = "pack-prototype")]
+    rejects("33554432-byte sound-pack limit");
 }
 
 #[test]
@@ -255,6 +270,8 @@ fn unix_validation_rejects_non_regular_input() {
     assert!(output.stdout.is_empty());
     assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
     assert!(audio.symlink_metadata().unwrap().is_symlink());
+    #[cfg(feature = "pack-prototype")]
+    assert!(klicky::SoundPack::load_budgeted(&fixture.pack, &|| false).is_err());
 }
 
 // Characterize current behavior for #415. Acceptance here does not imply that

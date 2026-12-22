@@ -1,4 +1,4 @@
-//! Bounded, cancellable sound-pack loading for Windows transactions.
+//! Bounded, cancellable sound-pack loading for Windows transactions and optional Unix playback.
 use std::io::{Cursor, Read};
 
 use anyhow::bail;
@@ -76,7 +76,7 @@ impl SoundPack {
 
 #[cfg(feature = "pack-prototype")]
 impl SoundPack {
-    /// Local experiment for trusted pack directories. No engine callers.
+    /// Prepare a complete pack before the engine commits the switch.
     pub fn load_budgeted(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
         check(cancelled)?;
         let (config, audio) = Self::checked_input(dir, cancelled)?;
@@ -177,6 +177,10 @@ fn check(cancelled: &impl Fn() -> bool) -> Result<()> {
 }
 
 fn read_bounded(path: &Path, limit: usize, cancelled: &impl Fn() -> bool) -> Result<Vec<u8>> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let mut file =
+        open_validation_file(path).with_context(|| format!("open {}", path.display()))?;
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 16 * 1024];
@@ -263,6 +267,20 @@ fn validate_ogg(bytes: &[u8], cancelled: &impl Fn() -> bool) -> Result<()> {
     Ok(())
 }
 
+fn check_decoded_capacity(used: usize, incoming: usize) -> Result<()> {
+    if incoming > MAX_PCM_SAMPLES.saturating_sub(used) {
+        bail!("decoded sound pack exceeds 256 MiB");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn decoded_limit_includes_the_last_packet_capacity() {
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1024, 1024).is_ok());
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1023, 1024).is_err());
+}
+
 fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u16, u32)> {
     check(cancelled)?;
     let source = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
@@ -284,7 +302,10 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     let id = track.id;
     let params = track.codec_params.clone();
     if params.codec != CODEC_TYPE_VORBIS {
+        #[cfg(target_os = "windows")]
         bail!("Windows sound packs require Ogg Vorbis");
+        #[cfg(not(target_os = "windows"))]
+        bail!("sound packs require Ogg Vorbis");
     }
     let rate = params
         .sample_rate
@@ -296,6 +317,13 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     if !(8000..=192000).contains(&rate) || !(1..=2).contains(&channels) {
         bail!("sound pack requires mono/stereo PCM at 8 to 192 kHz");
     }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    check_vorbis_setup(
+        params
+            .extra_data
+            .as_deref()
+            .context("missing Vorbis headers")?,
+    )?;
     let mut decoder = symphonia::default::get_codecs().make(&params, &DecoderOptions::default())?;
     let mut samples = Vec::new();
     #[cfg(feature = "pack-prototype")]
@@ -320,9 +348,7 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
             .capacity()
             .checked_mul(usize::from(channels))
             .context("PCM capacity overflow")?;
-        if capacity > MAX_PCM_SAMPLES.saturating_sub(samples.len()) {
-            bail!("decoded sound pack exceeds 256 MiB");
-        }
+        check_decoded_capacity(samples.len(), capacity)?;
         #[cfg(feature = "pack-prototype")]
         let buffer = {
             if scratch.as_ref().is_none_or(|b| b.capacity() < capacity) {

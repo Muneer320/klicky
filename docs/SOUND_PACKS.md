@@ -186,7 +186,32 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 - At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
 - One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
 
-The Linux/macOS playback loader does not currently enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+The default Linux/macOS playback loader does not enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+#### Experimental Unix playback policy (#415)
+
+Build with `cargo build --locked --release --features pack-prototype` to try the
+Windows pack limits above at Linux and macOS startup and during live switches.
+This build requires regular files for both inputs. Use a private, stable local
+directory and replace symlinks with copies. On Linux, the check uses `/proc/self/fd`.
+The [offline validator](CLI.md#offline-pack-validation) keeps its own rules.
+A successful offline check alone cannot establish compatibility with this build.
+
+| Input | Default Unix playback | Unix offline check | Experimental playback and Windows validator |
+| --- | --- | --- | --- |
+| Complete bundled Vorbis pack | Accept | Accept | Accept |
+| Missing or partial final page in the test recording | Accept | Accept | Reject |
+| WAV fixture named `sound.ogg` | Accept | Accept | Reject |
+| Empty map, empty slice, 513 keys, empty or 65-byte key | Accept | Accept | Reject |
+| Slice starts past the recording | Skip | Skip | Reject |
+| Nonempty slice extends beyond the recording | Clip | Clip | Clip |
+
+The table describes the tested fixtures. The experiment charges overlapping
+ranges separately against the prepared limit even when identical ranges share
+one audio buffer. A rejected live switch keeps the active pack and saved settings.
+Startup has no previous pack to retain. If the saved pack fails, select a known
+good pack such as `klicky switch eg-oreo` while stopped, then restart.
+Switching while stopped saves a name without checking its audio.
 
 For a pack that works across platforms, start with a copy and keep the original recording. If a WAV was renamed to `sound.ogg`, [convert it to Vorbis](#make-a-pack-from-your-own-recording). For a truncated stream, export again from the complete recording. Check that `defines` contains at least one key, remove silent or out-of-range slices, and split large maps into separate packs within the limits above. Recheck the timings after conversion.
 
