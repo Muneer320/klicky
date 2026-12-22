@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add the optional `retro-pulse` synthesized retro electronic example sound pack and reproducible generator under `examples/sound-packs/retro-pulse/` ([#380](https://github.com/Muneer320/klicky/issues/380)).
+
 - Inspect quiet reasons, toggle manual Pause and manage timed Snooze with `klicky quiet` ([#465](https://github.com/Muneer320/klicky/issues/465)).
 
 - Document current sound-pack compatibility and add regression tests without changing Unix validation policy ([#415](https://github.com/Muneer320/klicky/issues/415)).
