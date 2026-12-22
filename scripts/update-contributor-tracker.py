@@ -10,29 +10,34 @@ START = "<!-- contributor-tracker:start -->"
 END = "<!-- contributor-tracker:end -->"
 
 
-def strip_markup(value):
-    # Index equal-length backtick runs once so unmatched openers need no rescans.
-    # Consume whole tags, including quoted attributes, before matching delimiters.
-    tokens = list(re.finditer(r"""<(?:[^<>"']|"[^"]*"|'[^']*')*>|`+""", value))
+# Prefer complete quoted attributes, then fall back to the next > for malformed tags.
+TOKEN = re.compile(r"""<!--.*?(?:-->|$)|<(?:[^<>"']|"[^"]*"|'[^']*')*>|<[^<>]*>|`+""", re.DOTALL)
+
+
+def markup_tokens(value):
+    # A closing delimiter can occur inside what only looks like an HTML tag.
+    # Index raw runs once, then skip whole code spans when looking for markup.
     next_run = {}
     ends = {}
-    for run in reversed(tokens):
-        if value[run.start()] == "<":
-            continue
+    for run in reversed(list(re.finditer(r"`+", value))):
         width = run.end() - run.start()
         if width in next_run:
             ends[run.start()] = next_run[width]
         next_run[width] = run.end()
 
+    pos = 0
+    while token := TOKEN.search(value, pos):
+        pos = ends.get(token.start(), token.end())
+        if value[token.start()] == "<":
+            yield token
+
+
+def strip_markup(value):
     parts = []
     start = 0
-    for token in tokens:
-        if token.start() < start:
-            continue
+    for token in markup_tokens(value):
         parts.append(value[start:token.start()])
-        start = ends.get(token.start(), token.end())
-        if value[token.start()] != "<":
-            parts.append(value[token.start():start])
+        start = token.end()
     parts.append(value[start:])
     return "".join(parts)
 
@@ -61,13 +66,15 @@ def description(body):
             if not close:
                 continue
             comment = False
-        while "<!--" in line:
-            before, _, remaining = line.partition("<!--")
-            _, close, after = remaining.partition("-->")
-            line = before + after
-            if not close:
-                comment = True
-                break
+        if "<!--" in line:
+            parts = []
+            start = 0
+            for token in markup_tokens(line):
+                if token.group().startswith("<!--"):
+                    parts.append(line[start:token.start()])
+                    start = token.end()
+                    comment = not token.group().endswith("-->")
+            line = "".join(parts) + line[start:]
         line = line.strip()
         marker = re.match(r"^(`{3,}|~{3,})", line)
         if marker:

@@ -51,6 +51,28 @@ class TrackerTextTests(unittest.TestCase):
         body = '<a title="try `x > y`">See</a> `<Tab>`'
         self.assertEqual(tracker.description(body), "See &#96;&lt;Tab&gt;&#96;")
 
+    def test_code_closes_inside_apparent_attribute(self):
+        body = 'Use `<a href="`"> <b>outside</b> and `<Tab>`'
+        self.assertEqual(
+            tracker.description(body),
+            'Use &#96;&lt;a href="&#96;"&gt; outside and &#96;&lt;Tab&gt;&#96;',
+        )
+
+    def test_title_comments_and_unclosed_quotes(self):
+        for title in ("<!-- don't --> Fix parser", "<b title='x> Fix parser"):
+            with self.subTest(title=title):
+                self.assertEqual(tracker.text(title), "Fix parser")
+
+    def test_literal_comment_in_code(self):
+        value = "Use `<!-- x -->` <!-- hidden --> here"
+        expected = "Use &#96;&lt;!-- x --&gt;&#96; here"
+        self.assertEqual(tracker.text(value), expected)
+        self.assertEqual(tracker.description(value), expected)
+
+    def test_multiline_comment_after_literal_comment(self):
+        body = "Use `<!-- x -->` <!-- don't\nshow this --> here"
+        self.assertEqual(tracker.description(body), "Use &#96;&lt;!-- x --&gt;&#96; here")
+
     def test_unmatched_delimiter_does_not_hide_later_code(self):
         self.assertEqual(
             tracker.text("`` <b>Try</b> `<Tab>` <br>"),
