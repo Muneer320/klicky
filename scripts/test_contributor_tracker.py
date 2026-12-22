@@ -47,6 +47,10 @@ class TrackerTextTests(unittest.TestCase):
             "Use &#96;&#96;cmd &#96; &lt;DIRECTORY&gt; &#124; @\u200bname&#96;&#96; here",
         )
 
+    def test_backticks_in_html_attributes_do_not_open_code_spans(self):
+        body = '<a title="try `x > y`">See</a> `<Tab>`'
+        self.assertEqual(tracker.description(body), "See &#96;&lt;Tab&gt;&#96;")
+
     def test_unmatched_delimiter_does_not_hide_later_code(self):
         self.assertEqual(
             tracker.text("`` <b>Try</b> `<Tab>` <br>"),

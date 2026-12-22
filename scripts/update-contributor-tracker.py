@@ -12,10 +12,13 @@ END = "<!-- contributor-tracker:end -->"
 
 def strip_markup(value):
     # Index equal-length backtick runs once so unmatched openers need no rescans.
-    runs = list(re.finditer(r"`+", value))
+    # Consume whole tags, including quoted attributes, before matching delimiters.
+    tokens = list(re.finditer(r"""<(?:[^<>"']|"[^"]*"|'[^']*')*>|`+""", value))
     next_run = {}
     ends = {}
-    for run in reversed(runs):
+    for run in reversed(tokens):
+        if value[run.start()] == "<":
+            continue
         width = run.end() - run.start()
         if width in next_run:
             ends[run.start()] = next_run[width]
@@ -23,13 +26,14 @@ def strip_markup(value):
 
     parts = []
     start = 0
-    for run in runs:
-        if run.start() < start or run.start() not in ends:
+    for token in tokens:
+        if token.start() < start:
             continue
-        parts.append(re.sub(r"<[^>]*>", "", value[start:run.start()]))
-        start = ends[run.start()]
-        parts.append(value[run.start():start])
-    parts.append(re.sub(r"<[^>]*>", "", value[start:]))
+        parts.append(value[start:token.start()])
+        start = ends.get(token.start(), token.end())
+        if value[token.start()] != "<":
+            parts.append(value[token.start():start])
+    parts.append(value[start:])
     return "".join(parts)
 
 
