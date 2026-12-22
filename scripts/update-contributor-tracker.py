@@ -25,8 +25,9 @@ def strip_markup(value, *, blocks=False):
     # Index raw runs once, then skip whole code spans when looking for markup.
     next_run = {}
     ends = {}
-    for run in reversed(list(re.finditer(r"\n[ \t\r]*\n|`+", value))):
-        if run[0].startswith("\n"):
+    boundaries = r"\n[ \t\r]*\n|(?m:^[ \t]*(?:`{3,}|~{3,})[^\n]*)|`+"
+    for run in reversed(list(re.finditer(boundaries, value))):
+        if run[0].startswith("\n") or re.match(r"^[ \t]*(?:`{3,}|~{3,})", run[0]):
             next_run.clear()
             continue
         width = run.end() - run.start()
