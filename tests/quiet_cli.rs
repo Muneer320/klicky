@@ -133,6 +133,21 @@ mod unix {
                 status
             );
         }
+        for (args, remaining) in [
+            (&["snooze", "1"][..], None),
+            (&["snooze", "1"], Some(0)),
+            (&["snooze", "1"], Some(60_001)),
+            (&["cancel-snooze"], Some(500)),
+        ] {
+            let reply = json!({"pid":pid,"quiet":{
+                "schema_version":1,
+                "reasons":{"manual_paused":true,"microphone":false,"snoozed":remaining.is_some()},
+                "snooze_remaining_ms":remaining
+            }});
+            let out = exchange(args, Some(reply));
+            assert!(!out.status.success() && out.stdout.is_empty());
+            assert!(String::from_utf8_lossy(&out.stderr).contains("quiet status"));
+        }
         for reply in [
             Some(json!({"pid":pid})),
             Some(json!({"pid":pid,"quiet":{}})),

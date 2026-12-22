@@ -52,6 +52,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
+
 - Match command copy labels to their accessible names and hide a successful preview retry when focus leaves ([#485](https://github.com/Muneer320/klicky/issues/485)).
 
 - Keep key names and CLI placeholders in contributor tracker code spans ([#483](https://github.com/Muneer320/klicky/issues/483)).
