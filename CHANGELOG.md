@@ -49,7 +49,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Complete `validate-pack` and its directory argument in Fish ([#478](https://github.com/Muneer320/klicky/issues/478)).
-- Ignore query strings when checking local Markdown file paths ([#371](https://github.com/Muneer320/klicky/issues/371)).
+
+- Ignore query strings in local Markdown paths and skip external URLs regardless of scheme casing, including protocol-relative URLs ([#371](https://github.com/Muneer320/klicky/issues/371), [#481](https://github.com/Muneer320/klicky/issues/481)).
 
 - Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
 
