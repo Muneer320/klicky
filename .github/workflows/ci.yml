@@ -238,6 +238,16 @@ jobs:
           for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
           shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
           fish -n packaging/completions/klicky.fish
+          fish --no-config <<'FISH'
+          source packaging/completions/klicky.fish
+          complete -C 'klicky val' | string match -q 'validate-pack*'; or exit 1
+          complete -C 'klicky help val' | string match -q 'validate-pack*'; or exit 1
+          cd (mktemp -d); or exit 1
+          mkdir 'pack one'; and touch pack-file; or exit 1
+          set matches (complete -C 'klicky validate-pack pa')
+          test (count $matches) -eq 1; and string match -q 'pack*one*' -- $matches; or exit 1
+          test -z "$(complete -C 'klicky validate-pack ./other pa')"; or exit 1
+          FISH
       - name: Check macOS menu bar helper
         if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'
         run: |
