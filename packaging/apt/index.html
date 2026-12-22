@@ -208,7 +208,7 @@
           <figcaption id="demo-caption">
             EG Oreo, Cherry MX Blue and Cherry MX Red, with Klicky keeping
             you company.
-            <a href="https://github.com/Muneer320/klicky/blob/master/assets/website/demo/CREDITS.md"
+            <a href="https://github.com/Muneer320/klicky/blob/master/assets/website/demo/CREDITS.md" target="_blank" rel="noopener noreferrer"
               >Credits</a
             >
           </figcaption>
@@ -302,17 +302,69 @@
               and press Play to listen.
             </p>
           </div>
+          <div class="sound-filters" hidden>
+            <div class="sound-filter-field">
+              <label for="sound-pack-search">Pack name</label>
+              <input
+                id="sound-pack-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Search pack names"
+                aria-describedby="sound-filter-help"
+              />
+            </div>
+            <div class="sound-filter-field">
+              <label for="sound-switch-type">Switch type</label>
+              <select id="sound-switch-type">
+                <option value="all">All switch types</option>
+                <option value="linear">Linear</option>
+                <option value="tactile">Tactile</option>
+                <option value="clicky">Clicky</option>
+                <option value="other">Other / not specified</option>
+              </select>
+            </div>
+            <p id="sound-filter-help" class="sound-filter-help">
+              Search pack names, including PBT/ABS variants, or filter by switch mechanism.
+            </p>
+          </div>
+          <p
+            id="sound-results"
+            class="sound-results"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+          <p id="sound-empty" class="sound-empty" hidden>
+            No packs match those filters. Try another name or switch type.
+          </p>
           <div class="sound-grid">
-            <details class="pack" style="--pack-color: #a88dbb">
+            <details
+              class="pack"
+              data-pack-name="cherry mx black cherrymx-black-pbt cherrymx-black-abs"
+              data-switch-type="linear"
+              style="--pack-color: #a88dbb"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Black
               </summary>
               <p>A deeper voice for everyday typing.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-black-pbt">
                 <span class="variant" id="label-cherrymx-black-pbt"
                   >Cherry MX Black · PBT keycaps</span
-                ><code>cherrymx-black-pbt</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-black-pbt"
+                    >klicky switch cherrymx-black-pbt</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-black-pbt"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-black-pbt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-black-pbt"
@@ -323,12 +375,26 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-black-pbt"
+                  aria-label="Share preview link for Cherry MX Black · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-black-abs">
                 <span class="variant" id="label-cherrymx-black-abs"
                   >Cherry MX Black · ABS keycaps</span
-                ><code>cherrymx-black-abs</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-black-abs"
+                    >klicky switch cherrymx-black-abs</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-black-abs"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-black-abs"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-black-abs"
@@ -339,18 +405,37 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-black-abs"
+                  aria-label="Share preview link for Cherry MX Black · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #8fbded">
+            <details
+              class="pack"
+              data-pack-name="cherry mx blue cherrymx-blue-pbt cherrymx-blue-abs"
+              data-switch-type="clicky"
+              style="--pack-color: #8fbded"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Blue
               </summary>
               <p>A bright, characterful click.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-blue-pbt">
                 <span class="variant" id="label-cherrymx-blue-pbt"
                   >Cherry MX Blue · PBT keycaps</span
-                ><code>cherrymx-blue-pbt</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-blue-pbt"
+                    >klicky switch cherrymx-blue-pbt</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-blue-pbt"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-blue-pbt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-blue-pbt"
@@ -361,12 +446,26 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-blue-pbt"
+                  aria-label="Share preview link for Cherry MX Blue · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-blue-abs">
                 <span class="variant" id="label-cherrymx-blue-abs"
                   >Cherry MX Blue · ABS keycaps</span
-                ><code>cherrymx-blue-abs</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-blue-abs"
+                    >klicky switch cherrymx-blue-abs</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-blue-abs"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-blue-abs"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-blue-abs"
@@ -377,18 +476,37 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-blue-abs"
+                  aria-label="Share preview link for Cherry MX Blue · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #d8a178">
+            <details
+              class="pack"
+              data-pack-name="cherry mx brown cherrymx-brown-pbt cherrymx-brown-abs"
+              data-switch-type="tactile"
+              style="--pack-color: #d8a178"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Brown
               </summary>
               <p>A softer stop along the way.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-brown-pbt">
                 <span class="variant" id="label-cherrymx-brown-pbt"
                   >Cherry MX Brown · PBT keycaps</span
-                ><code>cherrymx-brown-pbt</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-brown-pbt"
+                    >klicky switch cherrymx-brown-pbt</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-brown-pbt"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-brown-pbt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-brown-pbt"
@@ -399,12 +517,26 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-brown-pbt"
+                  aria-label="Share preview link for Cherry MX Brown · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-brown-abs">
                 <span class="variant" id="label-cherrymx-brown-abs"
                   >Cherry MX Brown · ABS keycaps</span
-                ><code>cherrymx-brown-abs</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-brown-abs"
+                    >klicky switch cherrymx-brown-abs</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-brown-abs"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-brown-abs"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-brown-abs"
@@ -415,18 +547,37 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-brown-abs"
+                  aria-label="Share preview link for Cherry MX Brown · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #f195a7">
+            <details
+              class="pack"
+              data-pack-name="cherry mx red cherrymx-red-pbt cherrymx-red-abs"
+              data-switch-type="linear"
+              style="--pack-color: #f195a7"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Red
               </summary>
               <p>Another rhythm to settle into.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-red-pbt">
                 <span class="variant" id="label-cherrymx-red-pbt"
                   >Cherry MX Red · PBT keycaps</span
-                ><code>cherrymx-red-pbt</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-red-pbt"
+                    >klicky switch cherrymx-red-pbt</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-red-pbt"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-red-pbt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-red-pbt"
@@ -437,12 +588,26 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-red-pbt"
+                  aria-label="Share preview link for Cherry MX Red · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-red-abs">
                 <span class="variant" id="label-cherrymx-red-abs"
                   >Cherry MX Red · ABS keycaps</span
-                ><code>cherrymx-red-abs</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-cherrymx-red-abs"
+                    >klicky switch cherrymx-red-abs</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-cherrymx-red-abs"
+                    hidden
+                    aria-label="Copy klicky switch cherrymx-red-abs"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-cherrymx-red-abs"
@@ -453,18 +618,36 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-red-abs"
+                  aria-label="Share preview link for Cherry MX Red · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #ece3d8">
+            <details
+              class="pack"
+              data-pack-name="eg oreo eg-oreo"
+              data-switch-type="other"
+              style="--pack-color: #ece3d8"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Oreo
               </summary>
               <p>The default. A lovely place to start.</p>
-              <div class="listen">
+              <div class="listen" id="preview-eg-oreo">
                 <span class="variant" id="label-eg-oreo"
                   >EG Oreo · Included default</span
-                ><code>eg-oreo</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-eg-oreo">klicky switch eg-oreo</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-eg-oreo"
+                    hidden
+                    aria-label="Copy klicky switch eg-oreo"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-eg-oreo"
@@ -473,18 +656,37 @@
                   Your browser cannot play this preview.
                   <a href="assets/audio/eg-oreo.mp3">Download the audio.</a>
                 </audio>
+                <a class="copy preview-link" href="#preview-eg-oreo"
+                  aria-label="Share preview link for EG Oreo · Included default">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #c084fc">
+            <details
+              class="pack"
+              data-pack-name="eg crystal purple eg-crystal-purple"
+              data-switch-type="other"
+              style="--pack-color: #c084fc"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Crystal Purple
               </summary>
               <p>Klicky has a soft spot for purple.</p>
-              <div class="listen">
+              <div class="listen" id="preview-eg-crystal-purple">
                 <span class="variant" id="label-eg-crystal-purple"
                   >EG Crystal Purple · Included pack</span
-                ><code>eg-crystal-purple</code
-                ><audio
+                ><div class="listen-command">
+                  <code id="switch-command-eg-crystal-purple"
+                    >klicky switch eg-crystal-purple</code
+                  ><button
+                    class="copy sound-copy"
+                    type="button"
+                    data-copy="switch-command-eg-crystal-purple"
+                    hidden
+                    aria-label="Copy klicky switch eg-crystal-purple"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <audio
                   controls
                   preload="none"
                   aria-labelledby="label-eg-crystal-purple"
@@ -495,6 +697,8 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-eg-crystal-purple"
+                  aria-label="Share preview link for EG Crystal Purple · Included pack">Share</a>
               </div>
             </details>
           </div>
@@ -521,7 +725,7 @@
             </p>
             <p><strong>Prefer a package manager?</strong></p>
             <div class="download-links">
-              <a href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q">Microsoft Store · Windows</a>
+              <a href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q" target="_blank" rel="noopener noreferrer">Microsoft Store · Windows</a>
               <a href="guide.html#linux">APT · Linux</a>
               <a href="guide.html#homebrew">Homebrew · Apple Silicon</a>
               <a href="guide.html#scoop">Scoop · Windows</a>
@@ -562,6 +766,7 @@
                       <pre><code id="install-linux">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
                       <button
                         class="copy"
+                        type="button"
                         data-copy="install-linux"
                         hidden
                         aria-label="Copy Linux install command"
@@ -589,10 +794,10 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky_0.9.0-1_amd64.deb"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky_0.9.0-1_amd64.deb" target="_blank" rel="noopener noreferrer"
                         >Download .deb</a
                       ><a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst" target="_blank" rel="noopener noreferrer"
                         >Download Arch package</a
                       >
                     </div>
@@ -606,7 +811,7 @@
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS" target="_blank" rel="noopener noreferrer"
                         >SHA-256 checksums</a
                       >. The one-line installer handles verification and service
                       setup for you.
@@ -618,6 +823,7 @@
                       <pre><code id="source-linux">curl -fsSL https://klicky.muneer320.tech/install.sh | bash -s -- --source</code></pre>
                       <button
                         class="copy"
+                        type="button"
                         data-copy="source-linux"
                         hidden
                         aria-label="Copy Linux source install command"
@@ -633,7 +839,7 @@
                     </p>
                     <div class="method-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz" target="_blank" rel="noopener noreferrer"
                         >Download source archive</a
                       ><a href="guide.html#linux-source"
                         >Manual build &amp; dependencies</a
@@ -659,6 +865,7 @@
                       <pre><code id="install-macos">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
                       <button
                         class="copy"
+                        type="button"
                         data-copy="install-macos"
                         hidden
                         aria-label="Copy macOS install command"
@@ -683,7 +890,7 @@
                     <h4 class="tab-heading">Homebrew</h4>
                     <div class="command">
                       <pre><code id="install-homebrew">brew install muneer320/tap/klicky &amp;&amp; brew services start muneer320/tap/klicky &amp;&amp; klicky service enable</code></pre>
-                      <button class="copy" data-copy="install-homebrew" hidden aria-label="Copy Homebrew install command">Copy</button>
+                      <button class="copy" type="button" data-copy="install-homebrew" hidden aria-label="Copy Homebrew install command">Copy</button>
                     </div>
                     <p><strong>Apple Silicon Macs.</strong> For an existing Homebrew setup with Apple build tools. Builds Klicky from source with all sounds and its menu helper. Intel Macs use the one-line installer or source build.</p>
                     <p>Check Input Monitoring for the executable shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. Remove a previous source installation before switching.</p>
@@ -694,7 +901,7 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz" target="_blank" rel="noopener noreferrer"
                         >Download source archive</a
                       >
                     </div>
@@ -709,7 +916,7 @@
                       <code>~/.local/bin/klicky</code> and follow any additional
                       macOS permission prompt for that file.
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS" target="_blank" rel="noopener noreferrer"
                         >SHA-256 checksums</a
                       >. There is no prebuilt macOS app download yet; the
                       one-line installer above prepares the tools and builds it
@@ -729,7 +936,7 @@
                 <div class="os-content" data-tabs="Windows installation method">
                   <section id="windows-store" data-tab-label="Microsoft Store">
                     <h4 class="tab-heading">One app, ready to click.</h4>
-                    <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
+                    <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q" target="_blank" rel="noopener noreferrer"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
                     <p>Install the complete app with all ten sound packs. Open Klicky from Start, then choose your sounds and optional login startup from its tray menu. The Store manages updates.</p>
                     <p>No terminal or build tools needed. <a href="guide.html#windows">Store setup, custom sounds &amp; removal</a>.</p>
                   </section>
@@ -742,6 +949,7 @@
                       <pre><code id="install-windows">irm https://klicky.muneer320.tech/install.ps1 | iex</code></pre>
                       <button
                         class="copy"
+                        type="button"
                         data-copy="install-windows"
                         hidden
                         aria-label="Copy Windows install command"
@@ -768,10 +976,10 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe" target="_blank" rel="noopener noreferrer"
                         >Download setup .exe</a
                       ><a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64.zip"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64.zip" target="_blank" rel="noopener noreferrer"
                         >Download portable .zip</a
                       >
                     </div>
@@ -787,7 +995,7 @@
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS" target="_blank" rel="noopener noreferrer"
                         >SHA-256 checksums</a
                       >. These standalone downloads are unsigned;
                       <a href="guide.html#windows-security"
@@ -801,9 +1009,9 @@
                       <pre><code id="install-scoop">scoop bucket add klicky https://github.com/Muneer320/scoop-bucket
 scoop install klicky/klicky
 klicky service start</code></pre>
-                      <button class="copy" data-copy="install-scoop" hidden aria-label="Copy Scoop install commands">Copy</button>
+                      <button class="copy" type="button" data-copy="install-scoop" hidden aria-label="Copy Scoop install commands">Copy</button>
                     </div>
-                    <p>Requires <a href="https://scoop.sh/">Scoop</a>. Installs the complete app and adds <code>klicky</code> to PATH. Enable login startup with <code>klicky service enable</code>.</p>
+                    <p>Requires <a href="https://scoop.sh/" target="_blank" rel="noopener noreferrer">Scoop</a>. Installs the complete app and adds <code>klicky</code> to PATH. Enable login startup with <code>klicky service enable</code>.</p>
                     <p>Use one installation method; remove an existing installer copy before switching. <a href="guide.html#scoop">Scoop updates &amp; removal</a>.</p>
                   </section>
                   <section id="windows-source" data-tab-label="From source">
@@ -811,7 +1019,7 @@ klicky service start</code></pre>
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-source.tar.gz" target="_blank" rel="noopener noreferrer"
                         >Download source archive</a
                       >
                     </div>
@@ -827,14 +1035,14 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
                     <p>
                       Choose Resume in the tray when ready. See the
                       <a
-                        href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#development-setup"
+                        href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#development-setup" target="_blank" rel="noopener noreferrer"
                         >development guide</a
                       >
                       for checks and contributing.
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/SHA256SUMS" target="_blank" rel="noopener noreferrer"
                         >SHA-256 checksums</a
                       >. Use the installer or portable ZIP if you just want to
                       run Klicky.
@@ -877,7 +1085,7 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
               ><strong>Explore the architecture →</strong></a
             >
             <p>
-              <a href="https://www.bestpractices.dev/projects/16774">
+              <a href="https://www.bestpractices.dev/projects/16774" target="_blank" rel="noopener noreferrer">
                 <img src="https://www.bestpractices.dev/projects/16774/badge"
                   width="184" height="20" alt="OpenSSF Best Practices status"
                   loading="lazy" />
@@ -974,27 +1182,41 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
         <div class="contributor-window">
           <div class="contributor-track">
         <ul class="contributor-faces" aria-label="Contributor profiles">
-          <li><a href="https://github.com/Muneer320" title="Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Muneer320" /></a></li>
-          <li><a href="https://github.com/trippusultan" title="trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="trippusultan" /></a></li>
-          <li><a href="https://github.com/Sauhard74" title="Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Sauhard74" /></a></li>
-          <li><a href="https://github.com/akshaj658" title="akshaj658"><img src="https://github.com/akshaj658.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="akshaj658" /></a></li>
-          <li><a href="https://github.com/erdellll" title="erdellll"><img src="https://github.com/erdellll.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="erdellll" /></a></li>
-          <li><a href="https://github.com/givi588" title="givi588"><img src="https://github.com/givi588.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="givi588" /></a></li>
-          <li><a href="https://github.com/EhsanAzish80" title="EhsanAzish80"><img src="https://github.com/EhsanAzish80.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="EhsanAzish80" /></a></li>
-          <li><a href="https://github.com/adembilge" title="adembilge"><img src="https://github.com/adembilge.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="adembilge" /></a></li>
-          <li><a href="https://github.com/alexgdemier" title="alexgdemier"><img src="https://github.com/alexgdemier.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="alexgdemier" /></a></li>
-          <li><a href="https://github.com/amritkang165" title="amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="amritkang165" /></a></li>
-          <li><a href="https://github.com/forsakenhug" title="forsakenhug"><img src="https://github.com/forsakenhug.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="forsakenhug" /></a></li>
-          <li><a href="https://github.com/iyazici00" title="iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="iyazici00" /></a></li>
-          <li><a href="https://github.com/Nandaninaulaa" title="Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Nandaninaulaa" /></a></li>
-          <li><a href="https://github.com/Yurii201811" title="Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Yurii201811" /></a></li>
+          <li><a href="https://github.com/Muneer320" target="_blank" rel="noopener noreferrer" title="Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Muneer320" /></a></li>
+          <li><a href="https://github.com/trippusultan" target="_blank" rel="noopener noreferrer" title="trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="trippusultan" /></a></li>
+          <li><a href="https://github.com/Sauhard74" target="_blank" rel="noopener noreferrer" title="Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Sauhard74" /></a></li>
+          <li><a href="https://github.com/akshaj658" target="_blank" rel="noopener noreferrer" title="akshaj658"><img src="https://github.com/akshaj658.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="akshaj658" /></a></li>
+          <li><a href="https://github.com/erdellll" target="_blank" rel="noopener noreferrer" title="erdellll"><img src="https://github.com/erdellll.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="erdellll" /></a></li>
+          <li><a href="https://github.com/givi588" target="_blank" rel="noopener noreferrer" title="givi588"><img src="https://github.com/givi588.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="givi588" /></a></li>
+          <li><a href="https://github.com/EhsanAzish80" target="_blank" rel="noopener noreferrer" title="EhsanAzish80"><img src="https://github.com/EhsanAzish80.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="EhsanAzish80" /></a></li>
+          <li><a href="https://github.com/adembilge" target="_blank" rel="noopener noreferrer" title="adembilge"><img src="https://github.com/adembilge.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="adembilge" /></a></li>
+          <li><a href="https://github.com/alexgdemier" target="_blank" rel="noopener noreferrer" title="alexgdemier"><img src="https://github.com/alexgdemier.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="alexgdemier" /></a></li>
+          <li><a href="https://github.com/amritkang165" target="_blank" rel="noopener noreferrer" title="amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="amritkang165" /></a></li>
+          <li><a href="https://github.com/forsakenhug" target="_blank" rel="noopener noreferrer" title="forsakenhug"><img src="https://github.com/forsakenhug.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="forsakenhug" /></a></li>
+          <li><a href="https://github.com/iyazici00" target="_blank" rel="noopener noreferrer" title="iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="iyazici00" /></a></li>
+          <li><a href="https://github.com/Nandaninaulaa" target="_blank" rel="noopener noreferrer" title="Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Nandaninaulaa" /></a></li>
+          <li><a href="https://github.com/Yurii201811" target="_blank" rel="noopener noreferrer" title="Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Yurii201811" /></a></li>
+          <li><a href="https://github.com/20vaidehiv-lgtm" target="_blank" rel="noopener noreferrer" title="20vaidehiv-lgtm"><img src="https://github.com/20vaidehiv-lgtm.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="20vaidehiv-lgtm" /></a></li>
+          <li><a href="https://github.com/zgy" target="_blank" rel="noopener noreferrer" title="zgy"><img src="https://github.com/zgy.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="zgy" /></a></li>
+          <li><a href="https://github.com/ethereal19" target="_blank" rel="noopener noreferrer" title="ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="ethereal19" /></a></li>
+          <li><a href="https://github.com/polu1907" target="_blank" rel="noopener noreferrer" title="polu1907"><img src="https://github.com/polu1907.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="polu1907" /></a></li>
+          <li><a href="https://github.com/flaviomartil" target="_blank" rel="noopener noreferrer" title="flaviomartil"><img src="https://github.com/flaviomartil.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="flaviomartil" /></a></li>
+          <li><a href="https://github.com/jay23606" target="_blank" rel="noopener noreferrer" title="jay23606"><img src="https://github.com/jay23606.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="jay23606" /></a></li>
+          <li><a href="https://github.com/Sanjai-Gopal" target="_blank" rel="noopener noreferrer" title="Sanjai-Gopal"><img src="https://github.com/Sanjai-Gopal.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Sanjai-Gopal" /></a></li>
+          <li><a href="https://github.com/suirindo" target="_blank" rel="noopener noreferrer" title="suirindo"><img src="https://github.com/suirindo.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="suirindo" /></a></li>
         </ul>
           </div>
         </div>
+        <p>
+          Start with the <a href="https://github.com/Muneer320/klicky/discussions/166" target="_blank" rel="noopener noreferrer">community welcome</a>.
+          Read about <a href="https://github.com/Muneer320/klicky/discussions/456" target="_blank" rel="noopener noreferrer">winter programs</a>,
+          <a href="https://github.com/Muneer320/klicky/discussions/457" target="_blank" rel="noopener noreferrer">using the tracker</a>
+          and <a href="https://github.com/Muneer320/klicky/discussions/458" target="_blank" rel="noopener noreferrer">your first PR</a>.
+        </p>
         <div class="actions">
-          <a class="button" href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md">Meet the contributors</a>
-          <a class="button outline" href="https://github.com/Muneer320/klicky/issues/396">Find a task</a>
-          <a class="button outline" href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md">Contribution guide</a>
+          <a class="button" href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md" target="_blank" rel="noopener noreferrer">Meet the contributors</a>
+          <a class="button outline" href="https://github.com/Muneer320/klicky/issues/396" target="_blank" rel="noopener noreferrer">Find a task</a>
+          <a class="button outline" href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribution guide</a>
         </div>
       </section>
       <section class="section wrap" id="faq" aria-labelledby="faq-title">
@@ -1084,9 +1306,11 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
                 package, download the newer release package and install it with
                 <code>sudo pacman -U</code>. The
                 <a href="guide.html#remove">one-command uninstallers</a> stop
-                the app and remove installed desktop controls. Settings and
-                custom sounds stay unless you explicitly choose purge. Portable
-                Windows folders are removed explicitly.
+                Klicky and remove the engine and its bundled desktop controls. If
+                you installed the optional source-built Linux tray,
+                <a href="guide.html#optional-tray-removal">remove it separately</a>.
+                Settings and custom sounds stay unless you explicitly choose purge.
+                Portable Windows folders are removed explicitly.
               </p>
             </details>
             <details>
@@ -1095,7 +1319,7 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
                 Very much so. Useful bug reports, sound-pack work, documentation
                 and focused code changes are welcome.
                 <a
-                  href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md"
+                  href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer"
                   >Start with the contribution guide.</a
                 >
                 The app is MIT-licensed; included fonts retain their own open
@@ -1147,31 +1371,31 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
               <ul role="list">
                 <li><a href="guide.html">Documentation</a></li>
                 <li><a href="privacy.html">Privacy</a></li>
-                <li><a href="https://github.com/Muneer320/klicky">Source</a></li>
-                <li><a href="https://github.com/Muneer320/klicky/releases">Releases</a></li>
-                <li><a href="https://github.com/Muneer320/klicky/issues">Get help</a></li>
-                <li><a href="https://github.com/sponsors/Muneer320">Sponsor</a></li>
+                <li><a href="https://github.com/Muneer320/klicky" target="_blank" rel="noopener noreferrer">Source</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/issues" target="_blank" rel="noopener noreferrer">Get help</a></li>
+                <li><a href="https://github.com/sponsors/Muneer320" target="_blank" rel="noopener noreferrer">Sponsor</a></li>
               </ul>
             </div>
             <div class="footer-group">
               <p class="footer-label">Explore</p>
               <ul role="list">
-                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md">Meet Klicky</a></li>
-                <li><a href="https://muneer320.tech/projects/klicky/">Engineering story</a></li>
-                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d">Audio deep dive (DEV)</a></li>
-                <li><a href="https://alternativeto.net/software/klicky/about/">AlternativeTo</a></li>
-                <li><a href="https://www.pitchhut.com/project/klicky">PitchHut</a></li>
-                <li><a href="https://www.saashub.com/klicky">SaaSHub</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md" target="_blank" rel="noopener noreferrer">Meet Klicky</a></li>
+                <li><a href="https://muneer320.tech/projects/klicky/" target="_blank" rel="noopener noreferrer">Engineering story</a></li>
+                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d" target="_blank" rel="noopener noreferrer">Audio deep dive (DEV)</a></li>
+                <li><a href="https://alternativeto.net/software/klicky/about/" target="_blank" rel="noopener noreferrer">AlternativeTo</a></li>
+                <li><a href="https://www.pitchhut.com/project/klicky" target="_blank" rel="noopener noreferrer">PitchHut</a></li>
+                <li><a href="https://www.saashub.com/klicky" target="_blank" rel="noopener noreferrer">SaaSHub</a></li>
               </ul>
             </div>
           </nav>
         </div>
         <div class="footer-bottom">
-          <p>Maintained by <a href="https://muneer320.tech/">Muneer Alam</a> and <a href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md">contributors</a>.</p>
+          <p>Maintained by <a href="https://muneer320.tech/" target="_blank" rel="noopener noreferrer">Muneer Alam</a> and <a href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md" target="_blank" rel="noopener noreferrer">contributors</a>.</p>
           <ul class="footer-meta" role="list" aria-label="Acknowledgements">
-            <li><a href="https://github.com/Sauhard74/klicky">Original macOS project</a></li>
-            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md">Credits</a></li>
-            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE">MIT license</a></li>
+            <li><a href="https://github.com/Sauhard74/klicky" target="_blank" rel="noopener noreferrer">Original macOS project</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md" target="_blank" rel="noopener noreferrer">Credits</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a></li>
           </ul>
         </div>
       </div>
