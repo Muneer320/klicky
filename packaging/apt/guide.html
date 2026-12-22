@@ -714,9 +714,11 @@ volume = 0.8</code></pre>
 }</code></pre>
           <p>
             Before copying the pack, run <code>klicky validate-pack ./my-pack</code>
-            from its parent directory. This works on Windows since v0.9.0 and in
-            current Linux and macOS source builds. On macOS, use a private local
-            copy and keep the files and their parent directories unchanged during
+            from its parent directory. Windows supports this command starting
+            with v0.9.0. On Linux and macOS, build Klicky from a current repository
+            checkout. The v0.9.0 archive used by the <code>--source</code> installer
+            lacks this command. On macOS, use a private local copy and keep the
+            files and their parent directories unchanged during
             the <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#offline-pack-validation" target="_blank" rel="noopener noreferrer">offline check</a>.
           </p>
           <p>
