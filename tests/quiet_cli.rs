@@ -30,21 +30,46 @@ mod unix {
     use std::time::{Duration, Instant};
     use std::{fs, thread};
 
+    struct TestHome(std::path::PathBuf);
+
+    impl TestHome {
+        fn new() -> Self {
+            use std::os::unix::fs::DirBuilderExt;
+
+            // Keep the socket path short even with the macOS config suffix.
+            let mut attempt = 0;
+            loop {
+                let path =
+                    std::path::PathBuf::from(format!("/tmp/kq-{}-{attempt}", std::process::id()));
+                match fs::DirBuilder::new().mode(0o700).create(&path) {
+                    Ok(()) => return Self(path),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+                    Err(e) => panic!("cannot create quiet test home: {e}"),
+                }
+            }
+        }
+    }
+
+    impl Drop for TestHome {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn quiet_roundtrips_and_fails_closed() {
-        let home = std::path::PathBuf::from(format!("/tmp/kq-{}", std::process::id()));
-        fs::create_dir(&home).unwrap();
+        let home = TestHome::new();
         let dir = if cfg!(target_os = "macos") {
-            home.join("Library/Application Support/klicky/run")
+            home.0.join("Library/Application Support/klicky/run")
         } else {
-            home.join("klicky")
+            home.0.join("klicky")
         };
         let run = |args: &[&str]| {
             cli()
                 .args(args)
-                .env("HOME", &home)
-                .env("XDG_RUNTIME_DIR", &home)
-                .env("XDG_CONFIG_HOME", &home)
+                .env("HOME", &home.0)
+                .env("XDG_RUNTIME_DIR", &home.0)
+                .env("XDG_CONFIG_HOME", &home.0)
                 .output()
                 .unwrap()
         };
@@ -118,6 +143,5 @@ mod unix {
             assert!(!out.status.success() && out.stdout.is_empty());
             assert!(String::from_utf8_lossy(&out.stderr).contains("quiet status"));
         }
-        fs::remove_dir_all(home).unwrap();
     }
 }
