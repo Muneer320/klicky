@@ -138,6 +138,12 @@ def check_native_share(page, panel, link, shared_url):
             page.keyboard.press("Enter")
             page.wait_for_function("msg => document.querySelector('#copy-status').textContent === msg", arg=copied)
             assert page.evaluate("shareLog") == [["copy", shared_url]]
+            retry = panel.locator(".preview-copy")
+            if mode == "cancel":
+                page.wait_for_function("link => !link.classList.contains('copied')", arg=link.element_handle())
+            assert retry.evaluate("node => document.activeElement === node")
+            page.keyboard.press("Tab")
+            assert retry.is_hidden()
     print("PASS native preview share, cancellation, rejection, activation and copy retry")
 
 
@@ -368,6 +374,7 @@ def check_site(site: Path):
                 "() => document.querySelector('#copy-status').textContent === 'klicky switch cherrymx-blue-abs copied.'"
             )
             assert page.evaluate("window.clipboardWrites.at(-1)") == "klicky switch cherrymx-blue-abs"
+            assert blue_abs_button.get_attribute("aria-label") == "Copied klicky switch cherrymx-blue-abs"
 
             page.evaluate(
                 """() => Object.defineProperty(navigator, "clipboard", {
@@ -382,6 +389,9 @@ def check_site(site: Path):
                 "() => document.querySelector('#copy-status').textContent === \"klicky switch eg-oreo selected. Use your browser's Copy command.\""
             )
             assert fallback_button.inner_text() == "Select & copy"
+            assert fallback_button.get_attribute("aria-label") == "Select & copy klicky switch eg-oreo"
+            page.wait_for_function("button => button.textContent === 'Copy'", arg=fallback_button.element_handle())
+            assert fallback_button.get_attribute("aria-label") == "Copy klicky switch eg-oreo"
             assert page.evaluate("window.getSelection().toString()") == "klicky switch eg-oreo"
 
             for width, filename in [

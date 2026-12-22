@@ -10,46 +10,74 @@ START = "<!-- contributor-tracker:start -->"
 END = "<!-- contributor-tracker:end -->"
 
 
-def text(value):
-    value = re.sub(r"<[^>]*>", "", str(value or ""))
+# Prefer complete quoted attributes, then fall back to the next > for malformed tags.
+TOKEN = re.compile(r"""<!--.*?(?:-->|$)|<(?:[^<>"']|"[^"]*"|'[^']*')*>|<[^<>]*>|`+""", re.DOTALL)
+
+
+# In descriptions, consume a fence or a comment first, whichever opens first.
+BLOCK_TOKEN = re.compile(
+    r"(?m:^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*)|" + TOKEN.pattern, re.DOTALL
+)
+
+
+def strip_markup(value, *, blocks=False):
+    # A closing delimiter can occur inside what only looks like an HTML tag.
+    # Index raw runs once, then skip whole code spans when looking for markup.
+    next_run = {}
+    ends = {}
+    boundaries = r"\n[ \t\r]*\n|(?m:^[ \t]*(?:`{3,}|~{3,})[^\n]*)|`+"
+    for run in reversed(list(re.finditer(boundaries, value))):
+        if run[0].startswith("\n") or re.match(r"^[ \t]*(?:`{3,}|~{3,})", run[0]):
+            next_run.clear()
+            continue
+        width = run.end() - run.start()
+        if width in next_run:
+            ends[run.start()] = next_run[width]
+        next_run[width] = run.end()
+
+    pattern = BLOCK_TOKEN if blocks else TOKEN
+    parts = []
+    start = pos = 0
+    while token := pattern.search(value, pos):
+        if token.lastgroup == "fence":
+            fence = token["fence"]
+            closing = re.compile(rf"(?m)^[ \t]*{fence[0]}{{{len(fence)},}}[ \t\r]*$")
+            close = closing.search(value, token.end())
+            pos = close.end() if close else len(value)
+        else:
+            pos = ends.get(token.start(), token.end())
+            if token[0].startswith("`") or (blocks and not token[0].startswith("<!--")):
+                continue
+        parts.append(value[start:token.start()])
+        # A removed block on its own line must not create a paragraph break.
+        if blocks and (not token.start() or value[token.start() - 1] == "\n"):
+            if value.startswith("\n", pos):
+                pos += 1
+        start = pos
+    parts.append(value[start:])
+    return "".join(parts)
+
+
+def text(value, *, limit=None):
+    value = strip_markup(str(value or ""))
     value = " ".join(value.split())
+    # Count visible characters before escaping expands them into HTML entities.
+    if limit is not None and len(value) > limit:
+        value = value[:limit - 3] + "..."
     return value.replace("&", "&amp;").replace("\\", "&#92;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("[", "&#91;").replace("]", "&#93;").replace("`", "&#96;").replace("@", "@\u200b")
 
 
 def description(body):
     lines = []
-    fence = None
-    comment = False
-    for line in (body or "").splitlines():
-        if fence:
-            marker = re.match(r"^(`{3,}|~{3,})(.*)$", line.strip())
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= fence[1] and not marker[2].strip():
-                fence = None
-            continue
-        if comment:
-            _, close, line = line.partition("-->")
-            if not close:
-                continue
-            comment = False
-        while "<!--" in line:
-            before, _, remaining = line.partition("<!--")
-            _, close, after = remaining.partition("-->")
-            line = before + after
-            if not close:
-                comment = True
-                break
+    body = (body or "").replace("\r\n", "\n").replace("\r", "\n")
+    for line in strip_markup(body, blocks=True).splitlines():
         line = line.strip()
-        marker = re.match(r"^(`{3,}|~{3,})", line)
-        if marker:
-            fence = (marker[1][0], len(marker[1]))
-            continue
         if not line and lines:
             break
         if not line or line.startswith(("#", ">")):
             continue
         lines.append(line)
-    result = text(" ".join(lines))
-    return result if len(result) <= 180 else result[:177] + "..."
+    return text(" ".join(lines), limit=180)
 
 
 def people(assignees):
