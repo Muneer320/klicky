@@ -4,6 +4,31 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Quiet controls
+
+**Unreleased.** With the engine running on Windows, Linux or macOS:
+
+| Command | Effect |
+| --- | --- |
+| `klicky quiet status` | Read the confirmed quiet reasons. |
+| `klicky quiet toggle-pause` | Toggle only manual Pause in one engine operation. |
+| `klicky quiet snooze 15` | Start a 15-minute snooze or replace the previous deadline from now. Accepts 1–1440 whole minutes. |
+| `klicky quiet cancel-snooze` | Clear only Snooze. Also succeeds if none is active. |
+
+Every successful command prints the same JSON shape. For example, immediately after a 15-minute request:
+
+```json
+{"schema_version":1,"reasons":{"manual_paused":false,"snoozed":true,"microphone":false},"snooze_remaining_ms":900000}
+```
+
+Remaining time is `null` without a snooze. Resume clears manual Pause only.
+Playback can stay quiet for another reason. The microphone field does not enable
+a detector. Snooze is session-only and leaves volume and startup settings alone.
+
+These commands never start an engine. A stopped, incompatible or unresponsive
+engine produces a nonzero exit with diagnostics on stderr. If a change times out,
+run `klicky quiet status` before retrying. A second toggle could undo the first.
+
 ## Configuration and sound locations
 
 **Unreleased.** Run `klicky paths` to find the settings file and sound folders,

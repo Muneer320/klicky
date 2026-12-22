@@ -3,12 +3,19 @@ use super::{QuietReasons, QuietState, SnoozeDuration, SnoozeError};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, clap::Subcommand)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    /// Show confirmed quiet reasons and remaining snooze time
     Status {},
+    /// Toggle manual Pause once, leaving other reasons unchanged
     TogglePause {},
-    Snooze { minutes: u64 },
+    /// Start or replace Snooze for 1 to 1440 whole minutes
+    Snooze {
+        #[arg(value_parser = clap::value_parser!(u64).range(1..=1440))]
+        minutes: u64,
+    },
+    /// Clear only Snooze, even if already inactive
     CancelSnooze {},
 }
 
@@ -26,6 +33,8 @@ impl Command {
 pub struct Status {
     pub schema_version: u32,
     pub reasons: QuietReasons,
+    // v1 requires an explicit null when no snooze is active.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub snooze_remaining_ms: Option<u64>,
 }
 
@@ -41,6 +50,26 @@ impl Status {
         );
         Ok(())
     }
+}
+
+pub(crate) fn run_cli(
+    command: Command,
+    send: impl FnOnce(Command) -> anyhow::Result<Status>,
+) -> anyhow::Result<()> {
+    use anyhow::Context;
+    command.validate()?;
+    let advice = match command {
+        Command::Status {} => "Quiet status unavailable. Check that a compatible engine is running",
+        _ => "Quiet change not confirmed. Check 'klicky quiet status' before retrying",
+    };
+    let status = send(command)
+        .and_then(|status| {
+            status.validate()?;
+            Ok(status)
+        })
+        .context(advice)?;
+    println!("{}", serde_json::to_string(&status)?);
+    Ok(())
 }
 
 impl QuietState {
@@ -82,6 +111,28 @@ impl QuietState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cli_rejects_unconfirmed_or_invalid_status() {
+        let mut status = QuietState::default().status(Duration::ZERO);
+        let mut missing = serde_json::to_value(&status).unwrap();
+        missing
+            .as_object_mut()
+            .unwrap()
+            .remove("snooze_remaining_ms");
+        assert!(serde_json::from_value::<Status>(missing).is_err());
+        status.schema_version = 2;
+        assert!(run_cli(Command::Status {}, |_| Ok(status.clone())).is_err());
+        status.schema_version = 1;
+        status.snooze_remaining_ms = Some(1);
+        assert!(run_cli(Command::Status {}, |_| Ok(status)).is_err());
+        let err = run_cli(Command::TogglePause {}, |_| anyhow::bail!("timeout")).unwrap_err();
+        assert!(err.to_string().contains("quiet status"));
+        assert!(run_cli(Command::Snooze { minutes: 0 }, |_| panic!(
+            "sent invalid command"
+        ))
+        .is_err());
+    }
 
     #[test]
     fn redundant_cancellation_does_not_request_a_playback_fence() {

@@ -76,8 +76,8 @@ microphone reasons inside the existing Unix playback owner and Windows coordinat
 Existing public Pause fields and installer preparation carry manual Pause only.
 Playback additionally requires no quiet reason and the existing lifecycle, session
 and audio gates. Reason changes and expiry clear voices and fence pending input.
-No quiet state is persisted. Microphone detection and user-facing snooze/shortcut
-controls are separate follow-ups; no detector is started here.
+No quiet state is persisted. The CLI exposes the live reasons and Snooze.
+Microphone detection and desktop shortcut controls remain separate follow-ups.
 
 `quiet::clock` reads suspend-inclusive boot time: Linux `CLOCK_BOOTTIME`, macOS
 `mach_continuous_time` with the native timebase, and Windows `GetTickCount64`.
