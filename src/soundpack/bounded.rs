@@ -244,18 +244,7 @@ fn validate_ogg(bytes: &[u8], cancelled: &impl Fn() -> bool) -> Result<()> {
             .get(offset..end)
             .context("truncated Ogg page payload")?;
         let expected = u32::from_le_bytes(header[22..26].try_into()?);
-        let mut crc = 0u32;
-        for (index, byte) in page.iter().enumerate() {
-            crc ^= u32::from(if (22..26).contains(&index) { 0 } else { *byte }) << 24;
-            for _ in 0..8 {
-                crc = (crc << 1)
-                    ^ if crc & 0x8000_0000 != 0 {
-                        0x04c1_1db7
-                    } else {
-                        0
-                    };
-            }
-        }
+        let crc = page_crc(page);
         if crc != expected {
             bail!("Ogg page checksum mismatch");
         }
@@ -309,6 +298,8 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     }
     let mut decoder = symphonia::default::get_codecs().make(&params, &DecoderOptions::default())?;
     let mut samples = Vec::new();
+    #[cfg(feature = "pack-prototype")]
+    let mut scratch: Option<SampleBuffer<i16>> = None;
     loop {
         check(cancelled)?;
         let packet = match format.next_packet() {
@@ -332,6 +323,17 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
         if capacity > MAX_PCM_SAMPLES.saturating_sub(samples.len()) {
             bail!("decoded sound pack exceeds 256 MiB");
         }
+        #[cfg(feature = "pack-prototype")]
+        let buffer = {
+            if scratch.as_ref().is_none_or(|b| b.capacity() < capacity) {
+                scratch = Some(SampleBuffer::new(
+                    decoded.capacity() as u64,
+                    *decoded.spec(),
+                ));
+            }
+            scratch.as_mut().unwrap()
+        };
+        #[cfg(not(feature = "pack-prototype"))]
         let mut buffer = SampleBuffer::<i16>::new(decoded.capacity() as u64, *decoded.spec());
         buffer.copy_interleaved_ref(decoded);
         let required = samples.len() + buffer.samples().len();
@@ -350,4 +352,49 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     }
     check(cancelled)?;
     Ok((samples, channels, rate))
+}
+
+#[cfg(any(not(feature = "pack-prototype"), test))]
+fn reference_crc(page: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for (index, byte) in page.iter().enumerate() {
+        crc ^= u32::from(if (22..26).contains(&index) { 0 } else { *byte }) << 24;
+        for _ in 0..8 {
+            crc = (crc << 1)
+                ^ if crc & 0x8000_0000 != 0 {
+                    0x04c1_1db7
+                } else {
+                    0
+                };
+        }
+    }
+
+    crc
+}
+
+#[cfg(not(feature = "pack-prototype"))]
+use reference_crc as page_crc;
+
+#[cfg(feature = "pack-prototype")]
+fn page_crc(page: &[u8]) -> u32 {
+    use symphonia::core::{checksum::Crc32, io::Monitor};
+    // Ogg computes the checksum with the stored checksum field zeroed.
+    let mut crc = Crc32::new(0);
+    crc.process_buf_bytes(&page[..22]);
+    crc.process_buf_bytes(&[0; 4]);
+    crc.process_buf_bytes(&page[26..]);
+    crc.crc()
+}
+
+#[cfg(all(feature = "pack-prototype", test))]
+#[test]
+fn checksum_parity() {
+    let data = std::fs::read("sounds/cherrymx-black-abs/sound.ogg").unwrap();
+    for n in (27..100).chain([255, 4096, 65307]) {
+        assert_eq!(reference_crc(&data[..n]), page_crc(&data[..n]));
+    }
+    let mut corrupt = data;
+    *corrupt.last_mut().unwrap() ^= 1;
+    let err = validate_ogg(&corrupt, &|| false).unwrap_err();
+    assert!(err.to_string().contains("checksum mismatch"));
 }
