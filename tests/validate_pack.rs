@@ -268,6 +268,18 @@ fn playback_and_offline_pack_compatibility() {
         let before = fixture.snapshot();
         let pack = klicky::SoundPack::load(&fixture.pack)
             .unwrap_or_else(|err| panic!("{case}: regular loader: {err:#}"));
+        #[cfg(feature = "pack-prototype")]
+        match (
+            klicky::SoundPack::load_budgeted(&fixture.pack, &|| false),
+            windows_error,
+        ) {
+            (Ok(candidate), None) => assert!(candidate.samples == pack.samples, "{case}"),
+            (Err(err), Some(reason)) => {
+                assert!(format!("{err:#}").contains(reason), "{case}: {err:#}")
+            }
+            (Err(err), None) => panic!("{case}: {err:#}"),
+            (Ok(_), Some(_)) => panic!("unexpected acceptance: {case}"),
+        }
         if let (true, Some(error)) = (cfg!(windows), windows_error) {
             fixture.rejected(&fixture.pack, error);
         } else {

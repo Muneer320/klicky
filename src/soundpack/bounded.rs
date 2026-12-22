@@ -13,9 +13,10 @@ const MAX_PCM_SAMPLES: usize = 256 * 1024 * 1024 / size_of::<i16>();
 const MAX_DEFINITIONS: usize = 512;
 
 impl SoundPack {
-    /// Blocking and cancellable between file chunks, pages, packets and slices.
-    /// Cancellation cannot forcibly interrupt an OS file read or codec call.
-    pub(crate) fn load_bounded(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+    fn checked_input(
+        dir: &Path,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<(SoundConfig, DecodedAudio)> {
         let config_path = dir.join("config.json");
         let config_bytes = read_bounded(&config_path, MAX_JSON, cancelled)?;
         let config: SoundConfig = serde_json::from_slice(&config_bytes)
@@ -36,6 +37,14 @@ impl SoundPack {
             .with_context(|| format!("validate {}", ogg_path.display()))?;
         let (pcm, channels, sample_rate) =
             decode(encoded, cancelled).with_context(|| format!("decode {}", ogg_path.display()))?;
+        Ok((config, (pcm, channels, sample_rate)))
+    }
+
+    #[cfg(target_os = "windows")]
+    /// Blocking and cancellable between file chunks, pages, packets and slices.
+    /// Cancellation cannot forcibly interrupt an OS file read or codec call.
+    pub(crate) fn load_bounded(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        let (config, (pcm, channels, sample_rate)) = Self::checked_input(dir, cancelled)?;
         let mut samples = HashMap::new();
         let mut prepared = 0usize;
         for (name, [start_ms, duration_ms]) in config.defines {
@@ -62,6 +71,101 @@ impl SoundPack {
             channels,
             sample_rate,
         })
+    }
+}
+
+#[cfg(feature = "pack-prototype")]
+impl SoundPack {
+    /// Local experiment for trusted pack directories. No engine callers.
+    pub fn load_budgeted(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        check(cancelled)?;
+        let (config, audio) = Self::checked_input(dir, cancelled)?;
+        Self::plan_samples(config, audio, MAX_PCM_SAMPLES, cancelled)
+    }
+
+    fn plan_samples(
+        config: SoundConfig,
+        (pcm, channels, sample_rate): DecodedAudio,
+        mut remaining: usize,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<Self> {
+        // Charge each mapping before copying any samples, including aliases.
+        let mut plan = Vec::with_capacity(config.defines.len());
+        for (name, [start, duration]) in config.defines {
+            check(cancelled)?;
+            let range = sample_range(start, duration, sample_rate, channels, pcm.len());
+            if range.is_empty() {
+                bail!("empty or out-of-range sample for {name:?}")
+            }
+            remaining = remaining
+                .checked_sub(range.len())
+                .context("prepared PCM budget exceeded")?;
+            plan.push((name, range));
+        }
+        let mut samples = HashMap::with_capacity(plan.len());
+        let mut cache = HashMap::new();
+        for (name, range) in plan {
+            check(cancelled)?;
+            let entry = match cache.entry(range.clone()) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let mut data = Vec::new();
+                    data.try_reserve_exact(range.len())?;
+                    for chunk in pcm[range].chunks(32768) {
+                        check(cancelled)?;
+                        data.extend_from_slice(chunk);
+                    }
+                    normalize_cancellable(&mut data, cancelled)?;
+                    e.insert(Arc::new(data))
+                }
+            };
+            samples.insert(name, Arc::clone(entry));
+        }
+        check(cancelled)?;
+        Ok(Self {
+            samples,
+            channels,
+            sample_rate,
+        })
+    }
+}
+
+#[cfg(all(test, feature = "pack-prototype"))]
+mod prototype_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn aliases() -> SoundConfig {
+        SoundConfig {
+            defines: HashMap::from([("A".into(), [1, 2]), ("B".into(), [1, 99])]),
+        }
+    }
+
+    #[test]
+    fn charge_clipped_stereo_aliases_before_sharing() {
+        let audio = (vec![1, 2, 3, 4, 5, 6], 2, 1000);
+        let pack = SoundPack::plan_samples(aliases(), audio.clone(), 8, &|| false).unwrap();
+        assert!(Arc::ptr_eq(&pack.samples["A"], &pack.samples["B"]));
+        let mut expected = audio.0[2..].to_vec();
+        normalize_samples(&mut expected);
+        assert_eq!(*pack.samples["A"], expected);
+        let err = SoundPack::plan_samples(aliases(), audio, 7, &|| false)
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("budget exceeded"));
+    }
+
+    #[test]
+    fn cancellation_during_copy_discards_the_pack() {
+        let calls = Cell::new(0);
+        let config = SoundConfig {
+            defines: HashMap::from([("A".into(), [0, 70000])]),
+        };
+        let result = SoundPack::plan_samples(config, (vec![1; 70000], 1, 1000), 70000, &|| {
+            calls.set(calls.get() + 1);
+            calls.get() == 4
+        });
+        assert!(result.err().unwrap().to_string().contains("cancelled"));
     }
 }
 
