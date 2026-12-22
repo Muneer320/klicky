@@ -12,6 +12,57 @@ On Unix, the per-event count, mean, minimum, and maximum are updated without res
 
 To measure physical-to-audible latency, record the key impact and generated sound on the same timeline, with matched hardware and output routes. The [bounded qualification harness](../tools/windows-qualification/USAGE.md) supports this work; its internal dispatch counters are a separate measurement.
 
+## Linux idle sampling
+
+Use [linux_idle.py](../scripts/linux_idle.py) from a second terminal with the
+PID of an already running foreground `klicky start` process in a controlled
+test session. Check the PID and state before each run. The tool trusts your
+PID choice. It reads procfs without opening input devices, recording audio,
+sending engine commands or changing power settings.
+
+```bash
+python3 scripts/linux_idle.py "$pid" --seconds 10 --count 5 > idle.json
+```
+
+Use the same release binary, pack, volume, power profile, route and session.
+Warm up first. Sample idle, manual Pause, controlled key bursts, settings
+activity and unavailable audio separately. Record the workload and confirm
+output state with `klicky audio status` outside the timed interval. Discard
+runs interrupted by suspend, a state change or process exit.
+
+Each JSON interval uses elapsed monotonic time. Process CPU includes all
+threads and can exceed 100% of one core. It uses user and system ticks from
+`/proc/PID/stat`. The main thread uses scheduler runtime and timeslices from
+`task/PID/schedstat` and context switches from `task/PID/status`. These
+counters need readable procfs and scheduler accounting. Short windows have
+tick rounding and the reads are sequential. A scheduling slice can follow
+preemption or any kind of wait. Neither slices nor voluntary switches count
+hardware wakeups. The 500 µs loop sleep requests at most about 2,000 sleeps
+per second before accounting for work and scheduling delays.
+
+### Virtual Linux baseline for #424
+
+One Debian 13.8 WSL2 session, kernel 6.6.87.2, revision `cd58d3f`, Rust 1.87
+release, EG Oreo at 0.8, virtual evdev keyboard and a PulseAudio null sink
+configured for 48 kHz stereo float32. Each row shows medians over three
+consecutive five-second windows, with ranges for main-thread CPU.
+
+| Condition | Process CPU | Main CPU (min to max) | Main slices/s |
+| --- | ---: | ---: | ---: |
+| Idle | 7.2% | 3.16% (3.13 to 3.23) | 1,667 |
+| Manual Pause | 7.2% | 3.33% (3.27 to 3.50) | 1,657 |
+| Synthetic Space presses at about 10 Hz | 7.8% | 3.26% (3.25 to 3.39) | 1,661 |
+| Volume alternating 0.7 and 0.8 about twice/s | 7.4% | 3.28% (3.19 to 3.30) | 1,655 |
+| Server stopped, output confirmed unavailable | 3.2% | 3.15% (3.12 to 3.25) | 1,667 |
+
+Losing the output reduced process CPU while main-thread CPU stayed close to
+idle. Attributing the whole process cost to the loop would overstate it.
+The host power profile was uncontrolled. This guest run cannot establish
+native wakeups, battery cost or audible latency. Keep the wait strategy
+unchanged pending matched Linux and macOS hardware measurements. Compare
+dispatch tails, control fairness, Pause, expiry and shutdown before adopting
+any change.
+
 ## Recorded Linux run
 
 Test environment:
