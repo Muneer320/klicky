@@ -71,6 +71,15 @@ class MarkdownLinkTests(unittest.TestCase):
             "[Section](#usage)\n[Site](https://example.com/missing.md)")
         self.assertEqual(errors, [])
 
+    def test_external_urls_are_skipped_without_changing_local_paths(self):
+        self.write("Guide.md")
+        errors = self.errors_for(
+            "[Site](HTTPS://example.org) [Page](Http://example.org/page)\n"
+            "[Email](MailTo:user@example.org) [Image](//example.org/image.png)\n"
+            "[Guide](Guide.md) [Missing](Missing.md)"
+        )
+        self.assertEqual(errors, ["broken link: README.md -> Missing.md"])
+
     def test_angle_enclosed_path_with_spaces_resolves(self):
         self.write("guide with spaces.md")
         self.assertEqual(self.errors_for("[Guide](<guide with spaces.md>)"), [])
