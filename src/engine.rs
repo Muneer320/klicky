@@ -1,8 +1,10 @@
+mod benchmark;
 mod settings;
 use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
+use benchmark::LatencyStats;
 
 #[cfg(target_os = "linux")]
 use crate::linux_audio as audio_backend;
@@ -108,7 +110,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         };
     }
 
-    let mut latencies: Vec<f64> = Vec::new();
+    let mut latencies = LatencyStats::default();
 
     println!(
         "klicky started with '{}' (volume: {})",
@@ -204,8 +206,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     }
                     resources.player.stop();
                     let _ = request.acknowledge();
-                    if benchmark && !latencies.is_empty() {
-                        print_latency_summary(&latencies);
+                    if benchmark {
+                        print_latency_summary(&latencies.samples);
                     }
                     return Ok(());
                 }
@@ -287,15 +289,15 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             if benchmark {
                 let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
                 let latency_ms = latency_us / 1000.0;
-                latencies.push(latency_ms);
+                latencies.record(latency_ms);
                 eprintln!(
                     "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
                     key_event.key_name,
                     latency_ms,
-                    latencies.iter().sum::<f64>() / latencies.len() as f64,
-                    latencies.iter().cloned().fold(f64::INFINITY, f64::min),
-                    latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-                    latencies.len(),
+                    latencies.average(),
+                    latencies.min,
+                    latencies.max,
+                    latencies.samples.len(),
                 );
             }
         }
@@ -349,16 +351,27 @@ fn expire_snooze(player: &mut audio_backend::Player, playback: &mut PlaybackCont
     Ok(())
 }
 
-fn print_latency_summary(latencies: &[f64]) {
+fn latency_percentiles(latencies: &[f64]) -> Option<(f64, f64, f64)> {
     let n = latencies.len();
-    let avg = latencies.iter().sum::<f64>() / n as f64;
-    let min = latencies.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    if n == 0 {
+        return None;
+    }
     let mut sorted = latencies.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let p50 = sorted[n / 2];
     let p95 = sorted[(n as f64 * 0.95) as usize];
     let p99 = sorted[(n as f64 * 0.99) as usize];
+    Some((p50, p95, p99))
+}
+
+fn print_latency_summary(latencies: &[f64]) {
+    let Some((p50, p95, p99)) = latency_percentiles(latencies) else {
+        return;
+    };
+    let n = latencies.len();
+    let avg = latencies.iter().sum::<f64>() / n as f64;
+    let min = latencies.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
 
     eprintln!("\n=== Latency Summary ({} keypresses) ===", n);
     eprintln!("  avg:  {:.2}ms", avg);
@@ -375,6 +388,21 @@ mod tests {
     use crate::audio_request::RequestDeadline;
     use settings::{Change, Prepared};
     use std::path::PathBuf;
+
+    #[test]
+    fn latency_summary_skips_empty_history() {
+        assert_eq!(latency_percentiles(&[]), None);
+    }
+
+    #[test]
+    fn latency_summary_uses_zero_based_indices_without_interpolation() {
+        let samples = [4.0, 1.0, 4.0, 2.0];
+        assert_eq!(latency_percentiles(&samples), Some((4.0, 4.0, 4.0)));
+
+        let reversed: Vec<f64> = (0..100).rev().map(f64::from).collect();
+        assert_eq!(latency_percentiles(&reversed), Some((50.0, 95.0, 99.0)));
+    }
+
     fn switch_pack(
         config: &mut config::Config,
         pack: &mut Arc<soundpack::SoundPack>,

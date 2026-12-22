@@ -8,6 +8,8 @@ klicky start --benchmark
 
 On Linux/macOS, each mapped keypress prints the elapsed time between the platform input callback and the call that adds the cached audio source to the persistent mixer. Windows prints aggregate diagnostics at exit without key names. Neither mode measures physical key actuation, device scheduling, DAC or speaker onset.
 
+On Unix, the per-event count, mean, minimum, and maximum are updated without rescanning the retained samples. Console output is unchanged. The engine still stores one `f64` sample per event and sorts a temporary copy at stop, so the exact percentile indices below are unchanged. Memory still grows with the number of benchmark samples.
+
 To measure physical-to-audible latency, record the key impact and generated sound on the same timeline, with matched hardware and output routes. The [bounded qualification harness](../tools/windows-qualification/USAGE.md) supports this work; its internal dispatch counters are a separate measurement.
 
 ## Recorded Linux run
@@ -37,7 +39,7 @@ Results:
 | p99 | 0.57 ms |
 | Maximum | 0.57 ms |
 
-The summary sorts the samples and selects zero-based indices `n / 2`, `floor(0.95 * n)`, and `floor(0.99 * n)`. This is an index-based selection, not an interpolated percentile or the standard nearest-rank definition.
+With no samples, the Unix benchmark prints no summary. Otherwise, the summary sorts the samples and selects zero-based indices `n / 2`, `floor(0.95 * n)`, and `floor(0.99 * n)`. For sorted samples `[1, 2, 4, 4]`, p50, p95 and p99 are all `4`. This is an index-based selection, not an interpolated percentile or the standard nearest-rank definition.
 
 ## Audio buffering
 

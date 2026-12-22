@@ -28,7 +28,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [flaviomartil](https://github.com/flaviomartil) | Windows tray menu label escaping and regression tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aflaviomartil) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=flaviomartil) |
 | [jay23606](https://github.com/jay23606) | Unix live JSON status and bar-client timeout cleanup | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Ajay23606) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=jay23606) |
 | [Sanjai-Gopal](https://github.com/Sanjai-Gopal) | Windows contributor-check documentation and macOS manual paths | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ASanjai-Gopal) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Sanjai-Gopal) |
-| [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
+| [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests, Unix benchmark aggregation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
 
 ## Join the contributors
 
