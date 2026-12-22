@@ -39,7 +39,7 @@ Results:
 | p99 | 0.57 ms |
 | Maximum | 0.57 ms |
 
-The summary sorts the samples and selects zero-based indices `n / 2`, `floor(0.95 * n)`, and `floor(0.99 * n)`. This is an index-based selection, not an interpolated percentile or the standard nearest-rank definition.
+With no samples, the Unix benchmark prints no summary. Otherwise, the summary sorts the samples and selects zero-based indices `n / 2`, `floor(0.95 * n)`, and `floor(0.99 * n)`. For sorted samples `[1, 2, 4, 4]`, p50, p95 and p99 are all `4`. This is an index-based selection, not an interpolated percentile or the standard nearest-rank definition.
 
 ## Audio buffering
 
