@@ -78,7 +78,7 @@ class TrackerTextTests(unittest.TestCase):
 
     def test_comments_and_fences_do_not_open_each_other(self):
         body = "Before\n<!-- hidden\n```\n-->\n~~~text\n<!-- hidden\n~~~\nVisible text."
-        for newline in ("\n", "\r\n"):
+        for newline in ("\n", "\r\n", "\r"):
             self.assertEqual(tracker.description(body.replace("\n", newline)), "Before Visible text.")
 
     def test_multiline_comment_after_literal_comment(self):

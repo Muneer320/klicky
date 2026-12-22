@@ -68,7 +68,7 @@ def text(value, *, limit=None):
 
 def description(body):
     lines = []
-    body = (body or "").replace("\r\n", "\n")
+    body = (body or "").replace("\r\n", "\n").replace("\r", "\n")
     for line in strip_markup(body, blocks=True).splitlines():
         line = line.strip()
         if not line and lines:
