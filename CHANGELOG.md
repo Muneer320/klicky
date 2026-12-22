@@ -48,6 +48,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Match command copy labels to their accessible names and hide a successful preview retry when focus leaves ([#485](https://github.com/Muneer320/klicky/issues/485)).
 - Ignore query strings when checking local Markdown file paths ([#371](https://github.com/Muneer320/klicky/issues/371)).
 
 - Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
