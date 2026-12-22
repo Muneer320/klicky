@@ -79,7 +79,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Separate planning and reserved work from blocked tasks and external dependencies in the contributor tracker ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
-- Build the Windows qualification toolâ€™s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
+- Build the Windows qualification tool’s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
 - Refresh the root and Linux tray lockfiles to Serde 1.0.230 after 1.0.229 was yanked; retain all dependency-audit checks and exceptions unchanged ([#361](https://github.com/Muneer320/klicky/pull/361)).
 
@@ -205,7 +205,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Remove Klicky Bar through Omarchyâ€™s native plugin manager during full Linux uninstallation, and clean older toggle entries from every bar section
+- Remove Klicky Bar through Omarchy’s native plugin manager during full Linux uninstallation, and clean older toggle entries from every bar section
 - Keep the legacy Omarchy toggle beside the clock and prevent duplicate native/legacy controls
 
 ### Changed
@@ -223,7 +223,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Keep macOS menu requests asynchronous, bound subprocess time and output, and display command failures
-- Honor Klicky Barâ€™s configured engine path when an older system package shadows a local installation
+- Honor Klicky Bar’s configured engine path when an older system package shadows a local installation
 - Keep Arch package upgrade/removal guards active before transaction changes
 
 ## 0.5.0 - 2026-11-07
@@ -238,7 +238,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Established Klicky's mascot identity across application marks, documentation and a two-page website with an on-site field guide
-- Added CLI/configuration references, platform-aware architecture diagrams and a new 1280 Ã— 640 social preview
+- Added CLI/configuration references, platform-aware architecture diagrams and a new 1280 × 640 social preview
 
 - Extracted shared library boundaries while preserving the Linux/macOS engine and platform backends
 - Simplified the README and added expandable installation, FAQ and troubleshooting guides
