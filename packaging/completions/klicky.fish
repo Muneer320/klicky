@@ -47,7 +47,7 @@ complete -c klicky -n __fish_klicky_at -s V -l version -d 'Show version'
 
 set -l root '__fish_klicky_at; or __fish_klicky_at help'
 complete -c klicky -n $root -a quiet -d 'Show or change live quiet reasons'
-set -l quiet '__fish_klicky_at quiet; or __fish_klicky_at help quiet'
+set -l quiet '__fish_klicky_at quiet; or __fish_klicky_at help quiet; or __fish_klicky_at quiet help'
 complete -c klicky -n $quiet -a status -d 'Show confirmed quiet status'
 complete -c klicky -n $quiet -a toggle-pause -d 'Toggle manual Pause'
 complete -c klicky -n $quiet -a snooze -d 'Snooze for 1 to 1440 whole minutes'
