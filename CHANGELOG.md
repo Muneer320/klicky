@@ -48,7 +48,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Ignore query strings when checking local Markdown file paths ([#371](https://github.com/Muneer320/klicky/issues/371)).
+- Ignore query strings in local Markdown paths and skip external URLs regardless of scheme casing, including protocol-relative URLs ([#371](https://github.com/Muneer320/klicky/issues/371), [#481](https://github.com/Muneer320/klicky/issues/481)).
 
 - Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
 
@@ -73,6 +73,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Escape Windows output-device, active-output and output-error menu labels exactly once in the tray menu, so ampersands in device names render literally once instead of twice ([#419](https://github.com/Muneer320/klicky/issues/419)).
 
 ### Changed
+
+- Keep per-event Unix latency aggregation constant-time while retaining exact end-of-run percentiles ([#418](https://github.com/Muneer320/klicky/issues/418)).
 
 - Separate planning and reserved work from blocked tasks and external dependencies in the contributor tracker ([#396](https://github.com/Muneer320/klicky/issues/396)).
 
