@@ -192,6 +192,25 @@ The default Linux/macOS playback loader does not enforce these Windows preparati
 
 Build with `cargo build --locked --release --features pack-prototype` to try the
 Windows pack limits above at Linux and macOS startup and during live switches.
+Building leaves the installed service running its original binary. If the
+managed service is running, stop it with `klicky service stop` first. From
+the repository root, start the prototype in the foreground:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky start
+```
+
+In a second terminal at the repository root, run `./target/release/klicky status`
+and confirm playback is running before testing a live switch:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky switch eg-oreo
+```
+
+Switch back to your original pack after testing. Stop the foreground engine
+with `./target/release/klicky stop`, then run `klicky service start` if you
+stopped the managed service.
+
 This build requires regular files for both inputs. Use a private, stable local
 directory and replace symlinks with copies. On Linux, the check uses `/proc/self/fd`.
 The [offline validator](CLI.md#offline-pack-validation) keeps its own rules.
@@ -208,7 +227,11 @@ A successful offline check alone cannot establish compatibility with this build.
 
 The table describes the tested fixtures. The experiment charges overlapping
 ranges separately against the prepared limit even when identical ranges share
-one audio buffer. A rejected live switch keeps the active pack and saved settings.
+one audio buffer. If validation rejects a live switch during preparation, the
+active pack and saved settings stay unchanged. A timeout during saving leaves
+the outcome unknown. The save can still finish and activate the new pack.
+Check `./target/release/klicky status` before retrying.
+
 Startup has no previous pack to retain. If the saved pack fails, select a known
 good pack such as `klicky switch eg-oreo` while stopped, then restart.
 Switching while stopped saves a name without checking its audio.

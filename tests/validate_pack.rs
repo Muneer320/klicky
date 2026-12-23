@@ -271,7 +271,15 @@ fn unix_validation_rejects_non_regular_input() {
     assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
     assert!(audio.symlink_metadata().unwrap().is_symlink());
     #[cfg(feature = "pack-prototype")]
-    assert!(klicky::SoundPack::load_budgeted(&fixture.pack, &|| false).is_err());
+    {
+        let err = klicky::SoundPack::load_budgeted(&fixture.pack, &|| false)
+            .err()
+            .expect("a symlink must be rejected before decoding");
+        assert!(
+            format!("{err:#}").contains("input is not a regular file"),
+            "{err:#}"
+        );
+    }
 }
 
 // Characterize current behavior for #415. Acceptance here does not imply that

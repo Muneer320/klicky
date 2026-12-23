@@ -2,13 +2,14 @@ use klicky::SoundPack;
 use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Instant};
 
 fn main() {
-    let mut dirs: Vec<_> = std::fs::read_dir("sounds")
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut dirs: Vec<_> = std::fs::read_dir(root.join("sounds"))
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.is_dir())
         .collect();
     dirs.sort();
-    dirs.push(PathBuf::from("examples/sound-packs/retro-pulse"));
+    dirs.push(root.join("examples/sound-packs/retro-pulse"));
     assert_eq!(dirs.len(), 11);
     println!("pack,round,loader,us,keys,logical_bytes,distinct_bytes");
     for dir in dirs {
