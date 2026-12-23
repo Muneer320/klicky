@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Inventory locked Cargo dependencies by target and helper ([#251](https://github.com/Muneer320/klicky/issues/251)).
+
 - Add a read-only GNOME tray session diagnostic with fixture checks ([#204](https://github.com/Muneer320/klicky/issues/204)).
 
 - Add the optional `retro-pulse` synthesized retro electronic example sound pack and reproducible generator under `examples/sound-packs/retro-pulse/` ([#380](https://github.com/Muneer320/klicky/issues/380)).
