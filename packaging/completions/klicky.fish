@@ -65,6 +65,8 @@ complete -c klicky -n '__fish_klicky_using paths' -l json -d 'Print structured p
 complete -c klicky -n $root -a status -d 'Show playback and service state'
 complete -c klicky -n $root -a pause -d 'Silence playback'
 complete -c klicky -n $root -a resume -d 'Resume playback'
+complete -c klicky -n $root -a validate-pack -d 'Check a sound-pack directory offline'
+complete -c klicky -n '__fish_klicky_at validate-pack' -a '(__fish_complete_directories (commandline -ct))'
 complete -c klicky -n $root -a service -d 'Manage startup and the background service'
 complete -c klicky -n $root -a help -d 'Show command help'
 
