@@ -49,7 +49,7 @@ def trusted(env):
 
 def relevant(paths):
     # Include notices and packaged guides even when they are Markdown.
-    files = {"Cargo.toml", "Cargo.lock", "build.rs", ".gitattributes", "LICENSE",
+    files = {"scripts/assemble-release.py", "Cargo.toml", "Cargo.lock", "build.rs", ".gitattributes", "LICENSE",
              "ACKNOWLEDGEMENTS.md", "docs/WINDOWS.md", "docs/klicky.1", "README.md"}
     roots = ("src/", "sounds/", ".cargo/", "assets/branding/", "packaging/macos/",
              "packaging/windows/", "packaging/debian/", "packaging/systemd/",

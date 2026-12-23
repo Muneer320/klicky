@@ -17,7 +17,7 @@ those inputs does not request a build.
 | --- | --- | --- |
 | Windows x64 | Unsigned portable ZIP | Windows core, static CRT bundle checks, exact-file Defender scan, extracted CLI check |
 | Debian-compatible Linux amd64 | Private extraction of the DEB | Package build and lint, signed repository fixture, extracted CLI check |
-| macOS Intel and Apple silicon | Source archive pinned to the commit | Source lifecycle and locked build from the archive on both runner architectures |
+| macOS Intel and Apple silicon | Source archive pinned to the commit | Lifecycle tests from the checkout, locked build and pack validation from the archive on both architectures |
 
 The native release version stays unchanged. The distribution identity is the
 version plus `edge-<full commit SHA>`. Keep different builds in different

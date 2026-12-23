@@ -43,7 +43,8 @@ class EdgeTests(unittest.TestCase):
 
     def test_scope_and_push_identity(self):
         self.assertFalse(edge.relevant(["docs/CLI.md", "CHANGELOG.md"]))
-        for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock"):
+        for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock",
+                     "scripts/assemble-release.py"):
             self.assertTrue(edge.relevant([path]))
         for key, value in (("GITHUB_REPOSITORY", "fork/klicky"), ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/tags/v1"), ("GITHUB_REF_PROTECTED", "false")):
@@ -59,6 +60,16 @@ class EdgeTests(unittest.TestCase):
             self.assertTrue(edge.plan(self.env))
             pr["merge_commit_sha"] = OLD
             self.assertFalse(edge.plan(self.env))
+
+    def test_reject_other_source_with_matching_digest(self):
+        source = json.loads(self.manifest.read_bytes())
+        for field in ("source_revision", "source_tree"):
+            with self.subTest(field=field):
+                self.manifest.write_text(json.dumps({**source, field: OLD}))
+                self.expected = edge.digest(self.manifest)
+                with self.assertRaisesRegex(ValueError, "candidate identity mismatch"):
+                    self.stage()
+                self.assertFalse(self.dist.exists())
 
     def test_reject_changed_qualification_and_assets(self):
         original = self.manifest.read_bytes()
