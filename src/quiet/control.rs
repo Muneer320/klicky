@@ -62,9 +62,22 @@ pub(crate) fn run_cli(
         Command::Status {} => "Quiet status unavailable. Check that a compatible engine is running",
         _ => "Quiet change not confirmed. Check 'klicky quiet status' before retrying",
     };
-    let status = send(command)
+    let status = send(command.clone())
         .and_then(|status| {
             status.validate()?;
+            match command {
+                Command::Snooze { minutes } => anyhow::ensure!(
+                    status
+                        .snooze_remaining_ms
+                        .is_some_and(|ms| ms > 0 && ms <= minutes * 60_000),
+                    "reply does not confirm the requested snooze"
+                ),
+                Command::CancelSnooze {} => anyhow::ensure!(
+                    !status.reasons.snoozed,
+                    "reply still reports an active snooze"
+                ),
+                Command::Status {} | Command::TogglePause {} => {}
+            }
             Ok(status)
         })
         .context(advice)?;
@@ -132,6 +145,23 @@ mod tests {
             "sent invalid command"
         ))
         .is_err());
+    }
+
+    #[test]
+    fn cli_rejects_contradictory_snooze_confirmations_without_retrying() {
+        for (action, remaining) in [
+            (Command::Snooze { minutes: 1 }, None),
+            (Command::Snooze { minutes: 1 }, Some(0)),
+            (Command::Snooze { minutes: 1 }, Some(60_001)),
+            (Command::CancelSnooze {}, Some(1)),
+        ] {
+            let mut reply = QuietState::default().status(Duration::ZERO);
+            reply.reasons.snoozed = remaining.is_some();
+            reply.snooze_remaining_ms = remaining;
+            reply.validate().unwrap();
+            let err = run_cli(action, |_| Ok(reply)).unwrap_err();
+            assert!(err.to_string().contains("quiet status"));
+        }
     }
 
     #[test]
