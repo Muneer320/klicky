@@ -41,6 +41,23 @@ class EdgeTests(unittest.TestCase):
         self.env["VERIFIED_EDGE"] = sha
         return edge.verify(self.dist, sha, REV)
 
+    def test_api_keeps_request_body_out_of_arguments(self):
+        path = f"repos/{edge.REPO}/contents/current.json"
+        with patch.object(subprocess, "check_output", return_value=b"{}") as request:
+            edge.api("contents/current.json")
+            request.assert_called_once_with(["gh", "api", path, "--method", "GET"])
+            for method in ("PATCH", "PUT"):
+                fields = {"message": "--repo other/project"}
+                edge.api("contents/current.json", method, **fields)
+                request.assert_called_with(
+                    ["gh", "api", path, "--method", method, "--input", "-"],
+                    input=json.dumps(fields).encode(),
+                )
+            request.reset_mock()
+            with self.assertRaises(ValueError):
+                edge.api("contents/current.json", "DELETE", sha=OLD)
+            request.assert_not_called()
+
     def test_scope_and_push_identity(self):
         self.assertFalse(edge.relevant(["docs/CLI.md", "CHANGELOG.md"]))
         for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock",

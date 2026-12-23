@@ -30,11 +30,14 @@ def git(*args):
 
 
 def api(endpoint, method="GET", **fields):
-    command = ["gh", "api", f"repos/{REPO}/{endpoint}", "--method", method]
-    if fields:
-        command.extend(["--input", "-"])
+    path = f"repos/{REPO}/{endpoint}"
+    if method == "GET":
+        require(not fields, "unexpected GET body")
+        return json.loads(subprocess.check_output(["gh", "api", path, "--method", "GET"]))
+    require(method in ("PATCH", "PUT") and fields, "unexpected Edge API request")
     return json.loads(subprocess.check_output(
-        command, input=json.dumps(fields).encode() if fields else None
+        ["gh", "api", path, "--method", method, "--input", "-"],
+        input=json.dumps(fields).encode(),
     ))
 
 
