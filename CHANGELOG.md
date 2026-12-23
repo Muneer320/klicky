@@ -88,6 +88,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Add regression coverage for Unix update recovery after failure or interruption ([#413](https://github.com/Muneer320/klicky/issues/413)).
+
 - Keep per-event Unix latency aggregation constant-time while retaining exact end-of-run percentiles ([#418](https://github.com/Muneer320/klicky/issues/418)).
 
 - Separate planning and reserved work from blocked tasks and external dependencies in the contributor tracker ([#396](https://github.com/Muneer320/klicky/issues/396)).
