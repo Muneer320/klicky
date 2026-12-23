@@ -278,6 +278,7 @@ fn check_decoded_capacity(used: usize, incoming: usize) -> Result<()> {
 #[test]
 fn bounded_loader_honors_cancellation_on_valid_input() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/eg-oreo");
+    SoundPack::load_bounded(&dir, &|| false).unwrap();
     let error = SoundPack::load_bounded(&dir, &|| true).err().unwrap();
     assert!(
         format!("{error:#}").contains("preparation cancelled"),
