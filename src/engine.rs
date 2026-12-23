@@ -494,6 +494,20 @@ mod tests {
 
     #[cfg(feature = "pack-prototype")]
     #[test]
+    fn daemon_rejects_empty_pack_before_starting_audio() -> Result<()> {
+        let dir = soundpack::tests::PackFixture::new()?;
+        std::fs::write(dir.0.join("config.json"), br#"{"defines":{}}"#)?;
+        let cfg = config::Config {
+            sound_pack: dir.0.to_str().unwrap().to_owned(),
+            ..Default::default()
+        };
+        let error = run_daemon(cfg, false).unwrap_err();
+        assert!(error.to_string().contains("between 1 and 512"), "{error:#}");
+        Ok(())
+    }
+
+    #[cfg(feature = "pack-prototype")]
+    #[test]
     fn rejected_pack_never_reaches_persistence_or_replaces_audio() -> Result<()> {
         let roots = [PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("sounds")];
         let mut config = config::Config::default();

@@ -274,9 +274,22 @@ fn check_decoded_capacity(used: usize, incoming: usize) -> Result<()> {
     Ok(())
 }
 
+#[cfg(all(test, target_os = "windows"))]
+#[test]
+fn bounded_loader_honors_cancellation_on_valid_input() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/eg-oreo");
+    let error = SoundPack::load_bounded(&dir, &|| true).err().unwrap();
+    assert!(
+        format!("{error:#}").contains("preparation cancelled"),
+        "{error:#}"
+    );
+}
+
 #[cfg(test)]
 #[test]
 fn decoded_limit_includes_the_last_packet_capacity() {
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES, 0).is_ok());
+    assert!(check_decoded_capacity(1, usize::MAX).is_err());
     assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1024, 1024).is_ok());
     assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1023, 1024).is_err());
 }
