@@ -131,9 +131,9 @@ Captured with Klicky `v0.9.0` on macOS `27.2.1` (Apple M5, `arm64`, source insta
 - **Main menu:** Shows live status (`Klicky is Running`), **Refresh Status**, **Check for updates**, independent **Pause** / **Resume** actions (volume zero mutes without pausing), submenus for **Volume**, **Sound Pack**, and **Audio Output**, service controls (**Start Klicky**, **Stop Klicky**, **Start Klicky at Login**), and **Quit Menu Bar App** (`Cmd+Q`, which leaves the daemon running).
 
   ![Klicky macOS menu bar dropdown showing Klicky is Running, Refresh Status, Check for updates, enabled Pause, disabled Resume, Volume, Sound Pack, Audio Output submenus, Stop Klicky, Start Klicky at Login, and Quit Menu Bar App](media/macos-menu-overview.jpg)
-  *Main Klicky menu bar dropdown while running on macOS 27.2.1 (Pause enabled, Resume and Start Klicky disabled).*
+  *Main Klicky menu bar dropdown while running on macOS 27.2.1 (Pause enabled, Resume and Start Klicky disabled). Captured before the async login-startup state updated the checkmark next to Start Klicky at Login.*
 
-- **Sound Pack submenu:** Lists the ten bundled packs with a checkmark next to the active pack (`eg-oreo` here), plus **Refresh Sound Packs** to reload packs after adding or removing custom sounds.
+- **Sound Pack submenu:** Lists the ten bundled packs with a checkmark next to the active pack (`eg-oreo` here), plus **Refresh Sound Packs** to refresh the list of available pack names after adding or removing custom packs (it does not reload audio already held by the engine; see [custom sound packs](SOUND_PACKS.md)).
 
   ![Klicky macOS Sound Pack submenu listing ten bundled sound packs with a checkmark beside eg-oreo and Refresh Sound Packs at the bottom](media/macos-menu-sound-packs.jpg)
   *Sound Pack submenu showing the active pack (`eg-oreo`) and Refresh Sound Packs.*
