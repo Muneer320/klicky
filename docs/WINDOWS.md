@@ -27,7 +27,18 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 ## Everyday controls
 
-The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
+Right-click the Klicky icon in the Windows notification area. If you don't see it, open the hidden icons menu. Check the first line to tell whether Klicky is paused.
+
+| Paused | Muted at 0% |
+| --- | --- |
+| ![Klicky tray showing Paused with Resume available and Pause disabled](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-paused.png) | ![Klicky tray showing Ready with 0% checked in the Volume submenu](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-muted.png) |
+| Choose **Resume** to play sounds at the saved volume. | Choose **Volume** and pick a level above **0%** to hear sounds again. |
+
+**Pause** is temporary. **Volume** is saved in 10% steps. If you pause at 0%, raise the volume as well as choosing **Resume**.
+
+Use **Refresh sound packs** to find newly added packs, then choose **Sound pack** to switch. Under **Audio output**, choose **Follow system default** to use the [Windows playback device](#choose-where-klicky-plays). Use **Retry audio** to try opening the output again.
+
+Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
 The Store and Scoop expose the `klicky` command. Standalone v0.8.0 installers add `%LOCALAPPDATA%\Programs\Klicky` to your user PATH. Setup skips an existing entry and uninstall removes only the entry Setup added. Machine PATH is unaffected. For the older v0.7.0 installer, use `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` directly.
 
@@ -46,7 +57,7 @@ Run these commands from a portable folder, or use `klicky` when it is on PATH:
 .\klicky.exe stop
 ```
 
-Pack and volume changes apply after loading and saving succeed. If the app is not running, they save for next start. Pause is temporary. Stop waits for confirmed process exit.
+Pack and volume changes apply after loading and saving succeed. If the app is not running, they save for next start. Stop waits for confirmed process exit.
 
 <details>
 <summary><strong>Background launch and startup from the CLI</strong></summary>
