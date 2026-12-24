@@ -23,6 +23,6 @@ For the engine commands and status formats, see the [CLI reference](../../docs/C
 
 Open **Sound library** and search by name, switch type or pack ID. **Refresh packs** reads the installed list again. Windows uses `klicky list`. Linux and macOS use the pack names from `klicky status --json`.
 
-**Preview** and **Stop preview** play or stop a bundled sample without changing the active pack. A sample can be available even when its pack is not installed. Installed packs without a sample can still be selected.
+On Windows, **Preview** and **Stop preview** play or stop a bundled sample without changing the active pack. A sample can be available even when its pack is not installed. Installed packs without a sample can still be selected. Search covers the full list, including packs beyond the first 32 cards. If refresh fails, the previous list stays visible and selection waits for a successful refresh.
 
 Choose **Use pack** to request a switch. **Selected** and the Home heading follow the engine's confirmed state. If a change fails, check the message and the confirmed selection before retrying.

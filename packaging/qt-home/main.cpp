@@ -15,6 +15,9 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantList>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 #include <limits>
 #include <utility>
 
@@ -61,6 +64,16 @@ public:
 #endif
     }
 
+    Q_INVOKABLE bool samePack(const QString &a, const QString &b) const {
+#ifdef Q_OS_WIN
+        // Match the Windows engine's ordinal comparison without changing the CLI argument.
+        return CompareStringOrdinal(reinterpret_cast<LPCWCH>(a.utf16()), a.size(),
+                                    reinterpret_cast<LPCWCH>(b.utf16()), b.size(), TRUE) == CSTR_EQUAL;
+#else
+        return a == b;
+#endif
+    }
+
     Q_INVOKABLE QVariant previewDevice() const {
         if (previewEndpoint.isEmpty() || writing) return {};
         const auto id = previewEndpoint.toUtf8();
@@ -94,7 +107,8 @@ public slots:
     }
 
     void choosePack(const QString &name) {
-        if (confirmed && name != pack && installedPacks.contains(name))
+        if (confirmed && !loadingPacks && packListError.isEmpty()
+            && !samePack(name, pack) && installedPacks.contains(name))
             request({"switch", "--", name});
     }
 
@@ -214,6 +228,8 @@ private:
     void sendNext() {
         if (!pending.isEmpty()) {
             sendPending();
+        } else if (std::exchange(outputsRequested, false) && canChooseOutput) {
+            begin(Stage::Outputs, {"audio", "outputs"});
         } else if (std::exchange(packsRequested, false)) {
             readPacks();
         }
@@ -245,12 +261,15 @@ private:
         if (previous == Stage::Idle) return;
         const auto bytes = process.readAllStandardOutput();
         process.readAllStandardError();
+        // Unix playback status also includes the complete installed pack list.
+        constexpr qsizetype packListLimit = 1024 * 1024;
         if (previous == Stage::Packs) {
             loadingPacks = false;
             QStringList found;
-            bool valid = success && !timedOut && bytes.size() <= 64 * 1024;
+            bool valid = success && !timedOut && bytes.size() <= packListLimit;
             if (valid) {
 #ifdef Q_OS_WIN
+                // Windows list prints one unadorned name per line (src/windows/cli.rs).
                 for (auto line : QString::fromUtf8(bytes).split('\n', Qt::SkipEmptyParts)) {
                     if (line.endsWith('\r')) line.chop(1);
                     if (!line.isEmpty()) found.append(line);
@@ -269,11 +288,10 @@ private:
 #endif
             }
             if (!valid) {
-                found.clear();
                 packListError = tr("Could not list installed packs. Refresh packs to try again.");
             }
             found.removeDuplicates();
-            if (installedPacks != found) {
+            if (valid && installedPacks != found) {
                 installedPacks = found;
                 emit packsChanged();
             }
@@ -312,7 +330,8 @@ private:
             readPlayback();
             return;
         }
-        if (!success || timedOut || bytes.size() > 64 * 1024) {
+        const auto limit = previous == Stage::Playback ? packListLimit : 64 * 1024;
+        if (!success || timedOut || bytes.size() > limit) {
             unavailable(tr("Check that Klicky is running, then refresh."));
             return;
         }
@@ -391,10 +410,7 @@ private:
         } else {
             writing = false;
             notice = std::exchange(writeFailure, {});
-            if (std::exchange(outputsRequested, false) && canChooseOutput)
-                begin(Stage::Outputs, {"audio", "outputs"});
-            else
-                sendNext();
+            sendNext();
         }
         emit changed();
     }

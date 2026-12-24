@@ -24,13 +24,24 @@ ApplicationWindow {
         homeTab.forceActiveFocus(Qt.TabFocusReason)
     }
 
+    property int shownPacks: 32
+    readonly property bool supportsPreview: Qt.platform.os === "windows"
+    readonly property var catalog: {
+        if (!libraryPage) return []
+        const entries = packs.map(pack => Object.assign({ installedId: "" }, pack))
+        for (const id of home.installedPacks) {
+            const bundled = packs.findIndex(pack => home.samePack(pack.id, id))
+            if (bundled >= 0)
+                entries[bundled].installedId = id
+            else
+                entries.push({ id: id, installedId: id, name: id, type: qsTr("Installed pack"),
+                               code: "♪", tint: "#ccc0d8" })
+        }
+        return entries
+    }
     readonly property var libraryPacks: {
         const query = searchPacks.text.trim().toLocaleLowerCase()
-        const installed = home.installedPacks.filter(id => !packs.some(pack => pack.id === id))
-        const all = packs.concat(installed.map(id => ({
-            id: id, name: id, type: qsTr("Installed pack"), code: "♪", tint: "#ccc0d8"
-        })))
-        return all.filter(pack => (pack.name + " " + pack.type + " " + pack.id)
+        return catalog.filter(pack => (pack.name + " " + pack.type + " " + pack.id)
                                   .toLocaleLowerCase().includes(query))
     }
     property string previewPack: ""
@@ -47,8 +58,8 @@ ApplicationWindow {
         { id: "cherrymx-blue-abs", name: qsTr("Cherry MX Blue"), type: qsTr("Clicky · ABS"), code: "BL", tint: "#a6c6ee", note: qsTr("A bright click with a hard finish.") },
         { id: "cherrymx-black-abs", name: qsTr("Cherry MX Black"), type: qsTr("Linear · ABS"), code: "BK", tint: "#ccc0d8", note: qsTr("A firm bottom-out on ABS keycaps.") }
     ]
-    readonly property var selectedPack: packs.find(pack => pack.id === home.pack)
-    readonly property var nearbyPacks: packs.filter(pack => pack.id !== home.pack).slice(0, width <= 950 ? 2 : 3)
+    readonly property var selectedPack: packs.find(pack => home.samePack(pack.id, home.pack))
+    readonly property var nearbyPacks: packs.filter(pack => !home.samePack(pack.id, home.pack)).slice(0, width <= 950 ? 2 : 3)
 
     function revealFocusedItem(view, item) {
         if (!view || !item) return
@@ -76,7 +87,8 @@ ApplicationWindow {
     }
 
     function previewPlaying(id) {
-        return previewPack === id && previewLoader.item && previewLoader.item.playing
+        return previewPack === id && (pendingPreviewEndpoint !== ""
+               || (previewLoader.item && (previewLoader.item.requested || previewLoader.item.playing)))
     }
 
     readonly property bool canPreview: home.previewEndpoint !== "" && !home.writing
@@ -84,7 +96,8 @@ ApplicationWindow {
     function preview(id) {
         if (!canPreview) return
         if (previewPlaying(id)) {
-            previewLoader.item.cancel()
+            pendingPreviewEndpoint = ""
+            if (previewLoader.item) previewLoader.item.cancel()
             previewPack = ""
             return
         }
@@ -102,6 +115,7 @@ ApplicationWindow {
         active: false
         asynchronous: true
         source: "qrc:/KlickyHome/PreviewPlayer.qml"
+        onStatusChanged: if (status === Loader.Error) window.pendingPreviewEndpoint = ""
         onLoaded: {
             item.controller = home
             if (window.canPreview && window.pendingPreviewEndpoint === home.previewEndpoint)
@@ -161,8 +175,8 @@ ApplicationWindow {
         id: card
         required property var pack
         property bool showSelection: false
-        readonly property bool installed: home.installedPacks.includes(pack.id)
-        readonly property bool selected: home.confirmed && home.pack === pack.id
+        readonly property bool installed: showSelection && Boolean(pack.installedId)
+        readonly property bool selected: home.confirmed && home.samePack(pack.id, home.pack)
         padding: 9
         background: Rectangle {
             radius: 12
@@ -207,7 +221,7 @@ ApplicationWindow {
                 Accessible.name: window.previewPlaying(card.pack.id)
                                  ? qsTr("Stop preview of %1, %2").arg(card.pack.name).arg(card.pack.type)
                                  : qsTr("Preview %1, %2").arg(card.pack.name).arg(card.pack.type)
-                visible: window.packs.some(pack => pack.id === card.pack.id)
+                visible: window.supportsPreview && window.packs.some(pack => pack.id === card.pack.id)
                 enabled: window.canPreview
                 onClicked: window.preview(card.pack.id)
             }
@@ -215,8 +229,8 @@ ApplicationWindow {
                 visible: card.showSelection && card.installed && !card.selected
                 text: qsTr("Use pack")
                 Accessible.name: qsTr("Use %1, %2").arg(card.pack.name).arg(card.pack.type)
-                enabled: window.canControl && !home.loadingPacks
-                onClicked: home.choosePack(card.pack.id)
+                enabled: window.canControl && !home.loadingPacks && !home.packListError
+                onClicked: home.choosePack(card.pack.installedId)
             }
             Label {
                 visible: card.showSelection && (card.selected || (!card.installed && !home.loadingPacks && !home.packListError))
@@ -252,7 +266,8 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: home.previewEndpoint !== "" ? qsTr("Listen to a sample before selecting a pack.")
+                text: !window.supportsPreview ? qsTr("Select an installed pack. Sample previews are available on Windows.")
+                      : home.previewEndpoint !== "" ? qsTr("Listen to a sample before selecting a pack.")
                       : qsTr("Select an installed pack. Preview needs a confirmed Klicky output.")
                 color: window.muted
                 wrapMode: Text.WordWrap
@@ -261,7 +276,10 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 TextField {
                     id: searchPacks
-                    onTextChanged: libraryScroll.contentItem.contentY = 0
+                    onTextChanged: {
+                        window.shownPacks = 32
+                        libraryScroll.contentItem.contentY = 0
+                    }
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search packs")
                     Accessible.name: placeholderText
@@ -288,6 +306,7 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
                 text: home.loadingPacks ? qsTr("Checking installed packs…")
                     : home.packListError || home.notice
+                    || (previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.") : "")
                     || (previewLoader.item ? previewLoader.item.notice : "")
                     || (!home.confirmed ? qsTr("Start Klicky to select a pack.") : "")
                 Accessible.name: text
@@ -300,13 +319,18 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
             }
             Repeater {
-                model: window.libraryPage ? window.libraryPacks : []
+                model: window.libraryPacks.slice(0, window.shownPacks)
                 PackCard {
                     required property var modelData
                     pack: modelData
                     showSelection: true
                     Layout.fillWidth: true
                 }
+            }
+            ActionButton {
+                visible: window.libraryPacks.length > window.shownPacks
+                text: qsTr("Show more packs")
+                onClicked: window.shownPacks += 32
             }
         }
     }
@@ -541,7 +565,7 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                         }
                         ActionButton {
-                            visible: Boolean(window.selectedPack)
+                            visible: window.supportsPreview && Boolean(window.selectedPack)
                             text: window.selectedPack && window.previewPlaying(window.selectedPack.id) ? qsTr("Stop preview") : qsTr("▶ Preview")
                             Accessible.name: window.selectedPack && window.previewPlaying(window.selectedPack.id)
                                              ? qsTr("Stop preview of selected sound pack") : qsTr("Preview selected sound pack")
@@ -563,7 +587,7 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            visible: Boolean(window.selectedPack) || previewLoader.status === Loader.Error
+                            visible: window.supportsPreview && (Boolean(window.selectedPack) || previewLoader.status === Loader.Error)
                             text: previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.")
                                   : previewLoader.item && previewLoader.item.notice ? previewLoader.item.notice
                                   : window.canPreview ? qsTr("Previews follow Volume and play through Klicky’s confirmed output.")
