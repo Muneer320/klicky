@@ -27,16 +27,18 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 ## Everyday controls
 
-Right-click the Klicky icon in the Windows notification area. If you don't see it, open the hidden icons menu. Check the first line to tell whether Klicky is paused.
+Right-click the Klicky icon in the Windows notification area. If you don't see it, open the hidden icons menu. These Windows 11 screenshots show two ways Klicky v0.9.0 can be silent.
 
-| Paused | Muted at 0% |
+| Manually paused | Muted at 0% |
 | --- | --- |
 | ![Klicky tray showing Paused with Resume available and Pause disabled](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-paused.png) | ![Klicky tray showing Ready with 0% checked in the Volume submenu](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-muted.png) |
-| Choose **Resume** to play sounds at the saved volume. | Choose **Volume** and pick a level above **0%** to hear sounds again. |
+| Choose **Resume** to clear manual Pause. | Open **Volume** and choose a level above **0%**. |
 
-**Pause** is temporary. **Volume** is saved in 10% steps. If you pause at 0%, raise the volume as well as choosing **Resume**.
+**Pause** is temporary. The tray offers volume levels in 10% steps and remembers your choice across restarts. If you pause at 0%, choose **Resume** and raise the volume.
 
-Use **Refresh sound packs** to find newly added packs, then choose **Sound pack** to switch. Under **Audio output**, choose **Follow system default** to use the [Windows playback device](#choose-where-klicky-plays). Use **Retry audio** to try opening the output again.
+On builds with [quiet controls](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#quiet-controls), **Paused** can also mean Snooze is active. **Resume** only clears manual Pause. Wait for Snooze to expire or cancel it with the quiet controls.
+
+Use **Refresh sound packs** to find newly added packs, then choose **Sound pack** to switch. Under **Audio output**, choose **Follow system default** to use the [Windows playback device](#choose-where-klicky-plays). Choose **Retry audio** to reopen the output or **Quit Klicky** to close the app.
 
 Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
