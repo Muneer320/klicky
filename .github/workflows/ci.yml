@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -269,6 +269,9 @@ jobs:
       - name: Test
         if: needs.scope.outputs.native == 'true'
         run: cargo test --locked
+      - name: Test with all features
+        if: needs.scope.outputs.native == 'true'
+        run: cargo test --locked --all-features
       - name: Lint
         if: needs.scope.outputs.native == 'true'
         run: cargo clippy --locked --all-targets --all-features -- -D warnings

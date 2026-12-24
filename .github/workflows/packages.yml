@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: packages-${{ github.event.pull_request.number || github.ref }}
+  group: packages-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
