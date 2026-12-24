@@ -21,4 +21,8 @@ For the engine commands and status formats, see the [CLI reference](../../docs/C
 
 ## Sound library
 
-Search bundled samples and installed packs. Preview and Stop preview leave the selected pack unchanged. Use pack requests a live switch through the CLI. The Selected label updates after the engine confirms the new pack. Installed packs with no bundled sample can still be selected.
+Open **Sound library** and search by name, switch type or pack ID. **Refresh packs** reads the installed list again. Windows uses `klicky list`. Linux and macOS use the pack names from `klicky status --json`.
+
+**Preview** and **Stop preview** play or stop a bundled sample without changing the active pack. A sample can be available even when its pack is not installed. Installed packs without a sample can still be selected.
+
+Choose **Use pack** to request a switch. **Selected** and the Home heading follow the engine's confirmed state. If a change fails, check the message and the confirmed selection before retrying.

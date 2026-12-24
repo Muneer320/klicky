@@ -190,6 +190,7 @@ ApplicationWindow {
                 spacing: 0
                 Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: card.pack.name
                     color: window.ink
                     font.bold: true
@@ -214,7 +215,7 @@ ApplicationWindow {
                 visible: card.showSelection && card.installed && !card.selected
                 text: qsTr("Use pack")
                 Accessible.name: qsTr("Use %1, %2").arg(card.pack.name).arg(card.pack.type)
-                enabled: window.canControl
+                enabled: window.canControl && !home.loadingPacks
                 onClicked: home.choosePack(card.pack.id)
             }
             Label {
@@ -251,7 +252,8 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Listen to a sample before selecting a pack.")
+                text: home.previewEndpoint !== "" ? qsTr("Listen to a sample before selecting a pack.")
+                      : qsTr("Select an installed pack. Preview needs a confirmed Klicky output.")
                 color: window.muted
                 wrapMode: Text.WordWrap
             }
@@ -259,6 +261,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 TextField {
                     id: searchPacks
+                    onTextChanged: libraryScroll.contentItem.contentY = 0
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search packs")
                     Accessible.name: placeholderText
@@ -297,7 +300,7 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
             }
             Repeater {
-                model: window.libraryPacks
+                model: window.libraryPage ? window.libraryPacks : []
                 PackCard {
                     required property var modelData
                     pack: modelData
@@ -521,6 +524,7 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: window.selectedPack ? window.selectedPack.name : home.pack || qsTr("Sound pack unconfirmed")
                             color: "#fff7ef"
                             font.pixelSize: panels.columns === 2 ? 42 : 32

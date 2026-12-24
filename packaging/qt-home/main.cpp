@@ -23,7 +23,7 @@ class Home : public QObject {
     Q_PROPERTY(QString playback MEMBER playback NOTIFY changed)
     Q_PROPERTY(QString output MEMBER output NOTIFY changed)
     Q_PROPERTY(QString pack MEMBER pack NOTIFY changed)
-    Q_PROPERTY(QStringList installedPacks MEMBER installedPacks NOTIFY changed)
+    Q_PROPERTY(QStringList installedPacks MEMBER installedPacks NOTIFY packsChanged)
     Q_PROPERTY(QString packListError MEMBER packListError NOTIFY changed)
     Q_PROPERTY(bool loadingPacks MEMBER loadingPacks NOTIFY changed)
     Q_PROPERTY(QString notice MEMBER notice NOTIFY changed)
@@ -88,7 +88,7 @@ public slots:
         if (loadingPacks) return;
         loadingPacks = true;
         packListError.clear();
-        if (stage == Stage::Idle) begin(Stage::Packs, {"list"});
+        if (stage == Stage::Idle) readPacks();
         else packsRequested = true;
         emit changed();
     }
@@ -139,6 +139,7 @@ public slots:
 
 signals:
     void changed();
+    void packsChanged();
 
 private:
     enum class Stage { Idle, Playback, Audio, Outputs, Packs, Write };
@@ -201,11 +202,20 @@ private:
         begin(Stage::Write, args);
     }
 
+    void readPacks() {
+#ifdef Q_OS_WIN
+        begin(Stage::Packs, {"list"});
+#else
+        // The human-readable list appends " (active)", also a valid name suffix.
+        begin(Stage::Packs, {"status", "--json"});
+#endif
+    }
+
     void sendNext() {
         if (!pending.isEmpty()) {
             sendPending();
         } else if (std::exchange(packsRequested, false)) {
-            begin(Stage::Packs, {"list"});
+            readPacks();
         }
     }
 
@@ -237,23 +247,35 @@ private:
         process.readAllStandardError();
         if (previous == Stage::Packs) {
             loadingPacks = false;
-            if (success && !timedOut && bytes.size() <= 64 * 1024) {
-                QStringList found;
-                for (auto line : QString::fromUtf8(bytes).split('\n', Qt::SkipEmptyParts)) {
+            QStringList found;
+            bool valid = success && !timedOut && bytes.size() <= 64 * 1024;
+            if (valid) {
 #ifdef Q_OS_WIN
+                for (auto line : QString::fromUtf8(bytes).split('\n', Qt::SkipEmptyParts)) {
                     if (line.endsWith('\r')) line.chop(1);
-#else
-                    if (!line.startsWith("  ")) continue;
-                    line.remove(0, 2);
-                    if (line.endsWith(" (active)")) line.chop(9);
-#endif
                     if (!line.isEmpty()) found.append(line);
                 }
-                found.removeDuplicates();
-                installedPacks = found;
-            } else {
-                installedPacks.clear();
+#else
+                const auto data = QJsonDocument::fromJson(bytes).object();
+                valid = data["schema_version"].toInt() == 1 && data["packs"].isArray();
+                for (const auto &entry : data["packs"].toArray()) {
+                    const auto name = entry.toString();
+                    if (name.isEmpty() || name.contains('/') || name == "." || name == "..") {
+                        valid = false;
+                        break;
+                    }
+                    found.append(name);
+                }
+#endif
+            }
+            if (!valid) {
+                found.clear();
                 packListError = tr("Could not list installed packs. Refresh packs to try again.");
+            }
+            found.removeDuplicates();
+            if (installedPacks != found) {
+                installedPacks = found;
+                emit packsChanged();
             }
             sendNext();
             emit changed();
