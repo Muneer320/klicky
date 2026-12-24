@@ -250,8 +250,9 @@ both streams load independently. Use a single Vorbis export.
 
 **Diagnosing a rejection**
 
-`decoded sound pack exceeds 256 MiB` means the recording exceeds the decoder
-budget. Shorten it or reduce the sample rate. For `prepared PCM budget exceeded`,
+`decoded sound pack exceeds 256 MiB` means the next packet’s full capacity
+exceeds the remaining decoded sample budget. This can happen even if the
+actual samples would fit. Shorten the recording or reduce the sample rate. For `prepared PCM budget exceeded`,
 shorten mapped ranges or remove redundant mappings. A checksum failure or a
 missing end page calls for a fresh export from the intact source. The tests
 check the failure reason for each fixture. Paths and the first key reported
