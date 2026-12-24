@@ -227,6 +227,57 @@ fn offline_file_limits_are_inclusive() {
     rejects("33554432-byte sound-pack limit");
 }
 
+#[cfg(feature = "pack-prototype")]
+#[test]
+fn budgeted_playback_preserves_bundled_and_example_pcm() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let bundled = fs::read_dir(root.join("sounds"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir());
+    for dir in bundled.chain([root.join("examples/sound-packs/retro-pulse")]) {
+        let regular = klicky::SoundPack::load(&dir).unwrap();
+        let candidate = klicky::SoundPack::load_budgeted(&dir, &|| false)
+            .unwrap_or_else(|err| panic!("{}: {err:#}", dir.display()));
+        assert_eq!(candidate.channels, regular.channels, "{}", dir.display());
+        assert_eq!(
+            candidate.sample_rate,
+            regular.sample_rate,
+            "{}",
+            dir.display()
+        );
+        assert!(candidate.samples == regular.samples, "{}", dir.display());
+    }
+}
+
+#[cfg(feature = "pack-prototype")]
+#[test]
+fn budgeted_playback_rejects_a_second_complete_ogg_stream() {
+    let fixture = Fixture::new();
+    fixture.write_config(r#"{"defines":{"A":[0,10]}}"#);
+    let audio = fixture.pack.join("sound.ogg");
+    let mut first = fs::read(&audio).unwrap();
+    let second =
+        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/eg-oreo/sound.ogg")).unwrap();
+    assert_ne!(
+        first[14..18],
+        second[14..18],
+        "expected distinct Ogg serials"
+    );
+    let load = || klicky::SoundPack::load_budgeted(&fixture.pack, &|| false);
+    load().unwrap();
+    fs::write(&audio, &second).unwrap();
+    load().unwrap();
+
+    first.extend_from_slice(&second);
+    fs::write(&audio, first).unwrap();
+    let err = load().err().expect("accepted a chained Ogg stream");
+    assert!(
+        format!("{err:#}").contains("invalid or chained Ogg stream"),
+        "{err:#}"
+    );
+}
+
 #[test]
 fn shipped_packs_load_and_validate_offline() {
     let fixture = Fixture::new();

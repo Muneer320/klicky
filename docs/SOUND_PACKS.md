@@ -221,13 +221,43 @@ A successful offline check alone cannot establish compatibility with this build.
 | Complete bundled Vorbis pack | Accept | Accept | Accept |
 | Missing or partial final page in the test recording | Accept | Accept | Reject |
 | WAV fixture named `sound.ogg` | Accept | Accept | Reject |
+| Valid JSON padded to 1 MiB plus one byte | Accept | Reject | Reject |
 | Empty map, empty slice, 513 keys, empty or 65-byte key | Accept | Accept | Reject |
 | Slice starts past the recording | Skip | Skip | Reject |
 | Nonempty slice extends beyond the recording | Clip | Clip | Clip |
 
-The table describes the tested fixtures. The experiment charges overlapping
-ranges separately against the prepared limit even when identical ranges share
-one audio buffer. If validation rejects a live switch during preparation, the
+These results describe the tested fixtures. For example, the prototype
+rejects a second complete Ogg stream after the first end marker, even when
+both streams load independently. Use a single Vorbis export.
+
+**How the proposed Unix limits work**
+
+- File limits include the last byte. A read that exceeds the remaining
+  allowance fails before the chunk is appended. Count key names in UTF-8
+  bytes, so 32 copies of `é` fit the 64-byte limit and one more byte fails.
+- Vorbis setup allows up to 1,048,576 codebook entries and 8,388,608 expanded
+  lookup values in total. The loader checks multiplication and subtracts
+  each codebook's cost from the remaining allowance before decoder setup.
+- Decoded and prepared audio each have a separate allowance of 134,217,728
+  interleaved 16-bit samples (256 MiB). These limits do not cap total process
+  memory. The decoder checks packet frame capacity times channel count
+  against the remaining space, even if the packet produces fewer samples.
+- Start and duration round down separately to whole frames. A start at or
+  beyond the final frame boundary fails. The end clips to the recording.
+  Before copying any slices, the loader subtracts every nonempty range from
+  the prepared allowance with checked subtraction. Two keys sharing a
+  1,000-frame stereo clip cost 4,000 samples even if stored once.
+
+**Diagnosing a rejection**
+
+`decoded sound pack exceeds 256 MiB` means the recording exceeds the decoder
+budget. Shorten it or reduce the sample rate. For `prepared PCM budget exceeded`,
+shorten mapped ranges or remove redundant mappings. A checksum failure or a
+missing end page calls for a fresh export from the intact source. The tests
+check the failure reason for each fixture. Paths and the first key reported
+when several mappings are invalid can vary.
+
+If validation rejects a live switch during preparation, the
 active pack and saved settings stay unchanged. A timeout during saving leaves
 the outcome unknown. The save can still finish and activate the new pack.
 Check `./target/release/klicky status` before retrying.
