@@ -224,17 +224,26 @@ extension KlickyMenu {
         precondition(updateError == nil && updateResult?.contains("Installed: 0.8.0") == true)
 
         try "".write(to: queries, atomically: true, encoding: .utf8)
-        try "stall".write(to: mode, atomically: true, encoding: .utf8)
+        // Hold the update until refresh completes. Deadlines only guard against hangs.
+        updateClient.timeout = 8
+        try "hold".write(to: mode, atomically: true, encoding: .utf8)
         checkForUpdates()
+        let startDeadline = ProcessInfo.processInfo.systemUptime + 3
+        while try Data(contentsOf: queries).isEmpty {
+            precondition(ProcessInfo.processInfo.systemUptime < startDeadline, "Update did not start")
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
         checkForUpdates()
         precondition(updateCheckInFlight)
         request(nil)
-        let refreshDeadline = ProcessInfo.processInfo.systemUptime + 0.3
+        let refreshDeadline = ProcessInfo.processInfo.systemUptime + 3
         while busy && ProcessInfo.processInfo.systemUptime < refreshDeadline {
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
         }
         precondition(!busy && updateCheckInFlight, "Status refresh waited for a stalled update check")
+        try "current".write(to: mode, atomically: true, encoding: .utf8)
         settle()
+        precondition(updateError == nil && updateResult?.contains("Installed: 0.8.0") == true)
         let calls = try String(contentsOf: queries, encoding: .utf8)
         precondition(calls == "update\n", "Repeated clicks ran more than one update check")
         precondition(menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
@@ -262,7 +271,15 @@ if [ "$1" = status ]; then
     /bin/cat "\(statusFile.path)"
 elif [ "$1" = update ]; then
     printf '%s\\n' update >> "\(updateQueriesFile.path)"
-    case "$(/bin/cat "\(updateModeFile.path)")" in
+    mode=$(/bin/cat "\(updateModeFile.path)")
+    remaining=160
+    while [ "$mode" = hold ]; do
+        [ "$remaining" -gt 0 ] || exit 1
+        remaining=$((remaining - 1))
+        /bin/sleep 0.05
+        mode=$(/bin/cat "\(updateModeFile.path)")
+    done
+    case "$mode" in
         current)
             printf '%s\\n' 'Installed: 0.8.0' 'Latest stable: 0.8.0' 'Installation: Homebrew' 'This build is at or ahead of the latest stable release.' 'Stop Klicky, run brew update and brew upgrade muneer320/tap/klicky, then restore playback.' ;;
         newer)
