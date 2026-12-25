@@ -30,6 +30,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [Sanjai-Gopal](https://github.com/Sanjai-Gopal) | Windows contributor-check documentation and macOS manual paths | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ASanjai-Gopal) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Sanjai-Gopal) |
 | [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests, Unix benchmark aggregation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
 | [Bedang-das](https://github.com/Bedang-das) | Optional retro electronic example sound pack and reproducible synthesizer | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABedang-das) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bedang-das) |
+| [ghanenxra](https://github.com/ghanenxra) | Pure prepared-pack per-key sound override resolver and unit tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Aghanenxra) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=ghanenxra) |
 
 ## Join the contributors
 
