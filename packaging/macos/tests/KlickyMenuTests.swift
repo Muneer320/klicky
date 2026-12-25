@@ -72,14 +72,14 @@ extension KlickyMenu {
             load(running: false)
             precondition(!entry("Pause").isEnabled && !entry("Resume").isEnabled)
             precondition(entry("Start Klicky").isEnabled && !entry("Stop Klicky").isEnabled)
-            lastError = "fixture action failed"
+            lastActionError = "fixture action failed"
             render()
             precondition(entry("Error: fixture action failed").toolTip == "fixture action failed")
             actionInFlight = true
             render()
             precondition(!entry("Refresh Status").isEnabled && entry("Quit Menu Bar App").isEnabled)
             actionInFlight = false
-            lastError = nil
+            lastActionError = nil
         }
         load()
         let packMenu = entry("Sound Pack").submenu!
@@ -88,10 +88,63 @@ extension KlickyMenu {
         while busy && ProcessInfo.processInfo.systemUptime < deadline {
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
         }
-        precondition(!busy && lastError == nil, "Native menu action did not finish successfully")
+        precondition(!busy && visibleError == nil, "Native menu action did not finish successfully")
         let unavailableAudio = entry("Audio Output").submenu!
         precondition(entry("Audio controls unavailable", in: unavailableAudio).isEnabled == false)
         precondition(entry("Resume").isEnabled && entry("Stop Klicky").isEnabled)
+    }
+
+    func testStatusErrorRecovery(statusFile: URL, validStatus: Data) throws {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        menu.autoenablesItems = false
+        item.menu = menu
+
+        func settle() {
+            let deadline = ProcessInfo.processInfo.systemUptime + 5
+            while busy && ProcessInfo.processInfo.systemUptime < deadline {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+            }
+            precondition(!busy, "Status refresh did not finish")
+        }
+        func poll() {
+            refresh()
+            settle()
+        }
+        func click(_ title: String) {
+            let entry = menu.item(withTitle: title)!
+            precondition(entry.isEnabled)
+            menu.performActionForItem(at: menu.index(of: entry))
+            settle()
+        }
+        func visibleError() -> String? {
+            menu.items.first { $0.title.hasPrefix("Error: ") }?.toolTip
+        }
+
+        let invalidStatus = Data("invalid status JSON".utf8)
+        try invalidStatus.write(to: statusFile)
+        poll()
+        precondition(menu.item(withTitle: "Klicky is Unavailable") != nil)
+        precondition(visibleError() != nil)
+
+        try validStatus.write(to: statusFile)
+        poll()
+        precondition(menu.item(withTitle: "Klicky is Paused") != nil)
+        precondition(visibleError() == nil, "Successful polling kept a stale status error")
+
+        click("Resume")
+        precondition(visibleError() == "Fixture resume failed")
+        try invalidStatus.write(to: statusFile)
+        poll()
+        try validStatus.write(to: statusFile)
+        poll()
+        precondition(visibleError() == "Fixture resume failed", "Polling replaced an explicit action error")
+
+        click("Refresh Status")
+        precondition(visibleError() == nil, "Manual refresh kept an old action error")
+        click("Resume")
+        click("Stop Klicky")
+        precondition(visibleError() == nil, "A successful action kept an old action error")
     }
 
     func testAudioMenu(mode: URL, arguments: URL, queries: URL) throws {
@@ -269,6 +322,9 @@ let script = """
 #!/bin/sh
 if [ "$1" = status ]; then
     /bin/cat "\(statusFile.path)"
+elif [ "$1" = resume ]; then
+    printf '%s\\n' 'Fixture resume failed' >&2
+    exit 1
 elif [ "$1" = update ]; then
     printf '%s\\n' update >> "\(updateQueriesFile.path)"
     mode=$(/bin/cat "\(updateModeFile.path)")
@@ -330,3 +386,6 @@ try nativeMenu.testAudioMenu(mode: modeFile, arguments: argumentsFile, queries: 
 print("Native AppKit audio checks passed for selection, Pause, refresh coalescing and output errors")
 try nativeMenu.testUpdateCheck(mode: updateModeFile, queries: updateQueriesFile)
 print("Native AppKit update checks passed for current, newer, offline, legacy, timeout and duplicate clicks")
+let statusMenu = KlickyMenu()
+try statusMenu.testStatusErrorRecovery(statusFile: statusFile, validStatus: valid)
+print("Native AppKit status checks passed for poll recovery and action error retention")
