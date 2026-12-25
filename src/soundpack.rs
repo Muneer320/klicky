@@ -17,6 +17,9 @@ use symphonia::core::probe::Hint;
 #[path = "soundpack/bounded.rs"]
 mod bounded;
 
+#[path = "soundpack/overrides.rs"]
+pub mod overrides;
+
 const TARGET_PEAK: f32 = i16::MAX as f32 * 0.85;
 const MAX_NORMALIZATION_GAIN: f32 = 6.0;
 

@@ -45,7 +45,7 @@ pub use config::{Config, UpdatePreferences};
 pub use engine::run as run_engine;
 pub use listener::{KeyEvent, KeySender};
 pub use player::Player;
-pub use soundpack::SoundPack;
+pub use soundpack::{overrides as sound_overrides, SoundPack};
 #[cfg(target_os = "windows")]
 pub use windows::cli::run as run_cli;
 

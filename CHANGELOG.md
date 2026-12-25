@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add a pure, production-reachable in-memory per-key sound override resolver (`klicky::sound_overrides`) over prepared `SoundPack` buffers without changing default playback ([#508](https://github.com/Muneer320/klicky/issues/508), [#512](https://github.com/Muneer320/klicky/pull/512)).
+
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Sample Linux process and main-thread CPU separately with a read-only diagnostic ([#424](https://github.com/Muneer320/klicky/issues/424)).
