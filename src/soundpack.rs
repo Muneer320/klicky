@@ -17,7 +17,6 @@ use symphonia::core::probe::Hint;
 #[path = "soundpack/bounded.rs"]
 mod bounded;
 
-#[cfg(test)]
 #[path = "soundpack/overrides.rs"]
 pub mod overrides;
 

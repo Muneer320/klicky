@@ -191,6 +191,11 @@ pub enum OverrideError {
         pack: String,
         key: String,
     },
+    UnsupportedSourceKey {
+        index: usize,
+        target: String,
+        source_key: String,
+    },
     MissingClip {
         index: usize,
         target: String,
@@ -235,6 +240,14 @@ impl fmt::Display for OverrideError {
             } => write!(
                 f,
                 "entry {index} ({target}): unsupported cross-pack source '{pack}:{key}'"
+            ),
+            Self::UnsupportedSourceKey {
+                index,
+                target,
+                source_key,
+            } => write!(
+                f,
+                "entry {index} ({target}): unsupported source key '{source_key}'"
             ),
             Self::MissingClip {
                 index,
@@ -352,7 +365,7 @@ pub fn resolve_overrides(
             }
             OverrideSource::SameBaseKey { key } => {
                 if !is_supported_key(key) {
-                    return Err(OverrideError::MissingClip {
+                    return Err(OverrideError::UnsupportedSourceKey {
                         index,
                         target: target.to_string(),
                         source_key: key.clone(),
@@ -426,6 +439,20 @@ mod tests {
         ])
     }
 
+    fn assert_matches_base(resolved: &ResolvedKeySounds, base: &SoundPack) {
+        let actual_keys: HashSet<&str> = resolved.samples.keys().map(String::as_str).collect();
+        let expected_keys: HashSet<&str> = base.samples.keys().map(String::as_str).collect();
+        assert_eq!(actual_keys, expected_keys);
+        for (key, expected) in &base.samples {
+            let actual = resolved
+                .samples
+                .get(key)
+                .and_then(Option::as_ref)
+                .expect("base key must resolve to its clip");
+            assert!(Arc::ptr_eq(actual, expected), "buffer mismatch for {key}");
+        }
+    }
+
     #[test]
     fn clear_preserves_base_buffers_and_rejects_entries() {
         let base = base_pack();
@@ -437,10 +464,7 @@ mod tests {
             },
         )
         .expect("clear without entries succeeds");
-        assert!(Arc::ptr_eq(
-            ok.samples.get("KeyA").unwrap().as_ref().unwrap(),
-            base.samples.get("KeyA").unwrap()
-        ));
+        assert_matches_base(&ok, &base);
 
         let err = resolve_overrides(
             &base,
@@ -502,7 +526,7 @@ mod tests {
             },
         )
         .expect("empty fallback is valid");
-        assert_eq!(fallback.samples.len(), base.samples.len());
+        assert_matches_base(&fallback, &base);
     }
 
     #[test]
@@ -519,7 +543,9 @@ mod tests {
             },
         )
         .expect("all-silent selected is valid");
-        assert_eq!(resolved.samples.len(), SUPPORTED_PHYSICAL_KEYS.len());
+        let actual_keys: HashSet<&str> = resolved.samples.keys().map(String::as_str).collect();
+        let expected_keys: HashSet<&str> = SUPPORTED_PHYSICAL_KEYS.iter().copied().collect();
+        assert_eq!(actual_keys, expected_keys);
         assert!(resolved.samples.values().all(Option::is_none));
     }
 
@@ -597,19 +623,25 @@ mod tests {
                     },
                     OverrideEntry {
                         target_key: "KpReturn".into(),
-                        source: OverrideSource::OriginalTarget,
+                        source: OverrideSource::Silent,
                     },
                 ]),
             },
         )
         .expect("Return and KpReturn are distinct and do not chain");
+        // Return must resolve to base KpReturn, not through KpReturn's Silent override.
         assert!(Arc::ptr_eq(
             resolved.samples.get("Return").unwrap().as_ref().unwrap(),
             base.samples.get("KpReturn").unwrap()
         ));
+        assert!(resolved.samples.get("KpReturn").unwrap().is_none());
         assert!(Arc::ptr_eq(
-            resolved.samples.get("KpReturn").unwrap().as_ref().unwrap(),
-            base.samples.get("KpReturn").unwrap()
+            resolved.samples.get("KeyA").unwrap().as_ref().unwrap(),
+            base.samples.get("KeyA").unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            resolved.samples.get("KeyB").unwrap().as_ref().unwrap(),
+            base.samples.get("KeyB").unwrap()
         ));
     }
 
@@ -671,6 +703,30 @@ mod tests {
                 target: "KeyA".into(),
                 pack: "other".into(),
                 key: "KeyA".into(),
+            }
+        );
+
+        let base_with_noncanonical =
+            pack_with(&[("KeyA", vec![1, 2]), ("noncanonical", vec![3, 4])]);
+        let unsupported_src = resolve_overrides(
+            &base_with_noncanonical,
+            &OverrideRequest {
+                mode: OverrideMode::Fallback,
+                entries: Some(vec![OverrideEntry {
+                    target_key: "KeyA".into(),
+                    source: OverrideSource::SameBaseKey {
+                        key: "noncanonical".into(),
+                    },
+                }]),
+            },
+        )
+        .unwrap_err();
+        assert_eq!(
+            unsupported_src,
+            OverrideError::UnsupportedSourceKey {
+                index: 0,
+                target: "KeyA".into(),
+                source_key: "noncanonical".into(),
             }
         );
 
