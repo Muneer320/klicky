@@ -29,3 +29,16 @@ BEGIN
     VALUE "Translation", 0x0409, 1200
   END
 END
+
+// Native, font-scaled duration prompt shared by both Windows entry points.
+201 DIALOGEX 0, 0, 184, 86
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Snooze Klicky"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "&Minutes (1 to 1440)", -1, 8, 8, 168, 12
+    EDITTEXT 202, 8, 22, 168, 14, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT "", 203, 8, 40, 168, 12
+    DEFPUSHBUTTON "&Snooze", IDOK, 68, 60, 52, 16
+    PUSHBUTTON "Cancel", IDCANCEL, 124, 60, 52, 16
+END
