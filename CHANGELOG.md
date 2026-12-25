@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add an illustrated native macOS menu bar walkthrough with screenshots for the main menu, Sound Pack submenu, and Audio Output submenu ([#388](https://github.com/Muneer320/klicky/issues/388), [#504](https://github.com/Muneer320/klicky/pull/504)).
+
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Sample Linux process and main-thread CPU separately with a read-only diagnostic ([#424](https://github.com/Muneer320/klicky/issues/424)).

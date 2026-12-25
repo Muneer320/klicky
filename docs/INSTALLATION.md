@@ -124,6 +124,25 @@ Klicky v0.8.0 adds **Audio Output**: follow the macOS default or remember a Core
 
 Install the CLI and helper from the same revision. An older or unavailable audio backend disables only the new audio controls; existing playback/service controls remain available when their status can be read. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
 
+#### Native menu bar walkthrough
+
+Captured with Klicky `v0.9.0` on macOS `27.2.1` (Build `26B131`, Apple M5, `arm64`, source installer via `install.sh`).
+
+- **Main menu:** Shows live status (`Klicky is Running`), **Refresh Status**, **Check for updates**, independent **Pause** / **Resume** actions (volume zero mutes without pausing), submenus for **Volume**, **Sound Pack**, and **Audio Output**, service controls (**Start Klicky**, **Stop Klicky**, **Start Klicky at Login**), and **Quit Menu Bar App** (`Cmd+Q`, which leaves the daemon running).
+
+  ![Klicky macOS menu bar dropdown showing Klicky is Running, Refresh Status, Check for updates, enabled Pause, disabled Resume, Volume, Sound Pack, Audio Output submenus, Stop Klicky, Start Klicky at Login, and Quit Menu Bar App](media/macos-menu-overview.jpg)
+  *Main Klicky menu bar dropdown while running on macOS 27.2.1 (Pause enabled, Resume and Start Klicky disabled, Start Klicky at Login unchecked matching `autostart: disabled`).*
+
+- **Sound Pack submenu:** Lists the ten bundled packs with a checkmark next to the active pack (`eg-oreo` here), plus **Refresh Sound Packs** to refresh the list of available pack names after adding or removing custom packs (it does not reload audio already held by the engine; see [custom sound packs](SOUND_PACKS.md)).
+
+  ![Klicky macOS Sound Pack submenu listing ten bundled sound packs with a checkmark beside eg-oreo and Refresh Sound Packs at the bottom](media/macos-menu-sound-packs.jpg)
+  *Sound Pack submenu showing the active pack (`eg-oreo`) and Refresh Sound Packs.*
+
+- **Audio Output submenu:** Displays the active Core Audio output at the top (`Output: MacBook Air Speakers`), lets you **Follow System Default** or select a specific output device, and provides **Retry Audio** (without clearing manual Pause) and **Refresh Audio Outputs**.
+
+  ![Klicky macOS Audio Output submenu showing Output MacBook Air Speakers, checked Follow System Default, MacBook Air Speakers System Default, Retry Audio, and Refresh Audio Outputs](media/macos-menu-audio-output.jpg)
+  *Audio Output submenu following the system default (`MacBook Air Speakers`).*
+
 To skip the menu bar helper:
 
 ```bash
