@@ -69,8 +69,9 @@ class EdgeTests(unittest.TestCase):
                 edge.trusted({**self.env, key: value})
 
     def test_checkout_must_match_event(self):
-        with patch.object(edge, "git", return_value=REV):
+        with patch.object(edge, "git", return_value=REV) as git:
             self.assertEqual(edge.trusted(self.env), REV)
+            git.assert_called_once_with("rev-parse", "HEAD")
             with self.assertRaisesRegex(ValueError, "wrong checkout"):
                 edge.trusted({**self.env, "GITHUB_SHA": OLD})
 
