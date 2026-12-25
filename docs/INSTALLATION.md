@@ -126,7 +126,7 @@ Install the CLI and helper from the same revision. An older or unavailable audio
 
 #### Native menu bar walkthrough
 
-Captured with Klicky `v0.9.0` on macOS `27.2.1` (Apple M5, `arm64`, source installer via `install.sh`).
+Captured with Klicky `v0.9.0` on macOS `27.2.1` (Build `26B131`, Apple M5, `arm64`, source installer via `install.sh`).
 
 - **Main menu:** Shows live status (`Klicky is Running`), **Refresh Status**, **Check for updates**, independent **Pause** / **Resume** actions (volume zero mutes without pausing), submenus for **Volume**, **Sound Pack**, and **Audio Output**, service controls (**Start Klicky**, **Stop Klicky**, **Start Klicky at Login**), and **Quit Menu Bar App** (`Cmd+Q`, which leaves the daemon running).
 
