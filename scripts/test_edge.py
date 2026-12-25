@@ -68,6 +68,35 @@ class EdgeTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 edge.trusted({**self.env, key: value})
 
+    def test_checkout_must_match_event(self):
+        with patch.object(edge, "git", return_value=REV) as git:
+            self.assertEqual(edge.trusted(self.env), REV)
+            git.assert_called_once_with("rev-parse", "HEAD")
+            with self.assertRaisesRegex(ValueError, "wrong checkout"):
+                edge.trusted({**self.env, "GITHUB_SHA": OLD})
+
+    def test_public_manifest_allowlist(self):
+        source = json.loads(self.manifest.read_bytes())
+        source["internal"] = "private"
+        source["assets"][0]["internal"] = "private"
+        self.manifest.write_text(json.dumps(source))
+        self.expected = edge.digest(self.manifest)
+        info, _ = self.stage()
+        self.assertEqual(set(info), {"channel", "schema", "revision", "tree", "version", "tag",
+                                     "assets", "qualified_at", "run", "attempt", "qualification_sha256",
+                                     "windows_signing"})
+        self.assertEqual(info["qualification_sha256"], self.expected)
+        self.assertEqual(info["tree"], TREE)
+        self.assertEqual((info["run"], info["attempt"]), ("42", "1"))
+        for asset in info["assets"].values():
+            self.assertEqual(set(asset), {"name", "sha256", "bytes"})
+
+    def test_reject_non_numeric_run_metadata(self):
+        for run, attempt in (("private", "1"), ("42", "private")):
+            with self.subTest(run=run, attempt=attempt), self.assertRaisesRegex(ValueError, "invalid run"):
+                edge.stage(self.root, self.dist, self.expected, REV, TREE, VERSION, run, attempt)
+            self.assertFalse(self.dist.exists())
+
     def test_reviewed_merge_required(self):
         pr = dict(merged_at="yesterday", merge_commit_sha=REV,
                   base=dict(ref="master", repo=dict(full_name=edge.REPO)))

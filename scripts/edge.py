@@ -45,8 +45,9 @@ def trusted(env):
     require(env["GITHUB_REPOSITORY"] == REPO and env["GITHUB_EVENT_NAME"] == "push"
             and env["GITHUB_REF"] == "refs/heads/master"
             and env["GITHUB_REF_PROTECTED"] == "true", "not a protected upstream master push")
-    revision = env["GITHUB_SHA"]
-    require(SHA.fullmatch(revision) and git("rev-parse", "HEAD") == revision, "wrong checkout")
+    # Emit the public checkout identity. The event SHA is only a cross-check.
+    revision = git("rev-parse", "HEAD")
+    require(SHA.fullmatch(revision) and revision == env["GITHUB_SHA"], "wrong checkout")
     return revision
 
 
@@ -94,7 +95,9 @@ def names(version):
 
 def stage(source, output, expected, revision, tree, version, run, attempt):
     manifest = source / "RELEASE-MANIFEST.json"
-    require(digest(manifest) == expected, "qualification manifest changed")
+    require(all(re.fullmatch(r"[0-9]+", value) for value in (run, attempt)), "invalid run identity")
+    checksum = digest(manifest)
+    require(checksum == expected, "qualification manifest changed")
     data = json.loads(manifest.read_bytes())
     require(data["product"] == "Klicky" and data["version"] == version
             and data["source_revision"] == revision and data["source_tree"] == tree
@@ -107,15 +110,16 @@ def stage(source, output, expected, revision, tree, version, run, attempt):
     for platform, name in names(version).items():
         item = entries[name]
         path = source / name
-        require(digest(path) == item["sha256"] and path.stat().st_size == item["bytes"],
+        sha256, size = digest(path), path.stat().st_size
+        require(sha256 == item["sha256"] and size == item["bytes"],
                 f"changed candidate: {name}")
         shutil.copyfile(path, output / name)
-        assets[platform] = item
+        assets[platform] = {"name": name, "sha256": sha256, "bytes": size}
     info = {
         "channel": "edge", "schema": 1, "revision": revision, "tree": tree,
         "version": version, "tag": f"edge-{revision}", "assets": assets,
         "qualified_at": datetime.now(timezone.utc).isoformat(),
-        "run": run, "attempt": attempt, "qualification_sha256": expected,
+        "run": run, "attempt": attempt, "qualification_sha256": checksum,
         "windows_signing": "unsigned",
     }
     (output / MANIFEST).write_bytes((json.dumps(info, indent=2, sort_keys=True) + "\n").encode())

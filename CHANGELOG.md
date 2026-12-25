@@ -64,6 +64,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
+
 - Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
 
 - Complete `validate-pack` and its directory argument in Fish ([#478](https://github.com/Muneer320/klicky/issues/478)).
