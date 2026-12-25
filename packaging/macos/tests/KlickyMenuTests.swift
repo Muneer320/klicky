@@ -117,34 +117,34 @@ extension KlickyMenu {
             menu.performActionForItem(at: menu.index(of: entry))
             settle()
         }
-        func visibleError() -> String? {
-            menu.items.first { $0.title.hasPrefix("Error: ") }?.toolTip
+        func errorItem() -> NSMenuItem? {
+            menu.items.first { $0.title.hasPrefix("Error: ") }
         }
 
         let invalidStatus = Data("invalid status JSON".utf8)
         try invalidStatus.write(to: statusFile)
         poll()
         precondition(menu.item(withTitle: "Klicky is Unavailable") != nil)
-        precondition(visibleError() != nil)
+        precondition(errorItem() != nil)
 
         try validStatus.write(to: statusFile)
         poll()
         precondition(menu.item(withTitle: "Klicky is Paused") != nil)
-        precondition(visibleError() == nil, "Successful polling kept a stale status error")
+        precondition(errorItem() == nil, "Successful polling kept a stale status error")
 
         click("Resume")
-        precondition(visibleError() == "Fixture resume failed")
+        precondition(errorItem()?.title == "Error: Fixture resume failed")
         try invalidStatus.write(to: statusFile)
         poll()
         try validStatus.write(to: statusFile)
         poll()
-        precondition(visibleError() == "Fixture resume failed", "Polling replaced an explicit action error")
+        precondition(errorItem()?.title == "Error: Fixture resume failed", "Polling replaced an explicit action error")
 
         click("Refresh Status")
-        precondition(visibleError() == nil, "Manual refresh kept an old action error")
+        precondition(errorItem() == nil, "Manual refresh kept an old action error")
         click("Resume")
         click("Stop Klicky")
-        precondition(visibleError() == nil, "A successful action kept an old action error")
+        precondition(errorItem() == nil, "A successful action kept an old action error")
     }
 
     func testAudioMenu(mode: URL, arguments: URL, queries: URL) throws {
