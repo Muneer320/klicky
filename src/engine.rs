@@ -76,7 +76,10 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
 
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
-    let pack = Arc::new(soundpack::SoundPack::load(&pack_path)?);
+    let pack = Arc::new(soundpack::SoundPack::load_for_playback(
+        &pack_path,
+        &|| false,
+    )?);
     let mut resources = Resources {
         player: audio_backend::Player::with_config(&cfg)?,
         settings: settings::Worker::spawn(sound_roots, Arc::clone(&pack))?,
@@ -487,6 +490,48 @@ mod tests {
         assert_eq!(key_playback_volume(1.0, "F1"), 1.0);
         assert_eq!(key_playback_volume(0.25, "A"), 0.25);
         assert_eq!(key_playback_volume(0.25, "NEXTSONG"), 0.25);
+    }
+
+    #[cfg(feature = "pack-prototype")]
+    #[test]
+    fn daemon_rejects_empty_pack_before_starting_audio() -> Result<()> {
+        let dir = soundpack::tests::PackFixture::new()?;
+        std::fs::write(dir.0.join("config.json"), br#"{"defines":{}}"#)?;
+        let cfg = config::Config {
+            sound_pack: dir.0.to_str().unwrap().to_owned(),
+            ..Default::default()
+        };
+        let error = run_daemon(cfg, false).unwrap_err();
+        assert!(error.to_string().contains("between 1 and 512"), "{error:#}");
+        Ok(())
+    }
+
+    #[cfg(feature = "pack-prototype")]
+    #[test]
+    fn rejected_pack_never_reaches_persistence_or_replaces_audio() -> Result<()> {
+        let roots = [PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("sounds")];
+        let mut config = config::Config::default();
+        let original = config.sound_pack.clone();
+        let mut pack = Arc::new(soundpack::SoundPack::load_for_playback(
+            &roots[0].join(&original),
+            &|| false,
+        )?);
+        let active = Arc::clone(&pack);
+        let dir = soundpack::tests::PackFixture::new()?;
+        std::fs::write(dir.0.join("config.json"), br#"{"defines":{}}"#)?;
+        let name = dir.0.file_name().unwrap().to_str().unwrap();
+        let error = switch_pack(
+            &mut config,
+            &mut pack,
+            name,
+            &[std::env::temp_dir()],
+            |_| panic!("persisted rejected pack"),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("between 1 and 512"));
+        assert_eq!(config.sound_pack, original);
+        assert!(Arc::ptr_eq(&active, &pack));
+        Ok(())
     }
 
     #[test]

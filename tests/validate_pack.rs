@@ -179,9 +179,20 @@ fn offline_file_limits_are_inclusive() {
         String::from_utf8_lossy(&output.stderr)
     );
 
+    #[cfg(feature = "pack-prototype")]
+    klicky::SoundPack::load_budgeted(&fixture.pack, &|| false).unwrap();
     config.push(b' ');
     fs::write(&path, config).unwrap();
     assert!(klicky::SoundPack::load(&fixture.pack).is_ok());
+    #[cfg(feature = "pack-prototype")]
+    let rejects = |reason: &str| {
+        let err = klicky::SoundPack::load_budgeted(&fixture.pack, &|| false)
+            .err()
+            .unwrap();
+        assert!(format!("{err:#}").contains(reason), "{err:#}");
+    };
+    #[cfg(feature = "pack-prototype")]
+    rejects("1048576-byte sound-pack limit");
     let limit_kind = if cfg!(windows) {
         "sound-pack"
     } else {
@@ -203,6 +214,8 @@ fn offline_file_limits_are_inclusive() {
         "no suitable format reader found"
     };
     fixture.rejected(&fixture.pack, format_error);
+    #[cfg(feature = "pack-prototype")]
+    rejects("invalid or chained Ogg stream");
     fs::OpenOptions::new()
         .write(true)
         .open(&audio)
@@ -210,6 +223,59 @@ fn offline_file_limits_are_inclusive() {
         .set_len(32 * 1024 * 1024 + 1)
         .unwrap();
     fixture.rejected(&fixture.pack, &format!("33554432-byte {limit_kind} limit"));
+    #[cfg(feature = "pack-prototype")]
+    rejects("33554432-byte sound-pack limit");
+}
+
+#[cfg(feature = "pack-prototype")]
+#[test]
+fn budgeted_playback_preserves_bundled_and_example_pcm() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let bundled = fs::read_dir(root.join("sounds"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir());
+    for dir in bundled.chain([root.join("examples/sound-packs/retro-pulse")]) {
+        let regular = klicky::SoundPack::load(&dir).unwrap();
+        let candidate = klicky::SoundPack::load_budgeted(&dir, &|| false)
+            .unwrap_or_else(|err| panic!("{}: {err:#}", dir.display()));
+        assert_eq!(candidate.channels, regular.channels, "{}", dir.display());
+        assert_eq!(
+            candidate.sample_rate,
+            regular.sample_rate,
+            "{}",
+            dir.display()
+        );
+        assert!(candidate.samples == regular.samples, "{}", dir.display());
+    }
+}
+
+#[cfg(feature = "pack-prototype")]
+#[test]
+fn budgeted_playback_rejects_a_second_complete_ogg_stream() {
+    let fixture = Fixture::new();
+    fixture.write_config(r#"{"defines":{"A":[0,10]}}"#);
+    let audio = fixture.pack.join("sound.ogg");
+    let mut first = fs::read(&audio).unwrap();
+    let second =
+        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/eg-oreo/sound.ogg")).unwrap();
+    assert_ne!(
+        first[14..18],
+        second[14..18],
+        "expected distinct Ogg serials"
+    );
+    let load = || klicky::SoundPack::load_budgeted(&fixture.pack, &|| false);
+    load().unwrap();
+    fs::write(&audio, &second).unwrap();
+    load().unwrap();
+
+    first.extend_from_slice(&second);
+    fs::write(&audio, first).unwrap();
+    let err = load().err().expect("accepted a chained Ogg stream");
+    assert!(
+        format!("{err:#}").contains("invalid or chained Ogg stream"),
+        "{err:#}"
+    );
 }
 
 #[test]
@@ -255,6 +321,16 @@ fn unix_validation_rejects_non_regular_input() {
     assert!(output.stdout.is_empty());
     assert_eq!(fs::read_dir(fixture.root.join("home")).unwrap().count(), 0);
     assert!(audio.symlink_metadata().unwrap().is_symlink());
+    #[cfg(feature = "pack-prototype")]
+    {
+        let err = klicky::SoundPack::load_budgeted(&fixture.pack, &|| false)
+            .err()
+            .expect("a symlink must be rejected before decoding");
+        assert!(
+            format!("{err:#}").contains("input is not a regular file"),
+            "{err:#}"
+        );
+    }
 }
 
 // Characterize current behavior for #415. Acceptance here does not imply that
@@ -268,6 +344,18 @@ fn playback_and_offline_pack_compatibility() {
         let before = fixture.snapshot();
         let pack = klicky::SoundPack::load(&fixture.pack)
             .unwrap_or_else(|err| panic!("{case}: regular loader: {err:#}"));
+        #[cfg(feature = "pack-prototype")]
+        match (
+            klicky::SoundPack::load_budgeted(&fixture.pack, &|| false),
+            windows_error,
+        ) {
+            (Ok(candidate), None) => assert!(candidate.samples == pack.samples, "{case}"),
+            (Err(err), Some(reason)) => {
+                assert!(format!("{err:#}").contains(reason), "{case}: {err:#}")
+            }
+            (Err(err), None) => panic!("{case}: {err:#}"),
+            (Ok(_), Some(_)) => panic!("unexpected acceptance: {case}"),
+        }
         if let (true, Some(error)) = (cfg!(windows), windows_error) {
             fixture.rejected(&fixture.pack, error);
         } else {

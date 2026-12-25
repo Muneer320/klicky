@@ -186,7 +186,86 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 - At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
 - One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
 
-The Linux/macOS playback loader does not currently enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+The default Linux/macOS playback loader does not enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+#### Experimental Unix playback policy (#415)
+
+Build with `cargo build --locked --release --features pack-prototype` to try the
+Windows pack limits above at Linux and macOS startup and during live switches.
+Building leaves the installed service running its original binary. If the
+managed service is running, stop it with `klicky service stop` first. From
+the repository root, start the prototype in the foreground:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky start
+```
+
+In a second terminal at the repository root, run `./target/release/klicky status`
+and confirm playback is running before testing a live switch:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky switch eg-oreo
+```
+
+Switch back to your original pack after testing. Stop the foreground engine
+with `./target/release/klicky stop`, then run `klicky service start` if you
+stopped the managed service.
+
+This build requires regular files for both inputs. Use a private, stable local
+directory and replace symlinks with copies. On Linux, the check uses `/proc/self/fd`.
+The [offline validator](CLI.md#offline-pack-validation) keeps its own rules.
+A successful offline check alone cannot establish compatibility with this build.
+
+| Input | Default Unix playback | Unix offline check | Experimental playback and Windows validator |
+| --- | --- | --- | --- |
+| Complete bundled Vorbis pack | Accept | Accept | Accept |
+| Missing or partial final page in the test recording | Accept | Accept | Reject |
+| WAV fixture named `sound.ogg` | Accept | Accept | Reject |
+| Valid JSON padded to 1 MiB plus one byte | Accept | Reject | Reject |
+| Empty map, empty slice, 513 keys, empty or 65-byte key | Accept | Accept | Reject |
+| Slice starts past the recording | Skip | Skip | Reject |
+| Nonempty slice extends beyond the recording | Clip | Clip | Clip |
+
+These results describe the tested fixtures. For example, the prototype
+rejects a second complete Ogg stream after the first end marker, even when
+both streams load independently. Use a single Vorbis export.
+
+**How the proposed Unix limits work**
+
+- File limits include the last byte. A read that exceeds the remaining
+  allowance fails before the chunk is appended. Count key names in UTF-8
+  bytes, so 32 copies of `é` fit the 64-byte limit and one more byte fails.
+- Vorbis setup allows up to 1,048,576 codebook entries and 8,388,608 expanded
+  lookup values in total. The loader checks multiplication and subtracts
+  each codebook's cost from the remaining allowance before decoder setup.
+- Decoded and prepared audio each have a separate allowance of 134,217,728
+  interleaved 16-bit samples (256 MiB). These limits do not cap total process
+  memory. The decoder checks packet frame capacity times channel count
+  against the remaining space, even if the packet produces fewer samples.
+- Start and duration round down separately to whole frames. A start at or
+  beyond the final frame boundary fails. The end clips to the recording.
+  Before copying any slices, the loader subtracts every nonempty range from
+  the prepared allowance with checked subtraction. Two keys sharing a
+  1,000-frame stereo clip cost 4,000 samples even if stored once.
+
+**Diagnosing a rejection**
+
+`decoded sound pack exceeds 256 MiB` means the next packet’s full capacity
+exceeds the remaining decoded sample budget. This can happen even if the
+actual samples would fit. Shorten the recording or reduce the sample rate. For `prepared PCM budget exceeded`,
+shorten mapped ranges or remove redundant mappings. A checksum failure or a
+missing end page calls for a fresh export from the intact source. The tests
+check the failure reason for each fixture. Paths and the first key reported
+when several mappings are invalid can vary.
+
+If validation rejects a live switch during preparation, the
+active pack and saved settings stay unchanged. A timeout during saving leaves
+the outcome unknown. The save can still finish and activate the new pack.
+Check `./target/release/klicky status` before retrying.
+
+Startup has no previous pack to retain. If the saved pack fails, select a known
+good pack such as `klicky switch eg-oreo` while stopped, then restart.
+Switching while stopped saves a name without checking its audio.
 
 For a pack that works across platforms, start with a copy and keep the original recording. If a WAV was renamed to `sound.ogg`, [convert it to Vorbis](#make-a-pack-from-your-own-recording). For a truncated stream, export again from the complete recording. Check that `defines` contains at least one key, remove silent or out-of-range slices, and split large maps into separate packs within the limits above. Recheck the timings after conversion.
 
