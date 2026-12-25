@@ -36,7 +36,9 @@ Right-click the Klicky icon in the Windows notification area. If you don't see i
 
 **Pause** is temporary. The tray offers volume levels in 10% steps and remembers your choice across restarts. If you pause at 0%, choose **Resume** and raise the volume.
 
-On builds with [quiet controls](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#quiet-controls), **Paused** can also mean Snooze is active. **Resume** only clears manual Pause. Wait for Snooze to expire or cancel it with the quiet controls.
+Use **Snooze** for 5, 15, 30 or 60 minutes, or choose **Custom** and enter 1–1440 whole minutes. Press Enter to confirm or Esc to leave the current duration unchanged. A new selection replaces the remaining time. **Cancel Snooze** appears only for a confirmed active Snooze.
+
+The menu shows confirmed quiet reasons and time remaining when opened. Reopen it for a fresh reading. **Resume** clears only manual Pause. A Snooze can keep Klicky quiet after Resume, and ending a Snooze leaves manual Pause, volume and audio availability unchanged. If confirmation times out, check [quiet status](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#quiet-controls) with `klicky quiet status` before trying again. The tray never retries a change automatically.
 
 Use **Refresh sound packs** to find newly added packs, then choose **Sound pack** to switch. Under **Audio output**, choose **Follow system default** to use the [Windows playback device](#choose-where-klicky-plays). Choose **Retry audio** to reopen the output or **Quit Klicky** to close the app.
 
