@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Search installed packs in Qt Home and switch with `switch --live-only` to avoid saving an offline selection if the engine exits ([#503](https://github.com/Muneer320/klicky/pull/503)).
+
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Sample Linux process and main-thread CPU separately with a read-only diagnostic ([#424](https://github.com/Muneer320/klicky/issues/424)).

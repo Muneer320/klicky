@@ -156,6 +156,7 @@ Neither form starts an installer or changes playback.
 | `update` | Explain and confirm the installation-specific update handoff. `--yes` accepts the handoff, not installer terms or completion. |
 | `list` | List available user and system/bundled sound packs. |
 | `switch NAME` | Request a live pack change, or save it for the next start if stopped. |
+| `switch --live-only NAME` | Require a running engine. Never fall back to saving a pack for the next start. |
 | `volume LEVEL` | Set a finite value from `0.0` to `1.0`; zero mutes playback. |
 | `status` | Show current configuration and responsive live state. |
 | `start` | Run the engine in the foreground. Stop the managed instance first. |

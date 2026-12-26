@@ -72,7 +72,12 @@ enum Commands {
         directory: PathBuf,
     },
     /// Activate a pack, or save it for next start when no instance exists
-    Switch { name: String },
+    Switch {
+        /// Require a running engine and never save an offline selection
+        #[arg(long)]
+        live_only: bool,
+        name: String,
+    },
     /// Set volume between 0.0 and 1.0
     Volume { level: f32 },
     /// Show responsive live state, without creating configuration
@@ -194,7 +199,14 @@ pub fn run() -> Result<()> {
                 outcome => print_outcome(outcome),
             }
         }
-        Commands::Switch { name } => change(Command::Switch { pack: name }),
+        Commands::Switch { name, live_only } => {
+            let command = Command::Switch { pack: name };
+            if live_only {
+                live(command)
+            } else {
+                change(command)
+            }
+        }
         Commands::Volume { level } => change(Command::Volume { level }),
         Commands::Pause => live(Command::Pause { paused: true }),
         Commands::Resume => live(Command::Pause { paused: false }),
