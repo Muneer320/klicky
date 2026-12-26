@@ -109,7 +109,7 @@ public slots:
     void choosePack(const QString &name) {
         if (confirmed && !loadingPacks && packListError.isEmpty()
             && !samePack(name, pack) && installedPacks.contains(name))
-            request({"switch", "--", name});
+            request({"switch", "--live-only", "--", name});
     }
 
     void togglePause() {
