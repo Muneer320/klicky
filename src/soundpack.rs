@@ -17,6 +17,11 @@ use symphonia::core::probe::Hint;
 #[path = "soundpack/bounded.rs"]
 mod bounded;
 
+// Internal contract only until playback integration is agreed in #395.
+#[cfg_attr(not(test), allow(dead_code))]
+#[path = "soundpack/overrides.rs"]
+pub(crate) mod overrides;
+
 const TARGET_PEAK: f32 = i16::MAX as f32 * 0.85;
 const MAX_NORMALIZATION_GAIN: f32 = 6.0;
 

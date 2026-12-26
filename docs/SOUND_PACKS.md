@@ -365,6 +365,19 @@ If this is the only sound in the resulting OGG, use `[0, 130]` for the example
 slice. [Loudness normalization](#loudness-normalization) adjusts the gain of a
 slice when the pack loads. Trimming chooses which samples go into that slice.
 
+## Per-key resolution contract
+
+The [internal resolver](https://github.com/Muneer320/klicky/issues/508) operates on a prepared pack.
+It has no settings or playback integration. Each target below may appear once.
+A target can be silent, keep its original clip, or share another clip from the
+original pack. Silencing Space and assigning its clip to Return still lets
+Return use the original Space buffer.
+
+Selected mode silences omitted keys and requires at least one entry, which
+may itself be silent. Fallback leaves omitted keys unchanged and accepts an
+empty list. Clear takes no list and restores the base mapping. A failed
+resolution returns no partial mapping.
+
 ## Supported key names
 
 ### Letters and digits
