@@ -46,7 +46,7 @@ pub(crate) enum Error<'a> {
     MissingClip(usize, &'a str),
 }
 
-type Mapping = HashMap<String, Arc<Vec<i16>>>;
+pub(crate) type Mapping = HashMap<String, Arc<Vec<i16>>>;
 
 /// Build a separate candidate. No lookup can observe a previous override.
 pub(crate) fn resolve<'a>(base: &SoundPack, request: Request<'a>) -> Result<Mapping, Error<'a>> {
