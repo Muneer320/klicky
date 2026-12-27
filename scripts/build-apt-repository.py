@@ -332,9 +332,11 @@ def read_tagged_changelog(version: str, root: Path | None = None) -> str | None:
     try:
         # A missing tag is an expected outcome, so keep git's complaint out of the
         # build log; the page reports the fallback instead.
+        # Decode as UTF-8 explicitly: the host locale must not decide whether a
+        # tagged changelog decodes or falls back.
         return subprocess.check_output(
             ["git", "-C", str(root), "show", f"v{version}:CHANGELOG.md"],
-            text=True,
+            encoding="utf-8",
             stderr=subprocess.DEVNULL,
         ).strip()
     except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
