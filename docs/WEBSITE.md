@@ -56,6 +56,8 @@ and `EARLIER`.
 - Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
   the builder keeps it in the asset-versioning pass, and it is listed in
   `packaging/apt/sitemap.xml` and in both website checkers.
+- `CHANGELOG.md` is in the APT workflow's push path list, so editing release
+  notes republishes the page instead of leaving it stale.
 
 A qualified Edge view has no page yet. When #498/#499 qualify a revision, render
 it as a separate section from the exact Edge manifest revision, with its build

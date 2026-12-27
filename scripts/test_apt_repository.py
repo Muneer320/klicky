@@ -320,21 +320,32 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertIn("<h3>Fixed</h3>", page)
         self.assertNotIn("<h3>Removed</h3>", page)
         self.assertNotIn("<ul>\n          </ul>", page)
+        # The Unreleased section holds only an empty heading, so it says so
+        # instead of rendering a blank development body.
+        development = page.split('id="unreleased"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("No development entries are recorded", development)
+        self.assertNotIn("<h3>", development)
 
     def test_newer_master_work_never_becomes_a_release(self):
-        # A development commit can be newer than a qualified Edge candidate; the
-        # candidate and the newer work must both stay out of the stable history.
+        # The fixture has a parsed 0.10.0 release heading for a qualified Edge
+        # candidate that no stable package was built from, plus Unreleased work
+        # merged after it. Neither may appear as stable history.
         commit = "fedcba9876543210fedcba9876543210fedcba98"
         page = self.render(
             "newer-master-than-edge.md", versions=("0.9.0-1",), source_commit=commit)
-        releases = page.split('id="unreleased"', 1)[0]
-        development = page.split('id="unreleased"', 1)[1].split("</section>", 1)[0]
+        stable = page.split('id="unreleased"', 1)[0]
+        development = page.split('id="unreleased"', 1)[1].split('id="earlier"', 1)[0]
+        earlier = page.split('id="earlier"', 1)[1]
 
-        self.assertIn('id="v0.9.0"', releases)
-        self.assertNotIn("0.10.0-edge.2", releases)
+        self.assertEqual(stable.count('class="release"'), 1)
+        self.assertIn('id="v0.9.0"', stable)
+        self.assertNotIn('id="v0.10.0"', stable)
+        self.assertNotIn("qualified Edge candidate entry", stable)
         self.assertNotIn("releases/tag/v0.10.0", page)
-        self.assertNotIn('id="v0.10.0"', page)
-        self.assertNotIn("Development work merged", releases)
+        self.assertNotIn("Development work merged", stable)
+        # The candidate heading is kept as history, never as a stable release.
+        self.assertIn('id="v0.10.0"', earlier)
+        self.assertIn("qualified Edge candidate entry", earlier)
         self.assertIn("Development work merged", development)
         self.assertIn("fedcba9", development)
 

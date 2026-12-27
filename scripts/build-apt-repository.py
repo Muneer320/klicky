@@ -395,7 +395,11 @@ def render_changelog_unreleased(
         "          </div>",
     ]
     release = changelog.unreleased
-    if release is None or not release.sections:
+    recorded = release is not None and any(
+        section.entries for section in release.sections)
+    if not recorded:
+        # Headings without entries render nothing, so the section needs its own
+        # statement rather than a blank body.
         lines.append(
             '          <p>No development entries are recorded in '
             "<code>CHANGELOG.md</code> right now.</p>")

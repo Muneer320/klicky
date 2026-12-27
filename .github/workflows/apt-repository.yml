@@ -5,6 +5,8 @@ on:
     branches: [master]
     paths:
       - .github/workflows/apt-repository.yml
+      # The changelog page is rendered from this file, so its edits must republish.
+      - CHANGELOG.md
       - packaging/apt/**
       - assets/website/**
       - assets/branding/**
