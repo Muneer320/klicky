@@ -45,10 +45,11 @@ and `EARLIER`.
   `0.9.0` heading.
 - A published release's notes are read from `CHANGELOG.md` at that release's
   `v<version>` tag, so editing a released section after the fact cannot change
-  what the page says shipped. When the tag cannot be read at all, the page falls
-  back to the working copy and says so on that release. When the tag is readable
-  but has no section for the version, the page reports that instead of borrowing
-  the working copy's notes. Changelog sections older than the first published
+  what the page says shipped. When `CHANGELOG.md` at that tag cannot be read at
+  all, because the tag is missing, the file is absent from it, or its text cannot
+  be decoded, the page falls back to the working copy and says so on that
+  release. When the file at the tag is readable but has no section for the
+  version, the page reports that instead of borrowing the working copy's notes. Changelog sections older than the first published
   package are kept under "Earlier history" rather than shown as stable releases.
 - The Unreleased section is labelled development-only and names the commit it
   was read at. `--source-commit` sets it and defaults to `git rev-parse HEAD`; a

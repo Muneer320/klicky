@@ -1,5 +1,7 @@
 import importlib.util
+import os
 import re
+import subprocess
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -392,6 +394,31 @@ class ChangelogPageTests(unittest.TestCase):
 
     def test_missing_release_tag_is_reported_as_missing(self):
         self.assertIsNone(apt_repository.read_tagged_changelog("99.99.99"))
+
+    def test_tag_with_undecodable_text_falls_back(self):
+        # A latin-1 changelog at the tag must not abort the site build.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "CHANGELOG.md").write_bytes(
+                b"# Changelog\n\n## 1.0.0 - 2026-01-01\n\n- caf\xe9 text.\n")
+            environment = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.invalid",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.invalid",
+            }
+            for command in (
+                ["git", "init", "-q"],
+                ["git", "add", "CHANGELOG.md"],
+                ["git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add"],
+                ["git", "tag", "v1.0.0"],
+            ):
+                subprocess.run(command, cwd=root, env=environment, check=True,
+                               capture_output=True)
+
+            self.assertIsNone(
+                apt_repository.read_tagged_changelog("1.0.0", root=root))
 
     def test_empty_version_list_is_rejected(self):
         with self.assertRaises(ValueError):

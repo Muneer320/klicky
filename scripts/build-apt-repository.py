@@ -322,13 +322,13 @@ def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[st
     return lines
 
 
-def read_tagged_changelog(version: str) -> str | None:
+def read_tagged_changelog(version: str, root: Path | None = None) -> str | None:
     """Read CHANGELOG.md as it stood at the release tag for ``version``.
 
-    Returns None when the tag or its changelog cannot be read, so the caller can
-    fall back to the working copy and say so on the page.
+    Returns None when the tag, the file at it, or its text cannot be read, so the
+    caller can fall back to the working copy and say so on the page.
     """
-    root = Path(__file__).resolve().parent.parent
+    root = root or Path(__file__).resolve().parent.parent
     try:
         # A missing tag is an expected outcome, so keep git's complaint out of the
         # build log; the page reports the fallback instead.
@@ -337,7 +337,7 @@ def read_tagged_changelog(version: str) -> str | None:
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
         return None
 
 
@@ -412,8 +412,8 @@ def render_changelog_release(
     if notes == "working-copy":
         lines.append(
             f'          <p class="release-source">These notes come from the current '
-            f"<code>CHANGELOG.md</code> because the <code>v{label}</code> tag could "
-            "not be read.</p>")
+            f"<code>CHANGELOG.md</code> because <code>CHANGELOG.md</code> at "
+            f"<code>v{label}</code> could not be read.</p>")
     lines.extend(render_changelog_sections(release, "          "))
     lines.append("        </details>")
     return "\n".join(lines)
