@@ -43,6 +43,9 @@ impl fmt::Display for SnoozeError {
 
 impl std::error::Error for SnoozeError {}
 
+/// Stable quiet-status v1 reasons; this is not the complete effective engine state.
+///
+/// Internal media quiet is deliberately omitted to preserve the v1 wire shape.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuietReasons {
@@ -53,6 +56,8 @@ pub struct QuietReasons {
 
 impl QuietReasons {
     /// Evaluate only the reasons represented in quiet-status v1.
+    ///
+    /// Use [`QuietState::is_quiet`] to check the effective engine quiet gate.
     pub fn is_quiet(self) -> bool {
         self.manual_paused || self.snoozed || self.microphone
     }

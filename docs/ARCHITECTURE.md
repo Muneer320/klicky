@@ -125,7 +125,11 @@ only the new command receives the dedicated versioned quiet outcome. Older
 servers reject this command, so future clients must report unsupported behavior
 without emulating toggle through a status/read/write sequence. Old clients keep
 their existing responses. Unix playback status also retains its manual Pause
-field; consumers needing all reasons use the dedicated quiet response.
+field; consumers needing manual Pause, Snooze and microphone reasons use the
+dedicated quiet-status v1 response. That v1 response intentionally omits internal
+media quiet and is not a complete report of effective engine quiet. Consumers
+must not infer that playback is unpaused from quiet-status v1 alone when media
+detection is active; media state requires its separate `MediaStatus` contract.
 
 | Module | Responsibility |
 |---|---|
