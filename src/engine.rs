@@ -336,7 +336,7 @@ impl PlaybackControl {
     }
 
     fn accepts(&self, timestamp: std::time::Instant) -> bool {
-        !self.quiet.reasons().is_quiet() && timestamp >= self.accept_events_since
+        !self.quiet.is_quiet() && timestamp >= self.accept_events_since
     }
 
     fn paused(&self) -> bool {
@@ -481,6 +481,13 @@ mod tests {
         playback.quiet.set_microphone_quiet(true);
         playback.set_paused(false);
         assert!(!playback.accepts(std::time::Instant::now()));
+        playback.quiet.set_microphone_quiet(false);
+        playback.quiet.set_media_quiet(true);
+        playback.set_paused(true);
+        playback.set_paused(false);
+        assert!(!playback.accepts(std::time::Instant::now()));
+        playback.quiet.set_media_quiet(false);
+        assert!(playback.accepts(std::time::Instant::now()));
     }
 
     #[test]
