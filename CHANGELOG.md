@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
+
 - Document macOS Shortcuts actions for Pause and Resume, including executable paths, optional keyboard shortcuts, playback verification and removal ([#382](https://github.com/Muneer320/klicky/issues/382)).
 
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
