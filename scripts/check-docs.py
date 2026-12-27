@@ -165,7 +165,7 @@ def repository_files(pattern: str):
             if name not in SKIP_PARTS and not (current == ROOT and name == ".venv")
         )
         for name in sorted(filenames):
-            if name != "AGENTS.md" and fnmatch.fnmatch(name, pattern):
+            if fnmatch.fnmatch(name, pattern):
                 yield Path(folder) / name
 
 

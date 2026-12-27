@@ -1,5 +1,4 @@
 import importlib.util
-import socket
 import subprocess
 import tempfile
 import time
@@ -21,13 +20,8 @@ class MarkdownLinkTests(unittest.TestCase):
         self._directory = tempfile.TemporaryDirectory()
         check_docs.ROOT = Path(self._directory.name)
         subprocess.run(["git", "init", "-q"], cwd=check_docs.ROOT, check=True)
-        self._getaddrinfo = socket.getaddrinfo
-        socket.getaddrinfo = lambda host, port, *a, **k: [
-            (2, 1, 6, "", ("93.184.216.34", 0))
-        ]
 
     def tearDown(self):
-        socket.getaddrinfo = self._getaddrinfo
         check_docs.ROOT = self._root
         self._directory.cleanup()
 
@@ -137,6 +131,12 @@ class MarkdownLinkTests(unittest.TestCase):
         )
         self.write(".venv/Lib/site-packages/vendor/broken.svg", "<svg")
         self.assertEqual(self.documentation_errors(), [])
+
+    def test_agents_file_is_included_in_documentation_checks(self):
+        self.write("AGENTS.md", "[missing](absent.md)")
+        self.assertIn(
+            "broken link: AGENTS.md -> absent.md", self.documentation_errors()
+        )
 
     def test_only_the_root_venv_is_excluded(self):
         for directory in ("src/env", "src/.venv"):
