@@ -310,6 +310,10 @@ def render_changelog_inline(text: str) -> str:
 def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[str]:
     lines: list[str] = []
     for section in release.sections:
+        if not section.entries:
+            # A heading with no bullets has nothing to show; an empty list would
+            # only add noise to the page.
+            continue
         lines.append(f"{indent}<h3>{html.escape(section.name)}</h3>")
         lines.append(f"{indent}<ul>")
         for entry in section.entries:

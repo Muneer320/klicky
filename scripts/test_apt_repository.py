@@ -305,6 +305,39 @@ class ChangelogPageTests(unittest.TestCase):
         ids = re.findall(r'id="([^"]+)"', page)
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_empty_categories_are_parsed_but_not_rendered(self):
+        text = (CHANGELOG_FIXTURES / "empty-category.md").read_text(
+            encoding="utf-8")
+        changelog = apt_repository.parse_changelog(text)
+
+        self.assertEqual(
+            [section.name for section in changelog.releases[0].sections],
+            ["Added", "Removed", "Fixed"],
+        )
+        self.assertEqual(changelog.releases[0].sections[1].entries, ())
+        page = self.render("empty-category.md", versions=("6.0.0-1",))
+        self.assertIn("<h3>Added</h3>", page)
+        self.assertIn("<h3>Fixed</h3>", page)
+        self.assertNotIn("<h3>Removed</h3>", page)
+        self.assertNotIn("<ul>\n          </ul>", page)
+
+    def test_newer_master_work_never_becomes_a_release(self):
+        # A development commit can be newer than a qualified Edge candidate; the
+        # candidate and the newer work must both stay out of the stable history.
+        commit = "fedcba9876543210fedcba9876543210fedcba98"
+        page = self.render(
+            "newer-master-than-edge.md", versions=("0.9.0-1",), source_commit=commit)
+        releases = page.split('id="unreleased"', 1)[0]
+        development = page.split('id="unreleased"', 1)[1].split("</section>", 1)[0]
+
+        self.assertIn('id="v0.9.0"', releases)
+        self.assertNotIn("0.10.0-edge.2", releases)
+        self.assertNotIn("releases/tag/v0.10.0", page)
+        self.assertNotIn('id="v0.10.0"', page)
+        self.assertNotIn("Development work merged", releases)
+        self.assertIn("Development work merged", development)
+        self.assertIn("fedcba9", development)
+
     def test_empty_version_list_is_rejected(self):
         with self.assertRaises(ValueError):
             apt_repository.render_changelog(
