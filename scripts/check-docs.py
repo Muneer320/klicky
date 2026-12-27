@@ -6,6 +6,7 @@ import fnmatch
 import html as html_module
 import ipaddress
 import os
+import socket
 import re
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -185,19 +187,19 @@ def check_em_dashes(errors: list[str]) -> None:
             errors.append(f"em dash: {path.relative_to(ROOT)}")
 
 
-def _check_markdown_file_links(path, text, errors, external_links=None):
+def _check_markdown_file_links(path, text, errors, external_links=None, tracked=None):
     visible_text = "\n".join(
         _without_inline_code(line) for _n, line in _visible_lines(text)
     )
     for destination in markdown_link_destinations(visible_text):
-        _check_destination(path, destination, errors, external_links)
+        _check_destination(path, destination, errors, external_links, tracked)
     definitions, duplicates = reference_definitions(text)
     for label, line in duplicates:
         errors.append(
             f"duplicate link reference: {_display_path(path)}:{line} [{label}]"
         )
     for destination, _line in definitions.values():
-        _check_destination(path, destination, errors, external_links)
+        _check_destination(path, destination, errors, external_links, tracked)
     for number, line in _visible_lines(text):
         line = _without_inline_code(line)
         if _REFERENCE_DEF_RE.match(line):
@@ -212,7 +214,7 @@ def _check_markdown_file_links(path, text, errors, external_links=None):
                     f"{_display_path(path)}:{number} [{label}]"
                 )
     for destination, _line in html_link_destinations(text):
-        _check_destination(path, destination, errors, external_links)
+        _check_destination(path, destination, errors, external_links, tracked)
 
 
 def check_markdown_links(errors: list[str], external_links=None) -> None:
@@ -224,9 +226,10 @@ def check_markdown_links(errors: list[str], external_links=None) -> None:
     given, so the caller can check them separately; they are never fetched
     here, which keeps the default run deterministic and offline.
     """
+    tracked = tracked_repository_paths()
     for path in repository_files("*.md"):
         text = path.read_text(encoding="utf-8")
-        _check_markdown_file_links(path, text, errors, external_links)
+        _check_markdown_file_links(path, text, errors, external_links, tracked)
 
 
 def check_svg(errors: list[str]) -> None:
@@ -258,15 +261,6 @@ _REFERENCE_DEF_RE = re.compile(
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
 )
 _REFERENCE_USE_RE = re.compile(r"(?<!\\)!?\[([^\]]*)\]\[([^\]]*)\]")
-_HTML_LINK_RE = re.compile(
-    r"<(?:a|img|source|link)\b[^>]*?(?<![-\w])(?:href|src)\s*=\s*"
-    r"(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
-    re.IGNORECASE,
-)
-_HTML_SRCSET_RE = re.compile(
-    r"<(?:img|source)\b[^>]*?(?<![-\w])srcset\s*=\s*" r"(?:\"([^\"]*)\"|'([^']*)')",
-    re.IGNORECASE,
-)
 _AUTOLINK_RE = re.compile(r"<((?:https?://|mailto:)[^>\s]+)>", re.IGNORECASE)
 _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
@@ -280,15 +274,22 @@ def _display_path(path: Path) -> str:
 
 
 def _visible_lines(text: str):
-    """Yield (line number, line) outside fenced code and HTML comments."""
+    """Yield (line number, line) outside fenced code and HTML comments.
+
+    Text after a closing ``-->`` on the same line is visible again and is
+    preserved; a fence marker inside a comment does not open a fence.
+    """
     fence_char = ""
     fence_len = 0
     in_comment = False
     for number, raw in enumerate(text.splitlines(), start=1):
         if in_comment:
-            if "-->" in raw:
-                in_comment = False
-            continue
+            if "-->" not in raw:
+                continue
+            raw = raw.split("-->", 1)[1]
+            in_comment = False
+            if not raw.strip():
+                continue
         fence = _FENCE_RE.match(raw)
         if fence_char:
             marker, rest = fence.groups() if fence else ("", "")
@@ -304,11 +305,6 @@ def _visible_lines(text: str):
             fence_len = len(fence.group(1))
             continue
         line = raw
-        if in_comment:
-            if "-->" not in line:
-                continue
-            line = line.split("-->", 1)[1]
-            in_comment = False
         while "<!--" in line:
             before, _, after = line.partition("<!--")
             if "-->" in after:
@@ -348,9 +344,6 @@ def reference_definitions(text: str):
 
 
 def _srcset_candidates(value: str) -> list[str]:
-    # Follow the srcset grammar: a URL runs to whitespace (so data URIs
-    # keep their comma), then an optional descriptor runs to the comma
-    # that separates candidates.
     candidates = []
     rest = value.strip().lstrip(",")
     while rest:
@@ -360,7 +353,7 @@ def _srcset_candidates(value: str) -> list[str]:
         if url.endswith(","):
             url = url.rstrip(",")
         elif rest:
-            descriptor, separator, remainder = rest.partition(",")
+            _descriptor, separator, remainder = rest.partition(",")
             rest = remainder.strip() if separator else ""
         if url and not url.lower().startswith("data:"):
             candidates.append(url)
@@ -368,28 +361,68 @@ def _srcset_candidates(value: str) -> list[str]:
     return candidates
 
 
-def html_link_destinations(text: str) -> list[tuple[str, int]]:
+class _HtmlLinkParser(HTMLParser):
+    """Collect destinations with a real HTML attribute parser.
+
+    Quoted values containing attribute-like text are not mistaken for
+    attributes, every relevant attribute on a tag is collected (both
+    ``src`` and ``srcset``), and a duplicated attribute keeps its first
+    occurrence, as in browsers.
+    """
+
+    _ATTRIBUTES = {
+        "a": ("href",),
+        "link": ("href",),
+        "img": ("src", "srcset"),
+        "source": ("src", "srcset"),
+    }
+
+    def __init__(self, line_numbers):
+        super().__init__(convert_charrefs=True)
+        self.line_numbers = line_numbers
+        self.destinations = []
+        self.anchors = []
+
+    def _line(self):
+        index = self.getpos()[0] - 1
+        return self.line_numbers[index] if index < len(self.line_numbers) else 1
+
+    def handle_starttag(self, tag, attrs):
+        first = {}
+        for name, value in attrs:
+            first.setdefault(name.lower(), value)
+        for anchor_attr in ("id", "name"):
+            if first.get(anchor_attr):
+                self.anchors.append(first[anchor_attr])
+        for attr in self._ATTRIBUTES.get(tag.lower(), ()):
+            value = first.get(attr)
+            if not value:
+                continue
+            if attr == "srcset":
+                for candidate in _srcset_candidates(value):
+                    self.destinations.append((candidate, self._line()))
+            else:
+                self.destinations.append((value, self._line()))
+
+    handle_startendtag = handle_starttag
+
+
+def _parse_html(text: str):
     lines = list(_visible_lines(text))
     visible = "\n".join(_without_inline_code(line) for _n, line in lines)
+    parser = _HtmlLinkParser([number for number, _line in lines])
+    parser.feed(visible)
+    parser.close()
+    return parser, visible, lines
 
-    def line_at(offset: int) -> int:
-        index = visible.count("\n", 0, offset)
-        return lines[index][0] if index < len(lines) else 1
 
-    destinations: list[tuple[str, int]] = []
-    for match in _HTML_LINK_RE.finditer(visible):
-        destinations.append(
-            (
-                next(group for group in match.groups() if group is not None),
-                line_at(match.start()),
-            )
-        )
-    for match in _HTML_SRCSET_RE.finditer(visible):
-        value = match.group(1) or match.group(2) or ""
-        for candidate in _srcset_candidates(value):
-            destinations.append((candidate, line_at(match.start())))
+def html_link_destinations(text: str) -> list[tuple[str, int]]:
+    parser, visible, lines = _parse_html(text)
+    destinations = list(parser.destinations)
     for match in _AUTOLINK_RE.finditer(visible):
-        destinations.append((match.group(1), line_at(match.start())))
+        index = visible.count("\n", 0, match.start())
+        line = lines[index][0] if index < len(lines) else 1
+        destinations.append((match.group(1), line))
     return destinations
 
 
@@ -442,18 +475,45 @@ def document_anchors(path: Path) -> set[str]:
                     candidate = f"{slug}-{seen}"
                 counts[slug] = seen + 1
                 anchors.add(candidate)
-        for match in re.finditer(
-            r"<[A-Za-z][^>]*(?<![-\w])(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s>]+))",
-            line,
-            re.IGNORECASE,
-        ):
-            anchors.add(next(group for group in match.groups() if group))
         previous = line
+    parser, _visible, _lines = _parse_html(text)
+    anchors.update(parser.anchors)
     _ANCHOR_CACHE[key] = anchors
     return anchors
 
 
-def _check_destination(path, destination, errors, external_links=None):
+def tracked_repository_paths():
+    """Return (tracked files, tracked directories) as POSIX paths.
+
+    Local links are verified against what Git tracks, not merely what
+    exists on this filesystem: a renamed or deleted target, an untracked
+    file, and a case mismatch that Windows would hide are all broken
+    links for readers. Returns None outside a Git work tree, where the
+    caller falls back to existence plus escape checks.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    files = {
+        entry.decode("utf-8", "surrogateescape")
+        for entry in result.stdout.split(b"\0")
+        if entry
+    }
+    directories = set()
+    for name in files:
+        parent = Path(name).parent
+        while str(parent) != ".":
+            directories.add(parent.as_posix())
+            parent = parent.parent
+    return files, directories
+
+
+def _check_destination(path, destination, errors, external_links=None, tracked=None):
     destination = html_module.unescape(destination.strip())
     destination = re.sub(r"\\([\\`*{}\[\]()#+\-.!_>~|])", r"\1", destination)
     if not destination or destination == "#":
@@ -462,15 +522,13 @@ def _check_destination(path, destination, errors, external_links=None):
         if external_links is not None:
             external_links.setdefault("https:" + destination, path)
         return
-    scheme = _SCHEME_RE.match(destination)
-    if scheme:
+    if _SCHEME_RE.match(destination):
         if destination.lower().startswith(("http://", "https://")):
             if external_links is not None:
                 external_links.setdefault(destination, path)
         return
     target_part, _, fragment = destination.partition("#")
-    target_part = target_part.split("?", 1)[0]
-    target_part = urllib.parse.unquote(target_part)
+    target_part = urllib.parse.unquote(target_part.split("?", 1)[0])
     fragment = urllib.parse.unquote(fragment)
     if target_part:
         if target_part.startswith("/"):
@@ -480,10 +538,25 @@ def _check_destination(path, destination, errors, external_links=None):
         target = Path(os.path.normpath(target))
     else:
         target = path
+    try:
+        relative = target.relative_to(ROOT)
+    except ValueError:
+        errors.append(f"broken link: {_display_path(path)} -> {target_part}")
+        return
+    if tracked is None:
+        tracked = tracked_repository_paths()
+    if tracked is not None and str(relative) != ".":
+        files, directories = tracked
+        if relative.as_posix() not in files | directories:
+            errors.append(f"broken link: {_display_path(path)} -> {target_part}")
+            return
     if not target.exists():
-        errors.append(
-            f"broken link: {_display_path(path)} -> {target_part or destination}"
-        )
+        errors.append(f"broken link: {_display_path(path)} -> {target_part}")
+        return
+    try:
+        target.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        errors.append(f"broken link: {_display_path(path)} -> {target_part}")
         return
     if not fragment or target.suffix.lower() not in {".md", ".markdown"}:
         return
@@ -527,41 +600,103 @@ def _check_markdown_structure_file(path, text, errors) -> None:
         errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence_line}")
 
 
-def check_external_url(url, timeout=10.0, retries=2, opener=None, sleep=None):
+def check_markdown_structure(errors: list[str]) -> None:
+    for path in repository_files("*.md"):
+        text = path.read_text(encoding="utf-8")
+        _check_markdown_structure_file(path, text, errors)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Surface redirects to the caller instead of following them."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _validate_public_url(url: str, resolver=None):
+    """Return a failure string unless every resolved address is public.
+
+    Policy: only http/https, a host is required, literal addresses must
+    be globally routable, and DNS names must resolve exclusively to
+    globally routable addresses. This is checked for the initial URL and
+    again for every redirect hop before that hop is requested.
+
+    Residual limit: urllib resolves the name again when connecting, so a
+    DNS answer that changes between validation and connection (rebinding
+    / TOCTOU) is not fully excluded without connection pinning. The
+    scheduled workflow therefore also runs with read-only permissions and
+    no persisted checkout credentials, and stays non-blocking.
+    """
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError as error:
+        return f"invalid URL: {error}"
+    if parsed.scheme not in {"http", "https"}:
+        return f"blocked scheme: {parsed.scheme or '(none)'}"
+    if not hostname:
+        return "invalid URL: missing host"
+    try:
+        literal = ipaddress.ip_address(hostname)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        return None if literal.is_global else "blocked non-public address"
+    if resolver is None:
+        resolver = socket.getaddrinfo
+    try:
+        answers = resolver(
+            hostname,
+            port or (443 if parsed.scheme == "https" else 80),
+            proto=socket.IPPROTO_TCP,
+        )
+    except (OSError, UnicodeError) as error:
+        return f"DNS resolution failed: {error}"
+    if not answers:
+        return "DNS resolution failed: no addresses"
+    for answer in answers:
+        sockaddr = answer[4]
+        try:
+            address = ipaddress.ip_address(sockaddr[0])
+        except (IndexError, TypeError, ValueError):
+            return "DNS resolution failed: malformed answer"
+        if not address.is_global:
+            return "blocked non-public address"
+    return None
+
+
+def check_external_url(
+    url, timeout=10.0, retries=2, opener=None, sleep=None, resolver=None
+):
     """Return None if the URL answers, else a short failure description.
 
-    HEAD is tried first, with a GET fallback for servers that reject it.
-    Only transient failures (network errors, 408/425/429 and 5xx) are
-    retried, with a bounded backoff that honours Retry-After.
+    Every hop is validated against the public-only policy in
+    ``_validate_public_url`` before it is requested; redirects are
+    followed manually (at most five) so a redirect to a non-public
+    destination is refused rather than fetched. HEAD is tried first,
+    with a GET fallback for servers that reject it. Only transient
+    failures (network errors, 408/425/429 and 5xx) are retried, with a
+    bounded backoff that honours Retry-After.
     """
     if url in EXTERNAL_LINK_ALLOWLIST:
         return None
     if opener is None:
-        opener = urllib.request.build_opener()
+        opener = urllib.request.build_opener(_NoRedirectHandler())
     if sleep is None:
         sleep = time.sleep
-    request_url = url.split("#", 1)[0]
-    try:
-        parsed = urllib.parse.urlsplit(request_url)
-        hostname = parsed.hostname
-        _port = parsed.port
-    except ValueError as error:
-        return f"invalid URL: {error}"
-    if not hostname:
-        return "invalid URL: missing host"
-    try:
-        address = ipaddress.ip_address(hostname)
-    except ValueError:
-        address = None
-    if address is not None and not address.is_global:
-        return "blocked non-public address"
     failure = "no response"
     for attempt in range(retries + 1):
         retry_after = None
         transient = False
-        for method in ("HEAD", "GET"):
+        current_url = url.split("#", 1)[0]
+        method = "HEAD"
+        for _hop in range(6):
+            blocked = _validate_public_url(current_url, resolver=resolver)
+            if blocked is not None:
+                return blocked
             request = urllib.request.Request(
-                request_url,
+                current_url,
                 method=method,
                 headers={
                     "User-Agent": (
@@ -574,21 +709,36 @@ def check_external_url(url, timeout=10.0, retries=2, opener=None, sleep=None):
             try:
                 with opener.open(request, timeout=timeout) as response:
                     status = response.status
+                    headers = response.headers or {}
             except urllib.error.HTTPError as error:
                 status = error.code
                 headers = error.headers or {}
-                retry_after = headers.get("Retry-After")
+                error.close()
             except (urllib.error.URLError, TimeoutError, OSError) as error:
                 failure = f"{type(error).__name__}: {error}"
                 transient = True
                 break
-            if status < 400:
+            if status < 300:
                 return None
+            if status in {301, 302, 303, 307, 308}:
+                location = headers.get("Location")
+                if not location:
+                    return f"HTTP {status} without Location"
+                if status == 303:
+                    method = "GET"
+                current_url = urllib.parse.urljoin(current_url, location)
+                current_url = current_url.split("#", 1)[0]
+                continue
             failure = f"HTTP {status}"
             transient = status in {408, 425, 429} or status >= 500
+            retry_after = headers.get("Retry-After")
             if method == "HEAD" and status in {403, 405, 501}:
+                method = "GET"
+                current_url = url.split("#", 1)[0]
                 continue
             break
+        else:
+            return "too many redirects"
         if not transient or attempt >= retries:
             return failure
         delay = min(2**attempt, 8)
@@ -615,12 +765,6 @@ def check_external_links(external_links, timeout=10.0, retries=2, workers=8):
         for url, failure in zip(urls, failures)
         if failure is not None
     ]
-
-
-def check_markdown_structure(errors: list[str]) -> None:
-    for path in repository_files("*.md"):
-        text = path.read_text(encoding="utf-8")
-        _check_markdown_structure_file(path, text, errors)
 
 
 def main(argv=None) -> int:

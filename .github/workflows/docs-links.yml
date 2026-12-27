@@ -23,5 +23,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Check external documentation links
         run: python3 scripts/check-docs.py --external
