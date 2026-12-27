@@ -64,6 +64,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Clear macOS menu status errors when polling recovers and keep explicit action failures visible ([#506](https://github.com/Muneer320/klicky/issues/506)).
+
 - Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
 
 - Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
