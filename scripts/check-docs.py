@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import html as html_module
+import ipaddress
 import time
 import urllib.error
 import urllib.parse
@@ -252,7 +253,7 @@ _REFERENCE_DEF_RE = re.compile(
     r"(?:<([^>\s]+)>|(\S+))"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
 )
-_REFERENCE_USE_RE = re.compile(r"!?\[([^\]]+)\]\[([^\]]*)\]")
+_REFERENCE_USE_RE = re.compile(r"(?<!\\)!?\[([^\]]*)\]\[([^\]]*)\]")
 _HTML_LINK_RE = re.compile(
     r"<(?:a|img|source|link)\b[^>]*?\b(?:href|src)\s*=\s*"
     r"(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
@@ -338,24 +339,49 @@ def reference_definitions(text: str):
     return definitions, duplicates
 
 
+def _srcset_candidates(value: str) -> list[str]:
+    # Follow the srcset grammar: a URL runs to whitespace (so data URIs
+    # keep their comma), then an optional descriptor runs to the comma
+    # that separates candidates.
+    candidates = []
+    rest = value.strip().lstrip(",")
+    while rest:
+        parts = rest.split(None, 1)
+        url = parts[0]
+        rest = parts[1].strip() if len(parts) > 1 else ""
+        if url.endswith(","):
+            url = url.rstrip(",")
+        elif rest:
+            descriptor, separator, remainder = rest.partition(",")
+            rest = remainder.strip() if separator else ""
+        if url and not url.lower().startswith("data:"):
+            candidates.append(url)
+        rest = rest.lstrip(",").strip()
+    return candidates
+
+
 def html_link_destinations(text: str) -> list[tuple[str, int]]:
+    lines = list(_visible_lines(text))
+    visible = "\n".join(_without_inline_code(line) for _n, line in lines)
+
+    def line_at(offset: int) -> int:
+        index = visible.count("\n", 0, offset)
+        return lines[index][0] if index < len(lines) else 1
+
     destinations: list[tuple[str, int]] = []
-    for number, line in _visible_lines(text):
-        line = _without_inline_code(line)
-        for match in _HTML_LINK_RE.finditer(line):
-            destinations.append(
-                (next(group for group in match.groups() if group is not None), number)
+    for match in _HTML_LINK_RE.finditer(visible):
+        destinations.append(
+            (
+                next(group for group in match.groups() if group is not None),
+                line_at(match.start()),
             )
-        for match in _HTML_SRCSET_RE.finditer(line):
-            value = match.group(1) or match.group(2) or ""
-            if value.strip().lower().startswith("data:"):
-                continue
-            for candidate in value.split(","):
-                parts = candidate.split()
-                if parts:
-                    destinations.append((parts[0], number))
-        for match in _AUTOLINK_RE.finditer(line):
-            destinations.append((match.group(1), number))
+        )
+    for match in _HTML_SRCSET_RE.finditer(visible):
+        value = match.group(1) or match.group(2) or ""
+        for candidate in _srcset_candidates(value):
+            destinations.append((candidate, line_at(match.start())))
+    for match in _AUTOLINK_RE.finditer(visible):
+        destinations.append((match.group(1), line_at(match.start())))
     return destinations
 
 
@@ -402,14 +428,18 @@ def document_anchors(path: Path) -> set[str]:
             slug = github_heading_slug(heading)
             if slug:
                 seen = counts.get(slug, 0)
+                candidate = slug if seen == 0 else f"{slug}-{seen}"
+                while candidate in anchors:
+                    seen += 1
+                    candidate = f"{slug}-{seen}"
                 counts[slug] = seen + 1
-                anchors.add(slug if seen == 0 else f"{slug}-{seen}")
+                anchors.add(candidate)
         for match in re.finditer(
-            r"<[A-Za-z][^>]*\b(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)')",
+            r"<[A-Za-z][^>]*\b(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s>]+))",
             line,
             re.IGNORECASE,
         ):
-            anchors.add(match.group(1) or match.group(2))
+            anchors.add(next(group for group in match.groups() if group))
         previous = line
     _ANCHOR_CACHE[key] = anchors
     return anchors
@@ -495,6 +525,20 @@ def check_external_url(url, timeout=10.0, retries=2, opener=None, sleep=None):
     if sleep is None:
         sleep = time.sleep
     request_url = url.split("#", 1)[0]
+    try:
+        parsed = urllib.parse.urlsplit(request_url)
+        hostname = parsed.hostname
+        _port = parsed.port
+    except ValueError as error:
+        return f"invalid URL: {error}"
+    if not hostname:
+        return "invalid URL: missing host"
+    try:
+        address = ipaddress.ip_address(hostname)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        return "blocked non-public address"
     failure = "no response"
     for attempt in range(retries + 1):
         retry_after = None

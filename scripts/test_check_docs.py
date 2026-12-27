@@ -440,6 +440,56 @@ class MarkdownLinkTests(unittest.TestCase):
             self.assertIsNone(check_docs.check_external_url(url, opener=opener))
             self.assertEqual(opener.methods, [])
 
+    def test_empty_alt_reference_and_escaped_brackets(self):
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                "![][logo] \\[not a link][missing]\n\n[logo]: assets/logo.png\n"
+            ),
+            [],
+        )
+
+    def test_multiline_html_and_mixed_srcset_are_checked(self):
+        self.write("guide.md")
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                '<a\n  href="guide.md#usage">Guide</a> '
+                '<img srcset="data:image/png;base64,iVBORw0KGgo= 1x, assets/logo.png 2x">'
+            ),
+            [],
+        )
+        errors = self.errors_for('<a\n href="missing.md">Gone</a>')
+        self.assertEqual(errors, ["broken link: README.md -> missing.md"])
+
+    def test_heading_slug_collision_and_unquoted_id(self):
+        self.write(
+            "guide.md",
+            "# Guide\n\n## Install\n\n## Install 1\n\n## Install\n\n"
+            "<a id=custom></a>\n",
+        )
+        self.assertEqual(
+            self.errors_for(
+                "[a](guide.md#install) [b](guide.md#install-1) "
+                "[c](guide.md#install-2) [d](guide.md#custom)"
+            ),
+            [],
+        )
+
+    def test_external_url_rejects_malformed_and_private_addresses(self):
+        opener = FakeOpener([])
+        self.assertIn(
+            "invalid URL",
+            check_docs.check_external_url("https://[::1", opener=opener),
+        )
+        self.assertEqual(
+            check_docs.check_external_url(
+                "http://169.254.169.254/latest/meta-data/", opener=opener
+            ),
+            "blocked non-public address",
+        )
+        self.assertEqual(opener.methods, [])
+
 
 if __name__ == "__main__":
     unittest.main()
