@@ -13,6 +13,41 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests
 
 ## Before starting
 
+### Assignment and implementation ownership
+
+Check existing issues, claims, assignments and pull requests before
+starting work. Express implementation interest on the relevant issue
+and wait for confirmed assignment.
+
+Each issue has one implementation owner unless a maintainer explicitly
+approves coordinated work. Prefer separate child issues when work can
+be implemented independently.
+
+A non-owner issue creator who expresses implementation interest has
+first right to assignment. Contact that contributor before proposing
+reassignment and agree on any handoff with the maintainer.
+
+For example, if another contributor is already assigned, do not open
+a competing implementation PR. Ask the maintainer about a separate
+task or an explicitly coordinated scope.
+
+### Choosing an issue form
+
+Use the appropriate form when opening an issue:
+
+- Bug report: unexpected behavior or regressions.
+- Feature request: user problems and proposed improvements.
+- Engineering task: scoped implementation, testing or maintenance.
+- Documentation improvement: missing, outdated or incorrect guidance.
+
+Use Discussions for setup questions and early ideas. Report security
+vulnerabilities privately through Security advisories.
+
+Follow the canonical templates even when submitting through a CLI or
+API. Provide verified information and mark unknown or inapplicable
+details explicitly.
+
+
 Before implementing any change, including a small fix, documentation update or
 test, find the issue that covers it. Reuse the existing issue when the scope
 matches. If none does, open a focused issue first. Follow the issue's claim and
@@ -234,6 +269,24 @@ CodeQL uses the advanced workflow. `CODEQL_ADVANCED_ENABLED` controls SARIF uplo
 - Do not include generated build output or local configuration.
 
 ## Pull requests
+
+### Documentation and verification responsibilities
+
+Review the documentation-impact checklist in the
+[PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
+Update affected documentation alongside behavior changes where
+practical. Verify examples against the tested revision and distinguish
+stable releases from unreleased, source-only or proposed behavior.
+
+An internal refactor without public behavior changes may mark
+documentation impact N/A with a reason. Documentation-only changes
+require relevant documentation checks, not unrelated Cargo builds.
+
+Contributors must personally understand and review their changes,
+write their initial PR descriptions and disclose AI assistance under
+the existing [AI contribution policy](https://github.com/Muneer320/klicky/discussions/359).
+
 
 A good pull request includes:
 
