@@ -22,7 +22,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Inspect quiet reasons, toggle manual Pause and manage timed Snooze with `klicky quiet` ([#465](https://github.com/Muneer320/klicky/issues/465)).
 
-- Document current sound-pack compatibility and add regression tests without changing Unix validation policy ([#415](https://github.com/Muneer320/klicky/issues/415)).
+- Check proposed playback limits with `klicky validate-pack --bounded DIRECTORY` on Linux and macOS. Document legacy pack compatibility and test both policies without changing plain validation ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Link the community welcome, winter-program guide, tracker walkthrough and first-PR guide from the README and website contributor sections ([#459](https://github.com/Muneer320/klicky/issues/459)).
 
@@ -65,6 +65,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
 
 ### Fixed
+
+- Clear macOS menu status errors when polling recovers and keep explicit action failures visible ([#506](https://github.com/Muneer320/klicky/issues/506)).
 
 - Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
 
