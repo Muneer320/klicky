@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Document macOS Shortcuts actions for Pause and Resume, including executable paths, optional keyboard shortcuts, playback verification and removal ([#382](https://github.com/Muneer320/klicky/issues/382)).
+
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Sample Linux process and main-thread CPU separately with a read-only diagnostic ([#424](https://github.com/Muneer320/klicky/issues/424)).
@@ -64,9 +66,11 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Use standard JavaScript modules for the Omarchy audio and update helpers so CodeQL can analyze them without Qt-specific parse warnings ([#525](https://github.com/Muneer320/klicky/issues/525)).
+
 - Clear macOS menu status errors when polling recovers and keep explicit action failures visible ([#506](https://github.com/Muneer320/klicky/issues/506)).
 
-- Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
+- Limit Edge asset metadata to filenames, sizes and hashes, derive the public revision directly from Git and verify the run, attempt and tree before unpacking each platform payload ([#505](https://github.com/Muneer320/klicky/pull/505), [#498](https://github.com/Muneer320/klicky/issues/498)).
 
 - Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
 

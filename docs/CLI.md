@@ -182,6 +182,121 @@ On Linux and macOS, the `volume` confirmation and the text `status` volume field
 
 Service commands manage systemd user units on Linux, LaunchAgents on macOS and a per-user desktop app on Windows. Store installations use a Windows startup task; standalone installations use an owned Startup shortcut. They do not install an elevated Windows service. Windows can independently disable or defer login startup.
 
+## macOS Shortcuts for Pause and Resume
+
+Use the built-in macOS Shortcuts app to pause or resume Klicky without opening
+a terminal. These shortcuts use the existing CLI commands and do not require
+a new background process, keyboard listener or login startup registration.
+
+### Find the Klicky executable
+
+For a source installation, the executable is `~/.local/bin/klicky`.
+Check that it is available by running the following command in Terminal:
+
+```bash
+"$HOME/.local/bin/klicky" --version
+```
+
+For a Homebrew installation, run `command -v klicky` in Terminal to find the
+installed executable. Use its full path in the scripts below instead of the
+source-install path.
+
+Shortcuts may not inherit your interactive shell's PATH. Use the appropriate
+installed executable path rather than relying on the bare `klicky` command.
+
+### Create the shortcuts
+
+1. Open the Shortcuts app on macOS and create a new shortcut named
+   **Klicky Pause**.
+2. Search for the **Run Shell Script** action and add it to the shortcut.
+3. If scripting actions are disabled, open Shortcuts settings, select
+   **Advanced** and enable **Allow Running Scripts**. Only run scripts you
+   trust.
+4. Set the shell to `zsh` and leave **Run as Administrator** unchecked.
+5. Enter the following script:
+
+   ```bash
+   "$HOME/.local/bin/klicky" pause
+   ```
+
+6. Create a second shortcut named **Klicky Resume** with the same action and
+   shell settings, using this script:
+
+   ```bash
+   "$HOME/.local/bin/klicky" resume
+   ```
+
+Run each shortcut using its Play button. A successful action may not display
+a message in Shortcuts.
+
+### Assign optional keyboard shortcuts
+
+Open each shortcut's Details panel and select **Add Keyboard Shortcut**.
+Choose key combinations that do not conflict with existing macOS or application
+shortcuts. For example:
+
+| Shortcut | Example keyboard combination |
+| --- | --- |
+| Klicky Pause | Control + Option + Shift + P |
+| Klicky Resume | Control + Option + Shift + R |
+
+If the keyboard shortcut is not triggered, open the shortcut's Details panel
+and reassign the keyboard shortcut. Choose a combination that is not reserved
+by macOS or another application, then try it in an application such as TextEdit.
+
+### Verify playback and troubleshoot
+
+With Klicky running, execute the Pause shortcut and check the confirmed
+playback state in Terminal:
+
+```bash
+"$HOME/.local/bin/klicky" status
+```
+
+On v0.9.0 and later, the status should report `playback: paused`. Execute the
+Resume shortcut and check again for `playback: running`. For v0.8.0, use
+`status --json` to inspect the confirmed Pause state.
+
+Check login startup separately with:
+
+```bash
+"$HOME/.local/bin/klicky" service status
+```
+
+Pause and Resume do not change the sound pack, volume or login startup
+settings. Resume clears manual Pause; playback may remain silent if the volume
+is muted, the audio output is unavailable or another quiet reason is active.
+
+The shortcuts do not start a stopped engine. If Klicky is stopped or
+unresponsive, do not interpret a completed shortcut as confirmation of a
+playback change. Inspect the service status and resolve any errors before
+retrying.
+
+If you want to start Klicky for the current session without changing login
+startup, use the installed executable path. For a source installation, run
+the command below. For Homebrew or another managed prefix, replace
+`"$HOME/.local/bin/klicky"` with the quoted full executable path identified
+earlier:
+
+```bash
+"$HOME/.local/bin/klicky" service start
+```
+
+If ordinary keys remain silent despite a running engine, see
+[macOS troubleshooting](TROUBLESHOOTING.md#macos).
+
+Use the actual installation path in the verification commands if Klicky was
+installed through Homebrew or another managed prefix.
+
+### Remove the shortcuts
+
+To remove a keyboard assignment, open the shortcut's Details panel, click
+the **Run with** field and press Delete. To remove the actions entirely,
+delete **Klicky Pause** and **Klicky Resume** from the Shortcuts app.
+
+Removing these shortcuts does not uninstall Klicky, stop its engine or change
+login startup.
+
 ## Audio-output controls
 
 Release v0.8.0 supports Windows WASAPI, macOS Core Audio and Linux PulseAudio/PipeWire-Pulse output selection. The running adapter advertises its supported operations. ALSA-only fallback playback remains system-default-only; it cannot enumerate or select devices.

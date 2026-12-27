@@ -31,6 +31,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests, Unix benchmark aggregation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
 | [Bedang-das](https://github.com/Bedang-das) | Optional retro electronic example sound pack and reproducible synthesizer | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABedang-das) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bedang-das) |
 | [sumitjp07](https://github.com/sumitjp07) | Reliable documentation link and Markdown checks in CI | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asumitjp07) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=sumitjp07) |
+| [chandanganta](https://github.com/chandanganta) | macOS Shortcuts documentation and manual playback control testing | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Achandanganta) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=chandanganta) |
 
 ## Join the contributors
 
