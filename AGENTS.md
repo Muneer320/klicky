@@ -76,7 +76,7 @@ report platforms you could not exercise. Once relevant checks pass, repeat them 
 after an affecting edit, new failure or unresolved concern. Do not loop unchanged
 checks or silently weaken a gate to get green.
 
-The docs checker excludes `AGENTS.md`; inspect this file's links/examples directly.
+The docs checker includes this file.
 In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is supported.
 
 ## Keep Klicky's important guarantees
