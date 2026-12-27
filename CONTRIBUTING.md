@@ -199,6 +199,8 @@ This command checks documentation only; it does not replace the APT or website c
 
 The default run is offline and deterministic, so it can gate pull requests. It checks inline, reference-style and HTML links and images, verifies that fragments into Markdown files match a heading or explicit HTML anchor, and flags unclosed fenced code blocks. External URLs are not fetched by default: run `python3 scripts/check-docs.py --external` to check them, with bounded concurrency, timeouts and retries for transient failures. That external check also runs weekly and on demand through the non-blocking `Documentation links (external)` workflow, because third-party outages should not block unrelated pull requests. If a destination works for people but reliably rejects automated requests (for example, a maintainer-only settings page that returns 404 unauthenticated), add it to `EXTERNAL_LINK_ALLOWLIST` in `scripts/check-docs.py` with the reason, rather than weakening the check for every link.
 
+Scope note: this extends the existing check rather than adding a parallel one. The Ubuntu job in `ci.yml` already ran `scripts/check-docs.py` and its unit tests on pull requests, and the docs-only scope in that workflow keeps unrelated platform checks out of documentation-only changes. The scan covers every tracked Markdown file, including `README.md` and the website guide in `docs/WEBSITE.md`; the separate API and website checks above are unchanged.
+
 ## macOS menu checks
 
 Run `python3 -B scripts/test-macos-menu.py` on macOS to test the helper's subprocess client and native menu state. Run `cargo test` for playback, JSON status, and CLI regression coverage. These checks do not require installing a login service or granting keyboard access.

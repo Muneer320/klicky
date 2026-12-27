@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 import argparse
+import fnmatch
 import html as html_module
 import ipaddress
+import os
+import re
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
-
-import fnmatch
-import os
-import re
-import sys
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -185,7 +186,10 @@ def check_em_dashes(errors: list[str]) -> None:
 
 
 def _check_markdown_file_links(path, text, errors, external_links=None):
-    for destination in markdown_link_destinations(text):
+    visible_text = "\n".join(
+        _without_inline_code(line) for _n, line in _visible_lines(text)
+    )
+    for destination in markdown_link_destinations(visible_text):
         _check_destination(path, destination, errors, external_links)
     definitions, duplicates = reference_definitions(text)
     for label, line in duplicates:
@@ -255,12 +259,12 @@ _REFERENCE_DEF_RE = re.compile(
 )
 _REFERENCE_USE_RE = re.compile(r"(?<!\\)!?\[([^\]]*)\]\[([^\]]*)\]")
 _HTML_LINK_RE = re.compile(
-    r"<(?:a|img|source|link)\b[^>]*?\b(?:href|src)\s*=\s*"
+    r"<(?:a|img|source|link)\b[^>]*?(?<![-\w])(?:href|src)\s*=\s*"
     r"(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
     re.IGNORECASE,
 )
 _HTML_SRCSET_RE = re.compile(
-    r"<(?:img|source)\b[^>]*?\bsrcset\s*=\s*" r"(?:\"([^\"]*)\"|'([^']*)')",
+    r"<(?:img|source)\b[^>]*?(?<![-\w])srcset\s*=\s*" r"(?:\"([^\"]*)\"|'([^']*)')",
     re.IGNORECASE,
 )
 _AUTOLINK_RE = re.compile(r"<((?:https?://|mailto:)[^>\s]+)>", re.IGNORECASE)
@@ -281,6 +285,10 @@ def _visible_lines(text: str):
     fence_len = 0
     in_comment = False
     for number, raw in enumerate(text.splitlines(), start=1):
+        if in_comment:
+            if "-->" in raw:
+                in_comment = False
+            continue
         fence = _FENCE_RE.match(raw)
         if fence_char:
             marker, rest = fence.groups() if fence else ("", "")
@@ -435,7 +443,7 @@ def document_anchors(path: Path) -> set[str]:
                 counts[slug] = seen + 1
                 anchors.add(candidate)
         for match in re.finditer(
-            r"<[A-Za-z][^>]*\b(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s>]+))",
+            r"<[A-Za-z][^>]*(?<![-\w])(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s>]+))",
             line,
             re.IGNORECASE,
         ):
@@ -491,7 +499,15 @@ def _check_markdown_structure_file(path, text, errors) -> None:
     fence_char = ""
     fence_len = 0
     fence_line = 0
+    in_comment = False
     for number, raw in enumerate(text.splitlines(), start=1):
+        if in_comment:
+            if "-->" in raw:
+                in_comment = False
+            continue
+        if not fence_char and "<!--" in raw and "-->" not in raw.split("<!--", 1)[1]:
+            in_comment = True
+            continue
         fence = _FENCE_RE.match(raw)
         if not fence:
             continue

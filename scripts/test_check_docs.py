@@ -490,6 +490,27 @@ class MarkdownLinkTests(unittest.TestCase):
         )
         self.assertEqual(opener.methods, [])
 
+    def test_inline_examples_in_code_and_comments_are_ignored(self):
+        self.assertEqual(
+            self.errors_for(
+                "`[example](#placeholder)` and `[x](missing.md)`\n\n"
+                "```md\n[y](missing.md)\n```\n\n"
+                "<!-- [z](missing.md) -->\n"
+            ),
+            [],
+        )
+
+    def test_data_attributes_are_not_link_attributes(self):
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for('<img data-src="missing.png" src="assets/logo.png">'),
+            [],
+        )
+
+    def test_fence_inside_html_comment_is_ignored(self):
+        self.write("README.md", "<!--\n```text\n-->\n# Actual\n\n[x](#actual)\n")
+        self.assertEqual(self.documentation_errors(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
