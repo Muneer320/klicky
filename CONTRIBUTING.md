@@ -197,6 +197,8 @@ Use an existing Python 3 installation; the optional root `.venv/` is described i
 
 This command checks documentation only; it does not replace the APT or website checks above.
 
+The default run is offline and deterministic, so it can gate pull requests. It checks inline, reference-style and HTML links and images, verifies that fragments into Markdown files match a heading or explicit HTML anchor, and flags unclosed fenced code blocks. External URLs are not fetched by default: run `python3 scripts/check-docs.py --external` to check them, with bounded concurrency, timeouts and retries for transient failures. That external check also runs weekly and on demand through the non-blocking `Documentation links (external)` workflow, because third-party outages should not block unrelated pull requests. If a destination works for people but reliably rejects automated requests (for example, a maintainer-only settings page that returns 404 unauthenticated), add it to `EXTERNAL_LINK_ALLOWLIST` in `scripts/check-docs.py` with the reason, rather than weakening the check for every link.
+
 ## macOS menu checks
 
 Run `python3 -B scripts/test-macos-menu.py` on macOS to test the helper's subprocess client and native menu state. Run `cargo test` for playback, JSON status, and CLI regression coverage. These checks do not require installing a login service or granting keyboard access.

@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+import argparse
+import html as html_module
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import fnmatch
 import os
@@ -176,16 +183,45 @@ def check_em_dashes(errors: list[str]) -> None:
             errors.append(f"em dash: {path.relative_to(ROOT)}")
 
 
-def check_markdown_links(errors: list[str]) -> None:
+def _check_markdown_file_links(path, text, errors, external_links=None):
+    for destination in markdown_link_destinations(text):
+        _check_destination(path, destination, errors, external_links)
+    definitions, duplicates = reference_definitions(text)
+    for label, line in duplicates:
+        errors.append(
+            f"duplicate link reference: {_display_path(path)}:{line} [{label}]"
+        )
+    for destination, _line in definitions.values():
+        _check_destination(path, destination, errors, external_links)
+    for number, line in _visible_lines(text):
+        line = _without_inline_code(line)
+        if _REFERENCE_DEF_RE.match(line):
+            continue
+        for match in _REFERENCE_USE_RE.finditer(line):
+            label = match.group(2) or match.group(1)
+            if label.startswith("^"):
+                continue
+            if _normalise_label(label) not in definitions:
+                errors.append(
+                    f"undefined link reference: "
+                    f"{_display_path(path)}:{number} [{label}]"
+                )
+    for destination, _line in html_link_destinations(text):
+        _check_destination(path, destination, errors, external_links)
+
+
+def check_markdown_links(errors: list[str], external_links=None) -> None:
+    """Check inline, reference-style and HTML links in Markdown files.
+
+    Local destinations must exist, and fragments into Markdown files must
+    match a heading or explicit HTML anchor in the target. External URLs
+    are collected into ``external_links`` (URL to first source file) when
+    given, so the caller can check them separately; they are never fetched
+    here, which keeps the default run deterministic and offline.
+    """
     for path in repository_files("*.md"):
         text = path.read_text(encoding="utf-8")
-        for target in markdown_link_destinations(text):
-            if target.lower().startswith(("http://", "https://", "mailto:", "//", "#")):
-                continue
-            target = target.split("#", 1)[0].split("?", 1)[0]
-            target = target.replace(r"\(", "(").replace(r"\)", ")")
-            if target and not (path.parent / unquote(target)).resolve().exists():
-                errors.append(f"broken link: {path.relative_to(ROOT)} -> {target}")
+        _check_markdown_file_links(path, text, errors, external_links)
 
 
 def check_svg(errors: list[str]) -> None:
@@ -196,18 +232,402 @@ def check_svg(errors: list[str]) -> None:
             errors.append(f"invalid SVG: {path.relative_to(ROOT)}: {error}")
 
 
-def main() -> int:
-    errors: list[str] = []
-    check_em_dashes(errors)
-    check_markdown_links(errors)
-    check_svg(errors)
+# External URLs that cannot be checked automatically, mapped to the reason
+# they are exempt. Keep this list short: prefer fixing the link, and only
+# add an entry when the destination works for people but reliably rejects
+# automated requests. Each entry must say how it was verified instead.
+EXTERNAL_LINK_ALLOWLIST: dict[str, str] = {
+    # Repository settings pages return 404 to unauthenticated requests;
+    # they are maintainer-only links in docs/CONTRIBUTOR_AVATARS.md.
+    "https://github.com/Muneer320/klicky/settings/branches": "Maintainer-only settings page (404 unauthenticated).",
+    "https://github.com/Muneer320/klicky/settings/environments": "Maintainer-only settings page (404 unauthenticated).",
+    "https://github.com/Muneer320/klicky/settings/rules": "Maintainer-only settings page (404 unauthenticated).",
+    "https://github.com/Muneer320/klicky/settings/variables/actions": "Maintainer-only settings page (404 unauthenticated).",
+}
 
+_ANCHOR_CACHE: dict[tuple[str, int, int], set[str]] = {}
+_FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
+_REFERENCE_DEF_RE = re.compile(
+    r"^\s{0,3}(?:>\s*)?\[([^\]]+)\]:\s*"
+    r"(?:<([^>\s]+)>|(\S+))"
+    r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
+)
+_REFERENCE_USE_RE = re.compile(r"!?\[([^\]]+)\]\[([^\]]*)\]")
+_HTML_LINK_RE = re.compile(
+    r"<(?:a|img|source|link)\b[^>]*?\b(?:href|src)\s*=\s*"
+    r"(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+    re.IGNORECASE,
+)
+_HTML_SRCSET_RE = re.compile(
+    r"<(?:img|source)\b[^>]*?\bsrcset\s*=\s*" r"(?:\"([^\"]*)\"|'([^']*)')",
+    re.IGNORECASE,
+)
+_AUTOLINK_RE = re.compile(r"<((?:https?://|mailto:)[^>\s]+)>", re.IGNORECASE)
+_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
+
+
+def _display_path(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _visible_lines(text: str):
+    """Yield (line number, line) outside fenced code and HTML comments."""
+    fence_char = ""
+    fence_len = 0
+    in_comment = False
+    for number, raw in enumerate(text.splitlines(), start=1):
+        fence = _FENCE_RE.match(raw)
+        if fence_char:
+            marker, rest = fence.groups() if fence else ("", "")
+            if (
+                marker[:1] == fence_char
+                and len(marker) >= fence_len
+                and not rest.strip()
+            ):
+                fence_char = ""
+            continue
+        if fence and not (fence.group(1).startswith("`") and "`" in fence.group(2)):
+            fence_char = fence.group(1)[0]
+            fence_len = len(fence.group(1))
+            continue
+        line = raw
+        if in_comment:
+            if "-->" not in line:
+                continue
+            line = line.split("-->", 1)[1]
+            in_comment = False
+        while "<!--" in line:
+            before, _, after = line.partition("<!--")
+            if "-->" in after:
+                line = before + after.split("-->", 1)[1]
+            else:
+                line = before
+                in_comment = True
+                break
+        yield number, line
+
+
+def _without_inline_code(line: str) -> str:
+    return _INLINE_CODE_RE.sub("", line)
+
+
+def _normalise_label(label: str) -> str:
+    return " ".join(label.split()).casefold()
+
+
+def reference_definitions(text: str):
+    """Return ({label: (destination, line)}, [duplicate-label errors])."""
+    definitions: dict[str, tuple[str, int]] = {}
+    duplicates: list[tuple[str, int]] = []
+    for number, line in _visible_lines(text):
+        match = _REFERENCE_DEF_RE.match(_without_inline_code(line))
+        if not match:
+            continue
+        label = _normalise_label(match.group(1))
+        if label.startswith("^"):  # Footnote definition, not a link.
+            continue
+        destination = match.group(2) or match.group(3)
+        if label in definitions:
+            duplicates.append((match.group(1), number))
+        else:
+            definitions[label] = (destination, number)
+    return definitions, duplicates
+
+
+def html_link_destinations(text: str) -> list[tuple[str, int]]:
+    destinations: list[tuple[str, int]] = []
+    for number, line in _visible_lines(text):
+        line = _without_inline_code(line)
+        for match in _HTML_LINK_RE.finditer(line):
+            destinations.append(
+                (next(group for group in match.groups() if group is not None), number)
+            )
+        for match in _HTML_SRCSET_RE.finditer(line):
+            value = match.group(1) or match.group(2) or ""
+            if value.strip().lower().startswith("data:"):
+                continue
+            for candidate in value.split(","):
+                parts = candidate.split()
+                if parts:
+                    destinations.append((parts[0], number))
+        for match in _AUTOLINK_RE.finditer(line):
+            destinations.append((match.group(1), number))
+    return destinations
+
+
+def github_heading_slug(heading: str) -> str:
+    """Slugify a heading the way GitHub builds its anchor."""
+    text = re.sub(r"\s+#*\s*$", "", heading.strip())
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"!?\[([^\]]*)\]\[[^\]]*\]", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html_module.unescape(text).replace("`", "")
+    slug_chars = []
+    for char in text.strip().lower():
+        if char.isalnum() or char in "_-":
+            slug_chars.append(char)
+        elif char.isspace():
+            slug_chars.append("-")
+    return "".join(slug_chars)
+
+
+def document_anchors(path: Path) -> set[str]:
+    try:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return set()
+    if key in _ANCHOR_CACHE:
+        return _ANCHOR_CACHE[key]
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    previous = ""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    for _number, line in _visible_lines(text):
+        heading = None
+        atx = re.match(r"^\s{0,3}#{1,6}\s+(.*)$", line)
+        if atx:
+            heading = atx.group(1)
+        elif re.match(r"^\s{0,3}(=+|-+)\s*$", line) and previous.strip():
+            if not re.match(r"^\s*(?:[-*+]|\d+[.)])\s", previous):
+                heading = previous.strip()
+        if heading is not None:
+            slug = github_heading_slug(heading)
+            if slug:
+                seen = counts.get(slug, 0)
+                counts[slug] = seen + 1
+                anchors.add(slug if seen == 0 else f"{slug}-{seen}")
+        for match in re.finditer(
+            r"<[A-Za-z][^>]*\b(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)')",
+            line,
+            re.IGNORECASE,
+        ):
+            anchors.add(match.group(1) or match.group(2))
+        previous = line
+    _ANCHOR_CACHE[key] = anchors
+    return anchors
+
+
+def _check_destination(path, destination, errors, external_links=None):
+    destination = html_module.unescape(destination.strip())
+    destination = re.sub(r"\\([\\`*{}\[\]()#+\-.!_>~|])", r"\1", destination)
+    if not destination or destination == "#":
+        return
+    if destination.startswith("//"):
+        if external_links is not None:
+            external_links.setdefault("https:" + destination, path)
+        return
+    scheme = _SCHEME_RE.match(destination)
+    if scheme:
+        if destination.lower().startswith(("http://", "https://")):
+            if external_links is not None:
+                external_links.setdefault(destination, path)
+        return
+    target_part, _, fragment = destination.partition("#")
+    target_part = target_part.split("?", 1)[0]
+    target_part = urllib.parse.unquote(target_part)
+    fragment = urllib.parse.unquote(fragment)
+    if target_part:
+        if target_part.startswith("/"):
+            target = ROOT / target_part.lstrip("/")
+        else:
+            target = path.parent / target_part
+        target = Path(os.path.normpath(target))
+    else:
+        target = path
+    if not target.exists():
+        errors.append(
+            f"broken link: {_display_path(path)} -> {target_part or destination}"
+        )
+        return
+    if not fragment or target.suffix.lower() not in {".md", ".markdown"}:
+        return
+    if re.fullmatch(r"L\d+(?:-L\d+)?", fragment):
+        return
+    anchor = fragment.removeprefix("user-content-")
+    if anchor not in document_anchors(target):
+        errors.append(f"broken anchor: {_display_path(path)} -> {destination}")
+
+
+def _check_markdown_structure_file(path, text, errors) -> None:
+    """Flag an unclosed fenced code block, which swallows the rest."""
+    fence_char = ""
+    fence_len = 0
+    fence_line = 0
+    for number, raw in enumerate(text.splitlines(), start=1):
+        fence = _FENCE_RE.match(raw)
+        if not fence:
+            continue
+        marker, rest = fence.groups()
+        if fence_char:
+            if (
+                marker[:1] == fence_char
+                and len(marker) >= fence_len
+                and not rest.strip()
+            ):
+                fence_char = ""
+        elif not (marker.startswith("`") and "`" in rest):
+            fence_char = marker[0]
+            fence_len = len(marker)
+            fence_line = number
+    if fence_char:
+        errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence_line}")
+
+
+def check_external_url(url, timeout=10.0, retries=2, opener=None, sleep=None):
+    """Return None if the URL answers, else a short failure description.
+
+    HEAD is tried first, with a GET fallback for servers that reject it.
+    Only transient failures (network errors, 408/425/429 and 5xx) are
+    retried, with a bounded backoff that honours Retry-After.
+    """
+    if url in EXTERNAL_LINK_ALLOWLIST:
+        return None
+    if opener is None:
+        opener = urllib.request.build_opener()
+    if sleep is None:
+        sleep = time.sleep
+    request_url = url.split("#", 1)[0]
+    failure = "no response"
+    for attempt in range(retries + 1):
+        retry_after = None
+        transient = False
+        for method in ("HEAD", "GET"):
+            request = urllib.request.Request(
+                request_url,
+                method=method,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (compatible; KlickyDocsLinkCheck/1.0; "
+                        "+https://github.com/Muneer320/klicky)"
+                    ),
+                    "Accept": "*/*",
+                },
+            )
+            try:
+                with opener.open(request, timeout=timeout) as response:
+                    status = response.status
+            except urllib.error.HTTPError as error:
+                status = error.code
+                headers = error.headers or {}
+                retry_after = headers.get("Retry-After")
+            except (urllib.error.URLError, TimeoutError, OSError) as error:
+                failure = f"{type(error).__name__}: {error}"
+                transient = True
+                break
+            if status < 400:
+                return None
+            failure = f"HTTP {status}"
+            transient = status in {408, 425, 429} or status >= 500
+            if method == "HEAD" and status in {403, 405, 501}:
+                continue
+            break
+        if not transient or attempt >= retries:
+            return failure
+        delay = min(2**attempt, 8)
+        if retry_after and str(retry_after).isdigit():
+            delay = min(int(retry_after), 30)
+        sleep(delay)
+    return failure
+
+
+def check_external_links(external_links, timeout=10.0, retries=2, workers=8):
+    """Check each external URL once, with bounded concurrency."""
+    urls = sorted(external_links)
+    if not urls:
+        return []
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = pool.map(
+            lambda url: check_external_url(url, timeout=timeout, retries=retries),
+            urls,
+        )
+        failures = list(results)
+    return [
+        f"{_display_path(external_links[url])}: external link failed: "
+        f"{url} ({failure})"
+        for url, failure in zip(urls, failures)
+        if failure is not None
+    ]
+
+
+def check_markdown_structure(errors: list[str]) -> None:
+    for path in repository_files("*.md"):
+        text = path.read_text(encoding="utf-8")
+        _check_markdown_structure_file(path, text, errors)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Check documentation links and Markdown structure. The default "
+            "run is offline and deterministic; --external additionally "
+            "fetches external URLs and is meant for scheduled, "
+            "non-blocking runs."
+        )
+    )
+    parser.add_argument(
+        "--external",
+        action="store_true",
+        help="also check external http(s) links over the network",
+    )
+    parser.add_argument(
+        "--external-timeout",
+        type=float,
+        default=10.0,
+        help="per-request timeout in seconds for --external (default: 10)",
+    )
+    parser.add_argument(
+        "--external-retries",
+        type=int,
+        default=2,
+        help="retries for transient external failures (default: 2)",
+    )
+    parser.add_argument(
+        "--external-workers",
+        type=int,
+        default=8,
+        help="concurrent external checks (default: 8)",
+    )
+    args = parser.parse_args(argv)
+    if (
+        args.external_timeout <= 0
+        or args.external_retries < 0
+        or args.external_workers < 1
+    ):
+        parser.error("external timeout/workers must be positive, retries non-negative")
+    errors: list[str] = []
+    external_links: dict[str, Path] = {}
+    check_em_dashes(errors)
+    check_markdown_structure(errors)
+    check_markdown_links(errors, external_links)
+    check_svg(errors)
+    if args.external:
+        errors.extend(
+            check_external_links(
+                external_links,
+                timeout=args.external_timeout,
+                retries=args.external_retries,
+                workers=args.external_workers,
+            )
+        )
     if errors:
         for error in errors:
             print(error, file=sys.stderr)
         return 1
-
-    print("Documentation checks passed")
+    if args.external:
+        print(
+            "Documentation checks passed "
+            f"(including {len(external_links)} external links)."
+        )
+    else:
+        print("Documentation checks passed")
     return 0
 
 

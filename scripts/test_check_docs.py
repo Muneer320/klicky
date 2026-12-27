@@ -1,10 +1,11 @@
 import importlib.util
+import io
 import tempfile
+import urllib.error
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
 
 MODULE_PATH = Path(__file__).with_name("check-docs.py")
 spec = importlib.util.spec_from_file_location("check_docs", MODULE_PATH)
@@ -12,6 +13,36 @@ if spec is None or spec.loader is None:
     raise RuntimeError(f"Unable to load {MODULE_PATH}")
 check_docs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_docs)
+
+
+class _FakeResponse:
+    def __init__(self, status):
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class FakeOpener:
+    """Replays queued HTTP statuses or exceptions, recording methods."""
+
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.methods = []
+
+    def open(self, request, timeout=None):
+        self.methods.append(request.get_method())
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome >= 400:
+            raise urllib.error.HTTPError(
+                request.full_url, outcome, "error", {}, io.BytesIO(b"")
+            )
+        return _FakeResponse(outcome)
 
 
 class MarkdownLinkTests(unittest.TestCase):
@@ -27,6 +58,8 @@ class MarkdownLinkTests(unittest.TestCase):
     def write(self, name, text=""):
         path = check_docs.ROOT / name
         path.parent.mkdir(parents=True, exist_ok=True)
+        if not text and name.endswith(".md"):
+            text = "# Usage\n\n## Details\n"
         path.write_text(text, encoding="utf-8")
         return path
 
@@ -69,7 +102,8 @@ class MarkdownLinkTests(unittest.TestCase):
 
     def test_fragment_and_external_links_are_unchanged(self):
         errors = self.errors_for(
-            "[Section](#usage)\n[Site](https://example.com/missing.md)")
+            "# Usage\n\n[Section](#usage)\n[Site](https://example.com/missing.md)"
+        )
         self.assertEqual(errors, [])
 
     def test_protocol_relative_url_never_reaches_the_filesystem(self):
@@ -114,6 +148,7 @@ class MarkdownLinkTests(unittest.TestCase):
     def documentation_errors(self):
         errors = []
         check_docs.check_em_dashes(errors)
+        check_docs.check_markdown_structure(errors)
         check_docs.check_markdown_links(errors)
         check_docs.check_svg(errors)
         return errors
@@ -178,7 +213,9 @@ class MarkdownLinkTests(unittest.TestCase):
             '[Gone](gone.md "A \\"quoted\\" title")',
         ):
             self.assertEqual(
-                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+                self.errors_for(markdown),
+                ["broken link: README.md -> gone.md"],
+                markdown,
             )
 
     def test_unfinished_links_finish_quickly(self):
@@ -203,7 +240,9 @@ class MarkdownLinkTests(unittest.TestCase):
             self.errors_for('[Guide](guide.md "Example: [text](missing.md)")'), []
         )
         self.assertEqual(
-            self.errors_for('[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'),
+            self.errors_for(
+                '[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'
+            ),
             ["broken link: README.md -> gone.md"],
         )
 
@@ -215,19 +254,27 @@ class MarkdownLinkTests(unittest.TestCase):
             '[Guide](guide.md "unfinished\\\n\n[Gone](gone.md)\n")',
         ):
             self.assertEqual(
-                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+                self.errors_for(markdown),
+                ["broken link: README.md -> gone.md"],
+                markdown,
             )
         self.assertEqual(self.errors_for('[Guide](guide.md "two\nlines")'), [])
 
     def test_link_around_a_linked_image_label_is_checked(self):
         self.write("badge.svg")
         markdown = "[![badge](badge.svg)](guide.md)"
-        self.assertEqual(self.errors_for(markdown), ["broken link: README.md -> guide.md"])
+        self.assertEqual(
+            self.errors_for(markdown), ["broken link: README.md -> guide.md"]
+        )
         self.write("guide.md")
         self.assertEqual(self.errors_for(markdown), [])
 
     def test_nested_and_escaped_brackets_in_a_label_are_checked(self):
-        for label in ("a [nested] label", "an escaped \\] label", "a trailing backslash \\\\"):
+        for label in (
+            "a [nested] label",
+            "an escaped \\] label",
+            "a trailing backslash \\\\",
+        ):
             self.assertEqual(
                 self.errors_for(f"[{label}](gone.md)"),
                 ["broken link: README.md -> gone.md"],
@@ -245,6 +292,153 @@ class MarkdownLinkTests(unittest.TestCase):
                 ["broken link: README.md -> gone.md"],
                 before,
             )
+
+    def test_reference_style_links_are_checked(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for(
+                "[Guide][g] and [guide][]\n\n[g]: guide.md#usage\n[guide]: guide.md\n"
+            ),
+            [],
+        )
+        errors = self.errors_for("[Guide][g]\n\n[g]: missing.md\n")
+        self.assertEqual(errors, ["broken link: README.md -> missing.md"])
+
+    def test_undefined_and_duplicate_link_references_are_reported(self):
+        errors = self.errors_for("[Guide][nope]\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("undefined link reference: README.md:1 [nope]", errors[0])
+        self.write("guide.md")
+        errors = self.errors_for("[Guide][g]\n\n[g]: guide.md\n[G]: guide.md\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("duplicate link reference", errors[0])
+
+    def test_html_links_and_images_are_checked(self):
+        self.write("guide.md")
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                '<a href="guide.md#usage">Guide</a> '
+                '<img src="assets/logo.png" srcset="assets/logo.png 1x">'
+            ),
+            [],
+        )
+        errors = self.errors_for('<a href="missing.md">Gone</a> <img src="gone.png">')
+        self.assertEqual(
+            errors,
+            [
+                "broken link: README.md -> missing.md",
+                "broken link: README.md -> gone.png",
+            ],
+        )
+
+    def test_anchors_must_match_headings_or_explicit_ids(self):
+        self.write(
+            "guide.md",
+            "# Guide\n\n## Install & run!\n\n## Install & run!\n\n"
+            '<a id="custom"></a>\n',
+        )
+        self.assertEqual(
+            self.errors_for(
+                "[a](guide.md#install--run) [b](guide.md#install--run-1) "
+                "[c](guide.md#custom)"
+            ),
+            [],
+        )
+        errors = self.errors_for("[a](guide.md#nope) [b](#also-nope)")
+        self.assertEqual(
+            errors,
+            [
+                "broken anchor: README.md -> guide.md#nope",
+                "broken anchor: README.md -> #also-nope",
+            ],
+        )
+
+    def test_reference_and_html_links_in_code_are_ignored(self):
+        self.assertEqual(
+            self.errors_for(
+                '`[Guide][g]` `<a href="missing.md">x</a>`\n\n'
+                "```md\n[Guide][g]\n[g]: missing.md\n```\n"
+            ),
+            [],
+        )
+
+    def test_unclosed_fenced_code_block_is_reported(self):
+        self.write("README.md", "# Title\n\n```python\nprint(1)\n")
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, ["unclosed fenced code block: README.md:3"])
+
+    def test_external_links_are_collected_without_fetching(self):
+        self.write(
+            "README.md",
+            "[Site](https://example.com/docs) <https://example.org> "
+            '<a href="https://example.net">net</a>',
+        )
+        errors = []
+        external = {}
+        check_docs.check_markdown_links(errors, external)
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            sorted(external),
+            [
+                "https://example.com/docs",
+                "https://example.net",
+                "https://example.org",
+            ],
+        )
+
+    def test_external_url_head_success_and_get_fallback(self):
+        opener = FakeOpener([200])
+        self.assertIsNone(
+            check_docs.check_external_url("https://example.com", opener=opener)
+        )
+        self.assertEqual(opener.methods, ["HEAD"])
+        opener = FakeOpener([405, 200])
+        self.assertIsNone(
+            check_docs.check_external_url("https://example.com", opener=opener)
+        )
+        self.assertEqual(opener.methods, ["HEAD", "GET"])
+
+    def test_external_url_permanent_failure_is_not_retried(self):
+        opener = FakeOpener([404])
+        sleeps = []
+        failure = check_docs.check_external_url(
+            "https://example.com/gone", opener=opener, sleep=sleeps.append
+        )
+        self.assertEqual(failure, "HTTP 404")
+        self.assertEqual(opener.methods, ["HEAD"])
+        self.assertEqual(sleeps, [])
+
+    def test_external_url_transient_failures_are_retried(self):
+        opener = FakeOpener([500, 200])
+        sleeps = []
+        self.assertIsNone(
+            check_docs.check_external_url(
+                "https://example.com", opener=opener, sleep=sleeps.append
+            )
+        )
+        self.assertEqual(sleeps, [1])
+        opener = FakeOpener(
+            [urllib.error.URLError("down"), urllib.error.URLError("down"), 200]
+        )
+        sleeps = []
+        self.assertIsNone(
+            check_docs.check_external_url(
+                "https://example.com", opener=opener, sleep=sleeps.append
+            )
+        )
+        self.assertEqual(sleeps, [1, 2])
+
+    def test_external_url_allowlist_skips_the_request(self):
+        url = "https://example.com/blocked"
+        with patch.dict(
+            check_docs.EXTERNAL_LINK_ALLOWLIST,
+            {url: "Blocks automated requests; verified manually."},
+        ):
+            opener = FakeOpener([])
+            self.assertIsNone(check_docs.check_external_url(url, opener=opener))
+            self.assertEqual(opener.methods, [])
 
 
 if __name__ == "__main__":
