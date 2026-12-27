@@ -466,12 +466,39 @@ class MarkdownLinkTests(unittest.TestCase):
         self.write("docs/guide.md")
         self.assertEqual(self.errors_for("[Docs](docs/)\n"), [])
 
-    @staticmethod
-    def _resolver(mapping):
-        def resolve(host, port, *args, **kwargs):
-            return [(2, 1, 6, "", (ip, 0)) for ip in mapping[host]]
+    def test_untracked_files_are_ignored(self) -> None:
+        # Never git-added: tracked-only policy must ignore them.
+        (Path(self._directory.name) / "untracked.md").write_text(
+            "Bad \u2014 [x](missing.md)\n```\nunclosed\n",
+            encoding="utf-8",
+        )
+        (Path(self._directory.name) / "untracked.svg").write_text(
+            "<svg><", encoding="utf-8"
+        )
+        self.write("README.md", "Clean.\n")
+        errors: list[str] = []
+        check_docs.check_em_dashes(errors)
+        check_docs.check_markdown_links(errors)
+        check_docs.check_markdown_structure(errors)
+        check_docs.check_svg(errors)
+        self.assertEqual(errors, [])
+        names = {path.name for path in check_docs.repository_files("*.md")}
+        self.assertIn("README.md", names)
+        self.assertNotIn("untracked.md", names)
 
-        return resolve
+    def test_fence_after_multiline_comment_closes(self) -> None:
+        text = "<!-- start\nstill comment\n" "--> ```python\nprint(1)\n```\n"
+        self.write("README.md", text)
+        errors: list[str] = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+        unclosed = "<!-- start\nstill comment\n" "--> ```python\nprint(1)\n"
+        self.write("README.md", unclosed)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("README.md:3", errors[0])
+        self.assertIn("unclosed fenced code block", errors[0])
 
 
 if __name__ == "__main__":

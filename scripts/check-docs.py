@@ -157,6 +157,23 @@ def markdown_link_destinations(text: str):
 
 
 def repository_files(pattern: str):
+    # Tracked-only in a git work tree (git ls-files via
+    # tracked_repository_paths): untracked files are ignored,
+    # matching the tracked-only policy. Outside git, fall back
+    # to walking the tree so an unpacked archive still checks.
+    tracked = tracked_repository_paths()
+    if tracked is not None:
+        for name in sorted(tracked[0]):
+            parts = Path(name).parts
+            if any(part in SKIP_PARTS for part in parts):
+                continue
+            if parts and parts[0] == ".venv":
+                continue
+            path = ROOT / name
+            if fnmatch.fnmatch(Path(name).name, pattern):
+                if path.is_file():
+                    yield path
+        return
     for folder, directories, filenames in os.walk(ROOT):
         current = Path(folder)
         directories[:] = sorted(
@@ -549,14 +566,30 @@ def _check_markdown_structure_file(path, text, errors) -> None:
     fence_line = 0
     in_comment = False
     for number, raw in enumerate(text.splitlines(), start=1):
-        if in_comment:
-            if "-->" in raw:
-                in_comment = False
-            continue
-        if not fence_char and "<!--" in raw and "-->" not in raw.split("<!--", 1)[1]:
-            in_comment = True
-            continue
-        fence = _FENCE_RE.match(raw)
+        line = raw
+        if not fence_char:
+            # Strip comments keeping any suffix after --> , including
+            # after a multi-line comment closes, mirroring
+            # _visible_lines, so a fence there is still seen.
+            while True:
+                if in_comment:
+                    end = line.find("-->")
+                    if end == -1:
+                        line = ""
+                        break
+                    line = line[end + 3 :]
+                    in_comment = False
+                    continue
+                start = line.find("<!--")
+                if start == -1:
+                    break
+                end = line.find("-->", start + 4)
+                if end == -1:
+                    line = line[:start]
+                    in_comment = True
+                    break
+                line = line[:start] + line[end + 3 :]
+        fence = _FENCE_RE.match(line)
         if not fence:
             continue
         marker, rest = fence.groups()
