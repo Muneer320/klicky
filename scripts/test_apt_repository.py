@@ -349,6 +349,50 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertIn("Development work merged", development)
         self.assertIn("fedcba9", development)
 
+    def test_release_notes_come_from_the_release_tag(self):
+        # A published section edited after its tag must not describe the release.
+        tagged = "## 1.2.0 - 2026-02-01\n\n### Fixed\n\n- Tagged text that shipped.\n"
+        page = apt_repository.render_changelog(
+            ["1.2.0-1"],
+            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8"),
+            tagged_changelog=lambda version: tagged if version == "1.2.0" else None,
+        )
+        stable = page.split('id="unreleased"', 1)[0]
+
+        self.assertIn("Tagged text that shipped", stable)
+        self.assertNotIn("Second release addition", page)
+        self.assertNotIn("could not be read", stable)
+
+    def test_unreadable_tag_falls_back_and_says_so(self):
+        page = apt_repository.render_changelog(
+            ["1.2.0-1"],
+            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8"),
+            tagged_changelog=lambda version: None,
+        )
+        stable = page.split('id="unreleased"', 1)[0]
+
+        self.assertIn("Second release addition", stable)
+        self.assertIn("These notes come from the current", stable)
+        self.assertIn("v1.2.0", stable)
+
+    def test_tag_without_the_section_reports_no_entry(self):
+        # A readable tag whose changelog has no section for the release must not
+        # borrow the working copy's notes.
+        older = "## 1.1.0 - 2026-01-15\n\n### Changed\n\n- Older entry.\n"
+        page = apt_repository.render_changelog(
+            ["1.2.0-1"],
+            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8"),
+            tagged_changelog=lambda version: older,
+        )
+        stable = page.split('id="unreleased"', 1)[0]
+
+        self.assertIn("No changelog entry recorded", stable)
+        self.assertIn("at <code>v1.2.0</code> has no entry", stable)
+        self.assertNotIn("Second release addition", page)
+
+    def test_missing_release_tag_is_reported_as_missing(self):
+        self.assertIsNone(apt_repository.read_tagged_changelog("99.99.99"))
+
     def test_empty_version_list_is_rejected(self):
         with self.assertRaises(ValueError):
             apt_repository.render_changelog(

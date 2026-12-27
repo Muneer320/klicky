@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 from functools import cmp_to_key
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 from urllib.parse import urlsplit
 
 
@@ -322,12 +322,54 @@ def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[st
     return lines
 
 
+def read_tagged_changelog(version: str) -> str | None:
+    """Read CHANGELOG.md as it stood at the release tag for ``version``.
+
+    Returns None when the tag or its changelog cannot be read, so the caller can
+    fall back to the working copy and say so on the page.
+    """
+    root = Path(__file__).resolve().parent.parent
+    try:
+        # A missing tag is an expected outcome, so keep git's complaint out of the
+        # build log; the page reports the fallback instead.
+        return subprocess.check_output(
+            ["git", "-C", str(root), "show", f"v{version}:CHANGELOG.md"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def resolve_release_notes(
+    version: str,
+    working_copy: dict[str, ChangelogRelease],
+    tagged_changelog: Callable[[str], str | None] | None,
+) -> tuple[ChangelogRelease | None, str]:
+    """Return the notes for one published version and where they came from.
+
+    Released notes are read at the release tag, so the page cannot describe
+    something other than what shipped. The working copy is only a labelled
+    fallback for a tag that cannot be read at all.
+    """
+    if tagged_changelog is not None:
+        tagged_text = tagged_changelog(version)
+        if tagged_text is not None:
+            tagged = {
+                release.version: release
+                for release in parse_changelog(tagged_text).releases
+            }
+            return tagged.get(version), "tag"
+    return working_copy.get(version), "working-copy"
+
+
 def render_changelog_release(
     version: str,
     release: ChangelogRelease | None,
     *,
     open_by_default: bool = False,
     release_link: bool = True,
+    notes: str | None = None,
 ) -> str:
     """Render one stable version, which always exists in the published list."""
     anchor = html.escape(f"v{version}", quote=True)
@@ -342,9 +384,16 @@ def render_changelog_release(
         lines.append(
             '            <span class="release-date">No changelog entry recorded</span>')
         lines.append("          </summary>")
-        lines.append(
-            f'          <p class="release-note">Version {label} was published in the '
-            "stable archive, but <code>CHANGELOG.md</code> has no entry for it.</p>")
+        if notes == "tag":
+            lines.append(
+                f'          <p class="release-note">Version {label} was published in '
+                "the stable archive, but <code>CHANGELOG.md</code> at "
+                f"<code>v{label}</code> has no entry for it.</p>")
+        else:
+            lines.append(
+                f'          <p class="release-note">Version {label} was published in '
+                "the stable archive, but <code>CHANGELOG.md</code> has no entry for "
+                "it.</p>")
         lines.append("        </details>")
         return "\n".join(lines)
     if release.date is None:
@@ -360,6 +409,11 @@ def render_changelog_release(
             f'          <p class="release-links"><a href="{RELEASES_URL}/tag/v{label}" '
             'target="_blank" rel="noopener noreferrer">'
             f"Release v{label} on GitHub</a></p>")
+    if notes == "working-copy":
+        lines.append(
+            f'          <p class="release-source">These notes come from the current '
+            f"<code>CHANGELOG.md</code> because the <code>v{label}</code> tag could "
+            "not be read.</p>")
     lines.extend(render_changelog_sections(release, "          "))
     lines.append("        </details>")
     return "\n".join(lines)
@@ -431,6 +485,7 @@ def render_changelog(
     versions: list[str],
     changelog_text: str,
     source_commit: str | None = None,
+    tagged_changelog: Callable[[str], str | None] | None = None,
 ) -> str:
     """Render packaging/apt/changelog.html from the canonical CHANGELOG.md."""
     if not versions:
@@ -445,11 +500,11 @@ def render_changelog(
     template_path = Path(__file__).resolve().parent.parent / CHANGELOG_TEMPLATE
     template = template_path.read_text(encoding="utf-8")
 
-    blocks = [
-        render_changelog_release(
-            version, by_version.get(version), open_by_default=index == 0)
-        for index, version in enumerate(published)
-    ]
+    blocks = []
+    for index, version in enumerate(published):
+        release, notes = resolve_release_notes(version, by_version, tagged_changelog)
+        blocks.append(render_changelog_release(
+            version, release, open_by_default=index == 0, notes=notes))
     earlier = [
         release for release in changelog.releases if release.version not in published
     ]
@@ -713,7 +768,12 @@ def build_repository(
         changelog_text = (Path(__file__).resolve().parent.parent /
                           "CHANGELOG.md").read_text(encoding="utf-8")
         (publish / "changelog.html").write_text(
-            render_changelog(versions, changelog_text, source_commit=source_commit),
+            render_changelog(
+                versions,
+                changelog_text,
+                source_commit=source_commit,
+                tagged_changelog=read_tagged_changelog,
+            ),
             encoding="utf-8",
             newline="\n",
         )

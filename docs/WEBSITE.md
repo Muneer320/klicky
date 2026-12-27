@@ -42,8 +42,13 @@ and `EARLIER`.
   repeated version is skipped instead of published.
 - Released history is the published stable package list, newest first. Each
   `.deb` version is matched by its upstream version, so `0.9.0-1` matches the
-  `0.9.0` heading. A published version with no entry says so instead of reusing
-  another section's notes, and changelog sections older than the first published
+  `0.9.0` heading.
+- A published release's notes are read from `CHANGELOG.md` at that release's
+  `v<version>` tag, so editing a released section after the fact cannot change
+  what the page says shipped. When the tag cannot be read at all, the page falls
+  back to the working copy and says so on that release. When the tag is readable
+  but has no section for the version, the page reports that instead of borrowing
+  the working copy's notes. Changelog sections older than the first published
   package are kept under "Earlier history" rather than shown as stable releases.
 - The Unreleased section is labelled development-only and names the commit it
   was read at. `--source-commit` sets it and defaults to `git rev-parse HEAD`; a
@@ -56,8 +61,11 @@ and `EARLIER`.
 - Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
   the builder keeps it in the asset-versioning pass, and it is listed in
   `packaging/apt/sitemap.xml` and in both website checkers.
-- `CHANGELOG.md` is in the APT workflow's push path list, so editing release
-  notes republishes the page instead of leaving it stale.
+- `CHANGELOG.md` is in the APT workflow's push path list, and the workflow
+  republishes the site from the published package history when the source version
+  is ahead of the latest release. Without that path, a changelog or website edit
+  made between releases would leave the page stale, because the package build is
+  gated on the source version matching the latest tag.
 
 A qualified Edge view has no page yet. When #498/#499 qualify a revision, render
 it as a separate section from the exact Edge manifest revision, with its build

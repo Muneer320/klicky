@@ -1229,6 +1229,12 @@ audio {
 .release-note {
   color: var(--muted);
 }
+.release-source {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-block: 6px 0;
+}
 .release h3 {
   margin-top: 22px;
   font-size: 1.05rem;

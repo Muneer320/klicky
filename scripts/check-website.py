@@ -30,6 +30,7 @@ CHANGELOG = apt.render_changelog(
     VERSIONS,
     CHANGELOG_TEXT,
     source_commit=apt.detect_source_commit(),
+    tagged_changelog=apt.read_tagged_changelog,
 ).encode("utf-8")
 # Changelog sections with no published package stay in their own history section.
 EARLIER = [
