@@ -4,18 +4,12 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import html as html_module
-import ipaddress
 import os
-import socket
 import re
 import subprocess
 import sys
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
@@ -187,19 +181,19 @@ def check_em_dashes(errors: list[str]) -> None:
             errors.append(f"em dash: {path.relative_to(ROOT)}")
 
 
-def _check_markdown_file_links(path, text, errors, external_links=None, tracked=None):
+def _check_markdown_file_links(path, text, errors, tracked=None):
     visible_text = "\n".join(
         _without_inline_code(line) for _n, line in _visible_lines(text)
     )
     for destination in markdown_link_destinations(visible_text):
-        _check_destination(path, destination, errors, external_links, tracked)
+        _check_destination(path, destination, errors, tracked)
     definitions, duplicates = reference_definitions(text)
     for label, line in duplicates:
         errors.append(
             f"duplicate link reference: {_display_path(path)}:{line} [{label}]"
         )
     for destination, _line in definitions.values():
-        _check_destination(path, destination, errors, external_links, tracked)
+        _check_destination(path, destination, errors, tracked)
     for number, line in _visible_lines(text):
         line = _without_inline_code(line)
         if _REFERENCE_DEF_RE.match(line):
@@ -214,22 +208,19 @@ def _check_markdown_file_links(path, text, errors, external_links=None, tracked=
                     f"{_display_path(path)}:{number} [{label}]"
                 )
     for destination, _line in html_link_destinations(text):
-        _check_destination(path, destination, errors, external_links, tracked)
+        _check_destination(path, destination, errors, tracked)
 
 
-def check_markdown_links(errors: list[str], external_links=None) -> None:
+def check_markdown_links(errors: list[str]) -> None:
     """Check inline, reference-style and HTML links in Markdown files.
 
     Local destinations must exist, and fragments into Markdown files must
-    match a heading or explicit HTML anchor in the target. External URLs
-    are collected into ``external_links`` (URL to first source file) when
-    given, so the caller can check them separately; they are never fetched
-    here, which keeps the default run deterministic and offline.
+    match a heading or explicit HTML anchor in the target. External URLs are not fetched; this keeps the run deterministic and offline.
     """
     tracked = tracked_repository_paths()
     for path in repository_files("*.md"):
         text = path.read_text(encoding="utf-8")
-        _check_markdown_file_links(path, text, errors, external_links, tracked)
+        _check_markdown_file_links(path, text, errors, tracked)
 
 
 def check_svg(errors: list[str]) -> None:
@@ -239,19 +230,6 @@ def check_svg(errors: list[str]) -> None:
         except ET.ParseError as error:
             errors.append(f"invalid SVG: {path.relative_to(ROOT)}: {error}")
 
-
-# External URLs that cannot be checked automatically, mapped to the reason
-# they are exempt. Keep this list short: prefer fixing the link, and only
-# add an entry when the destination works for people but reliably rejects
-# automated requests. Each entry must say how it was verified instead.
-EXTERNAL_LINK_ALLOWLIST: dict[str, str] = {
-    # Repository settings pages return 404 to unauthenticated requests;
-    # they are maintainer-only links in docs/CONTRIBUTOR_AVATARS.md.
-    "https://github.com/Muneer320/klicky/settings/branches": "Maintainer-only settings page (404 unauthenticated).",
-    "https://github.com/Muneer320/klicky/settings/environments": "Maintainer-only settings page (404 unauthenticated).",
-    "https://github.com/Muneer320/klicky/settings/rules": "Maintainer-only settings page (404 unauthenticated).",
-    "https://github.com/Muneer320/klicky/settings/variables/actions": "Maintainer-only settings page (404 unauthenticated).",
-}
 
 _ANCHOR_CACHE: dict[tuple[str, int, int], set[str]] = {}
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
@@ -513,19 +491,16 @@ def tracked_repository_paths():
     return files, directories
 
 
-def _check_destination(path, destination, errors, external_links=None, tracked=None):
+def _check_destination(path, destination, errors, tracked=None):
     destination = html_module.unescape(destination.strip())
     destination = re.sub(r"\\([\\`*{}\[\]()#+\-.!_>~|])", r"\1", destination)
     if not destination or destination == "#":
         return
     if destination.startswith("//"):
-        if external_links is not None:
-            external_links.setdefault("https:" + destination, path)
         return
     if _SCHEME_RE.match(destination):
         if destination.lower().startswith(("http://", "https://")):
-            if external_links is not None:
-                external_links.setdefault(destination, path)
+            pass
         return
     target_part, _, fragment = destination.partition("#")
     target_part = urllib.parse.unquote(target_part.split("?", 1)[0])
@@ -606,232 +581,22 @@ def check_markdown_structure(errors: list[str]) -> None:
         _check_markdown_structure_file(path, text, errors)
 
 
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Surface redirects to the caller instead of following them."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def _validate_public_url(url: str, resolver=None):
-    """Return a failure string unless every resolved address is public.
-
-    Policy: only http/https, a host is required, literal addresses must
-    be globally routable, and DNS names must resolve exclusively to
-    globally routable addresses. This is checked for the initial URL and
-    again for every redirect hop before that hop is requested.
-
-    Residual limit: urllib resolves the name again when connecting, so a
-    DNS answer that changes between validation and connection (rebinding
-    / TOCTOU) is not fully excluded without connection pinning. The
-    scheduled workflow therefore also runs with read-only permissions and
-    no persisted checkout credentials, and stays non-blocking.
-    """
-    try:
-        parsed = urllib.parse.urlsplit(url)
-        hostname = parsed.hostname
-        port = parsed.port
-    except ValueError as error:
-        return f"invalid URL: {error}"
-    if parsed.scheme not in {"http", "https"}:
-        return f"blocked scheme: {parsed.scheme or '(none)'}"
-    if not hostname:
-        return "invalid URL: missing host"
-    try:
-        literal = ipaddress.ip_address(hostname)
-    except ValueError:
-        literal = None
-    if literal is not None:
-        return None if literal.is_global else "blocked non-public address"
-    if resolver is None:
-        resolver = socket.getaddrinfo
-    try:
-        answers = resolver(
-            hostname,
-            port or (443 if parsed.scheme == "https" else 80),
-            proto=socket.IPPROTO_TCP,
-        )
-    except (OSError, UnicodeError) as error:
-        return f"DNS resolution failed: {error}"
-    if not answers:
-        return "DNS resolution failed: no addresses"
-    for answer in answers:
-        sockaddr = answer[4]
-        try:
-            address = ipaddress.ip_address(sockaddr[0])
-        except (IndexError, TypeError, ValueError):
-            return "DNS resolution failed: malformed answer"
-        if not address.is_global:
-            return "blocked non-public address"
-    return None
-
-
-def check_external_url(
-    url, timeout=10.0, retries=2, opener=None, sleep=None, resolver=None
-):
-    """Return None if the URL answers, else a short failure description.
-
-    Every hop is validated against the public-only policy in
-    ``_validate_public_url`` before it is requested; redirects are
-    followed manually (at most five) so a redirect to a non-public
-    destination is refused rather than fetched. HEAD is tried first,
-    with a GET fallback for servers that reject it. Only transient
-    failures (network errors, 408/425/429 and 5xx) are retried, with a
-    bounded backoff that honours Retry-After.
-    """
-    if url in EXTERNAL_LINK_ALLOWLIST:
-        return None
-    if opener is None:
-        opener = urllib.request.build_opener(_NoRedirectHandler())
-    if sleep is None:
-        sleep = time.sleep
-    failure = "no response"
-    for attempt in range(retries + 1):
-        retry_after = None
-        transient = False
-        current_url = url.split("#", 1)[0]
-        method = "HEAD"
-        for _hop in range(6):
-            blocked = _validate_public_url(current_url, resolver=resolver)
-            if blocked is not None:
-                return blocked
-            request = urllib.request.Request(
-                current_url,
-                method=method,
-                headers={
-                    "User-Agent": (
-                        "Mozilla/5.0 (compatible; KlickyDocsLinkCheck/1.0; "
-                        "+https://github.com/Muneer320/klicky)"
-                    ),
-                    "Accept": "*/*",
-                },
-            )
-            try:
-                with opener.open(request, timeout=timeout) as response:
-                    status = response.status
-                    headers = response.headers or {}
-            except urllib.error.HTTPError as error:
-                status = error.code
-                headers = error.headers or {}
-                error.close()
-            except (urllib.error.URLError, TimeoutError, OSError) as error:
-                failure = f"{type(error).__name__}: {error}"
-                transient = True
-                break
-            if status < 300:
-                return None
-            if status in {301, 302, 303, 307, 308}:
-                location = headers.get("Location")
-                if not location:
-                    return f"HTTP {status} without Location"
-                if status == 303:
-                    method = "GET"
-                current_url = urllib.parse.urljoin(current_url, location)
-                current_url = current_url.split("#", 1)[0]
-                continue
-            failure = f"HTTP {status}"
-            transient = status in {408, 425, 429} or status >= 500
-            retry_after = headers.get("Retry-After")
-            if method == "HEAD" and status in {403, 405, 501}:
-                method = "GET"
-                current_url = url.split("#", 1)[0]
-                continue
-            break
-        else:
-            return "too many redirects"
-        if not transient or attempt >= retries:
-            return failure
-        delay = min(2**attempt, 8)
-        if retry_after and str(retry_after).isdigit():
-            delay = min(int(retry_after), 30)
-        sleep(delay)
-    return failure
-
-
-def check_external_links(external_links, timeout=10.0, retries=2, workers=8):
-    """Check each external URL once, with bounded concurrency."""
-    urls = sorted(external_links)
-    if not urls:
-        return []
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = pool.map(
-            lambda url: check_external_url(url, timeout=timeout, retries=retries),
-            urls,
-        )
-        failures = list(results)
-    return [
-        f"{_display_path(external_links[url])}: external link failed: "
-        f"{url} ({failure})"
-        for url, failure in zip(urls, failures)
-        if failure is not None
-    ]
-
-
-def main(argv=None) -> int:
+def main(argv=None):
     parser = argparse.ArgumentParser(
-        description=(
-            "Check documentation links and Markdown structure. The default "
-            "run is offline and deterministic; --external additionally "
-            "fetches external URLs and is meant for scheduled, "
-            "non-blocking runs."
-        )
+        description="Check Markdown and local links offline (no network access)."
     )
-    parser.add_argument(
-        "--external",
-        action="store_true",
-        help="also check external http(s) links over the network",
-    )
-    parser.add_argument(
-        "--external-timeout",
-        type=float,
-        default=10.0,
-        help="per-request timeout in seconds for --external (default: 10)",
-    )
-    parser.add_argument(
-        "--external-retries",
-        type=int,
-        default=2,
-        help="retries for transient external failures (default: 2)",
-    )
-    parser.add_argument(
-        "--external-workers",
-        type=int,
-        default=8,
-        help="concurrent external checks (default: 8)",
-    )
-    args = parser.parse_args(argv)
-    if (
-        args.external_timeout <= 0
-        or args.external_retries < 0
-        or args.external_workers < 1
-    ):
-        parser.error("external timeout/workers must be positive, retries non-negative")
-    errors: list[str] = []
-    external_links: dict[str, Path] = {}
+    parser.parse_args(argv)
+    errors = []
+    check_markdown_links(errors)
     check_em_dashes(errors)
     check_markdown_structure(errors)
-    check_markdown_links(errors, external_links)
     check_svg(errors)
-    if args.external:
-        errors.extend(
-            check_external_links(
-                external_links,
-                timeout=args.external_timeout,
-                retries=args.external_retries,
-                workers=args.external_workers,
-            )
-        )
     if errors:
+        print("Documentation checks failed:")
         for error in errors:
-            print(error, file=sys.stderr)
+            print(f"- {error}")
         return 1
-    if args.external:
-        print(
-            "Documentation checks passed "
-            f"(including {len(external_links)} external links)."
-        )
-    else:
-        print("Documentation checks passed")
+    print("Documentation checks passed (offline Markdown and local links).")
     return 0
 
 

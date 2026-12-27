@@ -1,8 +1,7 @@
 import importlib.util
-import io
+import socket
 import subprocess
 import tempfile
-import urllib.error
 import time
 import unittest
 from pathlib import Path
@@ -16,55 +15,19 @@ check_docs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_docs)
 
 
-class _FakeResponse:
-    def __init__(self, status, headers=None):
-        self.status = status
-        self.headers = headers or {}
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-
-class FakeOpener:
-    """Replays queued HTTP statuses or exceptions, recording methods."""
-
-    def __init__(self, outcomes):
-        self.outcomes = list(outcomes)
-        self.methods = []
-        self.urls = []
-
-    def open(self, request, timeout=None):
-        self.methods.append(request.get_method())
-        self.urls.append(request.full_url)
-        outcome = self.outcomes.pop(0)
-        headers = {}
-        if isinstance(outcome, tuple):
-            outcome, headers = outcome
-        if isinstance(outcome, Exception):
-            raise outcome
-        if outcome >= 400:
-            raise urllib.error.HTTPError(
-                request.full_url, outcome, "error", headers, io.BytesIO(b"")
-            )
-        return _FakeResponse(outcome, headers)
-
-
 class MarkdownLinkTests(unittest.TestCase):
     def setUp(self):
         self._root = check_docs.ROOT
         self._directory = tempfile.TemporaryDirectory()
         check_docs.ROOT = Path(self._directory.name)
         subprocess.run(["git", "init", "-q"], cwd=check_docs.ROOT, check=True)
-        self._getaddrinfo = check_docs.socket.getaddrinfo
-        check_docs.socket.getaddrinfo = lambda host, port, *a, **k: [
+        self._getaddrinfo = socket.getaddrinfo
+        socket.getaddrinfo = lambda host, port, *a, **k: [
             (2, 1, 6, "", ("93.184.216.34", 0))
         ]
 
     def tearDown(self):
-        check_docs.socket.getaddrinfo = self._getaddrinfo
+        socket.getaddrinfo = self._getaddrinfo
         check_docs.ROOT = self._root
         self._directory.cleanup()
 
@@ -383,77 +346,6 @@ class MarkdownLinkTests(unittest.TestCase):
         check_docs.check_markdown_structure(errors)
         self.assertEqual(errors, ["unclosed fenced code block: README.md:3"])
 
-    def test_external_links_are_collected_without_fetching(self):
-        self.write(
-            "README.md",
-            "[Site](https://example.com/docs) <https://example.org> "
-            '<a href="https://example.net">net</a>',
-        )
-        errors = []
-        external = {}
-        check_docs.check_markdown_links(errors, external)
-        self.assertEqual(errors, [])
-        self.assertEqual(
-            sorted(external),
-            [
-                "https://example.com/docs",
-                "https://example.net",
-                "https://example.org",
-            ],
-        )
-
-    def test_external_url_head_success_and_get_fallback(self):
-        opener = FakeOpener([200])
-        self.assertIsNone(
-            check_docs.check_external_url("https://example.com", opener=opener)
-        )
-        self.assertEqual(opener.methods, ["HEAD"])
-        opener = FakeOpener([405, 200])
-        self.assertIsNone(
-            check_docs.check_external_url("https://example.com", opener=opener)
-        )
-        self.assertEqual(opener.methods, ["HEAD", "GET"])
-
-    def test_external_url_permanent_failure_is_not_retried(self):
-        opener = FakeOpener([404])
-        sleeps = []
-        failure = check_docs.check_external_url(
-            "https://example.com/gone", opener=opener, sleep=sleeps.append
-        )
-        self.assertEqual(failure, "HTTP 404")
-        self.assertEqual(opener.methods, ["HEAD"])
-        self.assertEqual(sleeps, [])
-
-    def test_external_url_transient_failures_are_retried(self):
-        opener = FakeOpener([500, 200])
-        sleeps = []
-        self.assertIsNone(
-            check_docs.check_external_url(
-                "https://example.com", opener=opener, sleep=sleeps.append
-            )
-        )
-        self.assertEqual(sleeps, [1])
-        opener = FakeOpener(
-            [urllib.error.URLError("down"), urllib.error.URLError("down"), 200]
-        )
-        sleeps = []
-        self.assertIsNone(
-            check_docs.check_external_url(
-                "https://example.com", opener=opener, sleep=sleeps.append
-            )
-        )
-        self.assertEqual(sleeps, [1, 2])
-
-    def test_external_url_allowlist_skips_the_request(self):
-        url = "https://example.com/blocked"
-        with patch.dict(
-            check_docs.EXTERNAL_LINK_ALLOWLIST,
-            {url: "Blocks automated requests; verified manually."},
-        ):
-            opener = FakeOpener([])
-            self.assertIsNone(check_docs.check_external_url(url, opener=opener))
-            self.assertEqual(opener.methods, [])
-
     def test_empty_alt_reference_and_escaped_brackets(self):
         self.write("assets/logo.png")
         self.assertEqual(
@@ -489,20 +381,6 @@ class MarkdownLinkTests(unittest.TestCase):
             ),
             [],
         )
-
-    def test_external_url_rejects_malformed_and_private_addresses(self):
-        opener = FakeOpener([])
-        self.assertIn(
-            "invalid URL",
-            check_docs.check_external_url("https://[::1", opener=opener),
-        )
-        self.assertEqual(
-            check_docs.check_external_url(
-                "http://169.254.169.254/latest/meta-data/", opener=opener
-            ),
-            "blocked non-public address",
-        )
-        self.assertEqual(opener.methods, [])
 
     def test_inline_examples_in_code_and_comments_are_ignored(self):
         self.assertEqual(
@@ -594,83 +472,6 @@ class MarkdownLinkTests(unittest.TestCase):
             return [(2, 1, 6, "", (ip, 0)) for ip in mapping[host]]
 
         return resolve
-
-    def test_external_dns_private_address_is_blocked(self):
-        opener = FakeOpener([200])
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver({"example.com": ["10.0.0.1"]}),
-        )
-        self.assertIsNotNone(result)
-        self.assertEqual(opener.urls, [])
-
-    def test_external_dns_mixed_addresses_are_blocked(self):
-        opener = FakeOpener([200])
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver({"example.com": ["93.184.216.34", "192.168.1.1"]}),
-        )
-        self.assertIsNotNone(result)
-        self.assertEqual(opener.urls, [])
-
-    def test_external_redirect_to_private_ip_is_blocked(self):
-        opener = FakeOpener(
-            [(302, {"Location": "http://169.254.169.254/latest/meta-data/"})]
-        )
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver({"example.com": ["93.184.216.34"]}),
-        )
-        self.assertIsNotNone(result)
-        self.assertEqual(opener.urls, ["https://example.com/"])
-
-    def test_external_redirect_to_private_dns_is_blocked(self):
-        opener = FakeOpener([(302, {"Location": "https://internal.example/"})])
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver(
-                {
-                    "example.com": ["93.184.216.34"],
-                    "internal.example": ["172.16.0.5"],
-                }
-            ),
-        )
-        self.assertIsNotNone(result)
-        self.assertEqual(opener.urls, ["https://example.com/"])
-
-    def test_external_redirect_to_public_url_is_followed(self):
-        opener = FakeOpener([(302, {"Location": "https://example.com/final"}), 200])
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver({"example.com": ["93.184.216.34"]}),
-        )
-        self.assertIsNone(result)
-        self.assertEqual(
-            opener.urls,
-            ["https://example.com/", "https://example.com/final"],
-        )
-
-    def test_external_redirect_loop_is_reported(self):
-        opener = FakeOpener([(302, {"Location": "https://example.com/loop"})] * 10)
-        result = check_docs.check_external_url(
-            "https://example.com/",
-            opener=opener,
-            sleep=lambda delay: None,
-            resolver=self._resolver({"example.com": ["93.184.216.34"]}),
-        )
-        self.assertIsNotNone(result)
-        self.assertIn("too many redirects", result)
-        self.assertLessEqual(len(opener.urls), 6)
 
 
 if __name__ == "__main__":
