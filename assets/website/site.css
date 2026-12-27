@@ -1199,6 +1199,64 @@ audio {
   font-size: 0.85rem;
   font-weight: 800;
 }
+/* Generated changelog page: stable releases, their notes and the separate
+   development section share the field guide's layout. */
+.release {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.release summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.release-version {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.release-date {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.release-links {
+  font-size: 0.85rem;
+  font-weight: 800;
+  margin-block: 12px 0;
+}
+.release-note {
+  color: var(--muted);
+}
+.release h3 {
+  margin-top: 22px;
+  font-size: 1.05rem;
+}
+.release ul {
+  margin: 8px 0 0;
+}
+.dev-note {
+  border-left: 4px solid var(--lilac);
+  border-radius: 0 12px 12px 0;
+  background: rgba(192, 132, 252, 0.14);
+  padding: 14px 18px;
+  margin-block: 20px;
+}
+.dev-note p {
+  color: var(--ink);
+  font-size: 0.94rem;
+  margin: 0;
+}
+.commit {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+@media (prefers-color-scheme: dark) {
+  .dev-note {
+    background: #392643;
+  }
+}
 @media (min-width: 900px) {
   .story-art {
     animation: greeting 1.8s ease-in-out 2;

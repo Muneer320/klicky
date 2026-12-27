@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -6,6 +7,8 @@ from pathlib import Path
 
 
 MODULE_PATH = Path(__file__).with_name("build-apt-repository.py")
+CHANGELOG_FIXTURES = Path(__file__).with_name("fixtures") / "changelog"
+REPOSITORY_ROOT = MODULE_PATH.parent.parent
 spec = importlib.util.spec_from_file_location("apt_repository", MODULE_PATH)
 if spec is None or spec.loader is None:
     raise RuntimeError(f"Unable to load {MODULE_PATH}")
@@ -124,7 +127,7 @@ class AptRepositoryTests(unittest.TestCase):
                     "klicky.sources", "klicky-archive-keyring.gpg",
                     "klicky-archive-keyring.asc", "dists/stable/InRelease",
                     "./", "install.sh", "install.ps1", "privacy.html",
-                    "assets/demo/klicky-demo.mp4",
+                    "assets/demo/klicky-demo.mp4", "changelog.html",
                 })
         for pack in (MODULE_PATH.parent.parent / "sounds").iterdir():
             if pack.is_dir():
@@ -142,6 +145,188 @@ class AptRepositoryTests(unittest.TestCase):
         )
         self.assertNotIn('<img src=x onerror="bad">', page)
         self.assertIn("&lt;img", page)
+
+
+class ChangelogPageTests(unittest.TestCase):
+    """The changelog page is rendered from CHANGELOG.md, never hand written."""
+
+    def render(self, fixture, versions=("1.2.0-1", "1.1.0-1", "1.0.0-1"), **kwargs):
+        text = (CHANGELOG_FIXTURES / fixture).read_text(encoding="utf-8")
+        return apt_repository.render_changelog(list(versions), text, **kwargs)
+
+    def test_parser_reads_every_release_and_its_sections(self):
+        text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+            encoding="utf-8")
+        changelog = apt_repository.parse_changelog(text)
+
+        self.assertEqual(
+            [release.version for release in changelog.releases],
+            ["1.2.0", "1.1.0", "1.0.0"],
+        )
+        self.assertEqual(
+            [release.date for release in changelog.releases],
+            ["2026-02-01", "2026-01-15", "2026-01-01"],
+        )
+        self.assertEqual(
+            [section.name for section in changelog.releases[0].sections],
+            ["Added", "Fixed"],
+        )
+        self.assertEqual(
+            len(changelog.releases[0].sections[0].entries), 2)
+        self.assertEqual(changelog.skipped, ())
+
+    def test_unreleased_stays_out_of_the_release_list(self):
+        changelog = apt_repository.parse_changelog(
+            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8"))
+
+        self.assertEqual(changelog.unreleased.version, "")
+        self.assertEqual(
+            [section.name for section in changelog.unreleased.sections], ["Added"])
+        self.assertNotIn("", [release.version for release in changelog.releases])
+
+    def test_missing_date_is_shown_as_missing(self):
+        page = self.render("missing-date.md", versions=("2.0.0-1",))
+
+        self.assertIn("Date not recorded", page)
+        self.assertNotIn("<time", page)
+        self.assertIn('id="v2.0.0"', page)
+
+    def test_malformed_headings_are_skipped(self):
+        text = (CHANGELOG_FIXTURES / "malformed-heading.md").read_text(
+            encoding="utf-8")
+        changelog = apt_repository.parse_changelog(text)
+
+        self.assertEqual(
+            [release.version for release in changelog.releases], ["3.0.2"])
+        self.assertEqual(
+            changelog.skipped,
+            ("v3.0.0 - 2026-03-01", "3.0.1 - 2026-02-30", "Release notes"),
+        )
+        page = self.render("malformed-heading.md", versions=("3.0.2-1",))
+        self.assertNotIn("prefixed version", page)
+        self.assertNotIn("impossible date", page)
+        self.assertNotIn("prose heading", page)
+        self.assertIn("still a release", page)
+
+    def test_changelog_values_are_escaped(self):
+        page = self.render("special-characters.md", versions=("4.0.0-1",))
+
+        self.assertNotIn("<script>", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertIn("&quot;quotes&quot;", page)
+        self.assertIn("&amp;", page)
+        self.assertIn("<code>klicky switch &lt;pack&gt;</code>", page)
+        self.assertIn(
+            'href="https://github.com/example/repo/pull/4?tab=files&amp;diff=split"',
+            page,
+        )
+
+    def test_unsafe_destinations_are_rendered_as_text(self):
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"],
+            "## 1.0.0 - 2026-01-01\n\n### Fixed\n\n"
+            "- [danger](javascript:alert(1)) and [other](//example.com/x).\n",
+        )
+
+        self.assertNotIn("javascript:", page)
+        self.assertNotIn('href="//example.com/x"', page)
+        self.assertIn("danger", page)
+
+    def test_repository_relative_links_point_at_github(self):
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"],
+            "## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+            "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n",
+        )
+
+        self.assertIn(
+            "https://github.com/Muneer320/klicky/blob/master/.agents/skills/"
+            "verify-klicky/SKILL.md",
+            page,
+        )
+
+    def test_only_published_versions_are_releases(self):
+        page = apt_repository.render_changelog(
+            ["1.2.0-1", "1.0.0-1"],
+            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+                encoding="utf-8"),
+        )
+        releases, earlier = page.split('id="earlier"', 1)
+
+        self.assertIn('id="v1.2.0"', releases)
+        self.assertIn('id="v1.0.0"', releases)
+        self.assertNotIn('id="v1.1.0"', releases)
+        self.assertIn('id="v1.1.0"', earlier)
+        self.assertEqual(page.count('class="release"'), 3)
+        self.assertIn("releases/tag/v1.2.0", releases)
+        self.assertNotIn("releases/tag/v1.1.0", page)
+
+    def test_published_version_without_an_entry_is_reported(self):
+        page = self.render("multiple-releases.md", versions=("1.3.0-1", "1.2.0-1"))
+
+        self.assertIn("No changelog entry recorded", page)
+        self.assertIn("has no entry for it", page)
+        self.assertIn('id="v1.3.0"', page)
+
+    def test_development_section_is_separate_and_commit_labelled(self):
+        commit = "0123456789abcdef0123456789abcdef01234567"
+        page = self.render("multiple-releases.md", source_commit=commit)
+        development = page.split('id="unreleased"', 1)[1].split("</section>", 1)[0]
+
+        self.assertIn("Development only", development)
+        self.assertIn(f"commit/0123456789abcdef", development)
+        self.assertIn("not a release promise", development)
+        self.assertIn("Development entry for the next release", development)
+        self.assertNotIn("Second release addition", development)
+
+    def test_missing_source_commit_is_stated_not_invented(self):
+        page = self.render("multiple-releases.md", source_commit=None)
+
+        self.assertIn("not recorded for this build", page)
+        self.assertNotIn("commit/", page.split('id="unreleased"', 1)[1])
+
+    def test_links_are_relative_so_both_base_paths_work(self):
+        page = self.render("multiple-releases.md")
+
+        hrefs = re.findall(r'(?:href|src)="([^"]+)"', page)
+        self.assertIn("assets/site.css", hrefs)
+        self.assertIn("assets/branding/klicky.svg", hrefs)
+        self.assertIn("guide.html", hrefs)
+        for href in hrefs:
+            if href.startswith(("https://", "#")):
+                continue
+            self.assertFalse(href.startswith("/"), href)
+            self.assertFalse(href.startswith("//"), href)
+
+    def test_page_has_no_template_markers_and_unique_anchors(self):
+        page = self.render("multiple-releases.md")
+
+        self.assertNotIn("{{", page)
+        ids = re.findall(r'id="([^"]+)"', page)
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_empty_version_list_is_rejected(self):
+        with self.assertRaises(ValueError):
+            apt_repository.render_changelog(
+                [], (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+                    encoding="utf-8"))
+
+    def test_repository_changelog_renders_the_published_history(self):
+        versions = ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1",
+                    "0.7.0-1", "0.8.0-1", "0.9.0-1"]
+        text = (REPOSITORY_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        page = apt_repository.render_changelog(versions, text)
+        changelog = apt_repository.parse_changelog(text)
+        published = {apt_repository.upstream_version(version) for version in versions}
+        earlier = [release for release in changelog.releases
+                   if release.version not in published]
+
+        self.assertNotIn("{{", page)
+        for version in versions:
+            self.assertIn(f'id="v{version.split("-")[0]}"', page)
+        self.assertEqual(page.count('class="release"'),
+                         len(versions) + len(earlier))
+        self.assertIn('id="unreleased"', page)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519)).
+
 - Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
 
 - Document macOS Shortcuts actions for Pause and Resume, including executable paths, optional keyboard shortcuts, playback verification and removal ([#382](https://github.com/Muneer320/klicky/issues/382)).

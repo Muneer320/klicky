@@ -9,6 +9,7 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 | [Landing template](../packaging/apt/index.html) | Mascot-led introduction, sound room, OS setup and archive links |
 | [Field guide](../packaging/apt/guide.html) | On-site installation, CLI/configuration, architecture and troubleshooting |
 | [Privacy policy](../packaging/apt/privacy.html) | Input handling, local data, diagnostics and hosting |
+| [Changelog template](../packaging/apt/changelog.html) | Template for the generated release history page; the builder fills it from CHANGELOG.md |
 | [Styles](../assets/website/site.css) | Shared responsive light/dark design and reduced-motion behavior |
 | [Small enhancement script](../assets/website/site.js) | Install tabs (including links such as `#windows-scoop`), copy buttons and one-preview-at-a-time audio |
 | [Website media](../assets/website) | Optimized illustrations, sound previews and locally hosted Nunito font/license |
@@ -22,11 +23,44 @@ Each Share link points to its own preview. A plain click starts native sharing w
 
 Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and `FINGERPRINT`. The builder escapes dynamic metadata. Preserve relative links to `klicky.sources`, both signing-key formats and `dists/stable/InRelease`; the site must work at `/` and `/klicky/`.
 
-`copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
+`copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The changelog page is rendered separately from its template and then joins the same asset-versioning pass. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
 
 The shared social poster keeps the complete illustration, wordmark and tagline visible, with side padding to fit the 2:1 card format. Use the same artwork for the README and repository social preview; update the image descriptions when the composition changes.
 
 The homepage contributor portraits use GitHub profile URLs, with lazy loading and no local image copies. Keep their profile links and accessible names paired; written credits and contribution summaries live in [CONTRIBUTORS.md](../CONTRIBUTORS.md). The portraits stay in one row. When they overflow, a slow strip moves behind soft edge fades. Hover pauses movement; keyboard focus and reduced-motion preferences use manual scrolling. Without JavaScript the row remains manually scrollable.
+
+## Changelog page
+
+`packaging/apt/changelog.html` is a template, not a page. `build_repository`
+renders `changelog.html` from the canonical [CHANGELOG.md](../CHANGELOG.md) on
+every build, so the website and the release notes cannot drift. The template
+markers are `LATEST_VERSION`, `RELEASE_COUNT`, `TOC`, `RELEASES`, `UNRELEASED`
+and `EARLIER`.
+
+- Only `## <version> - <date>` headings are releases. `## Unreleased` renders in
+  its own development section, and any other heading, an impossible date or a
+  repeated version is skipped instead of published.
+- Released history is the published stable package list, newest first. Each
+  `.deb` version is matched by its upstream version, so `0.9.0-1` matches the
+  `0.9.0` heading. A published version with no entry says so instead of reusing
+  another section's notes, and changelog sections older than the first published
+  package are kept under "Earlier history" rather than shown as stable releases.
+- The Unreleased section is labelled development-only and names the commit it
+  was read at. `--source-commit` sets it and defaults to `git rev-parse HEAD`; a
+  build without that value says the commit is not recorded. The section never
+  carries a version number or a release link.
+- Values are escaped, and only http(s), in-page and repository-relative links are
+  rendered; repository-relative links resolve to their GitHub path. The page
+  needs no JavaScript: releases are native `<details>` disclosures with a direct
+  anchor per version, and the newest stable release starts open.
+- Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
+  the builder keeps it in the asset-versioning pass, and it is listed in
+  `packaging/apt/sitemap.xml` and in both website checkers.
+
+A qualified Edge view has no page yet. When #498/#499 qualify a revision, render
+it as a separate section from the exact Edge manifest revision, with its build
+date, commit and limits, and keep its entries out of the stable history. Stable
+history must not wait on it.
 
 ## Artwork
 
@@ -74,7 +108,7 @@ python -m playwright install chromium
 python -B scripts/check-website.py
 ```
 
-The checker exercises landing/guide at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
+The checker exercises landing, field guide and changelog at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
 
 To rebuild sound examples:
 

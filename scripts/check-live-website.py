@@ -24,7 +24,7 @@ def fetch(url):
 
 def check():
     checked = set()
-    for page in ("", "guide.html", "privacy.html"):
+    for page in ("", "guide.html", "changelog.html", "privacy.html"):
         data, mime = fetch(urljoin(BASE, page))
         if mime != "text/html":
             raise RuntimeError(f"{page}: unexpected MIME {mime}")

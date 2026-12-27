@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import gzip
 import hashlib
 import html
@@ -12,11 +13,31 @@ import subprocess
 import tempfile
 from functools import cmp_to_key
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 
 FINGERPRINT = re.compile(r"[0-9A-Fa-f]{40}")
 PRESERVED_OUTPUTS = {".git", "CNAME"}
+# Pages copied verbatim from packaging/apt.
+STATIC_PAGES = ("404.html", "guide.html", "privacy.html", "sitemap.xml", "robots.txt")
+# Pages whose relative asset URLs are rewritten after rendering.
+SITE_PAGES = ("index.html", "changelog.html", "guide.html", "privacy.html", "404.html")
+# The changelog page is rendered from CHANGELOG.md so the page cannot drift from
+# the file. Only versions in the published stable list are presented as releases;
+# development entries stay in their own section and no version is invented.
+CHANGELOG_TEMPLATE = "packaging/apt/changelog.html"
+CHANGELOG_RELEASE = re.compile(
+    r"(?P<version>\d+\.\d+\.\d+)(?:\s+-\s+(?P<date>\d{4}-\d{2}-\d{2}))?"
+)
+CHANGELOG_LINK = re.compile(
+    r"\[(?P<label>[^\]\n]+)\]\((?P<url>(?:[^()\s]|\([^()\s]*\))+)\)"
+)
+CHANGELOG_CODE = re.compile(r"`(?P<code>[^`\n]+)`")
+CHANGELOG_SCHEMES = {"http", "https"}
+REPOSITORY_URL = "https://github.com/Muneer320/klicky"
+RELEASES_URL = f"{REPOSITORY_URL}/releases"
+COMMIT_URL = f"{REPOSITORY_URL}/commit"
 
 
 def validate_fingerprint(value: str) -> str:
@@ -133,6 +154,328 @@ def render_index(public_url: str, versions: list[str], fingerprint: str) -> str:
     return template
 
 
+class ChangelogSection(NamedTuple):
+    name: str
+    entries: tuple[str, ...]
+
+
+class ChangelogRelease(NamedTuple):
+    version: str
+    date: str | None
+    sections: tuple[ChangelogSection, ...]
+
+
+class Changelog(NamedTuple):
+    unreleased: ChangelogRelease | None
+    releases: tuple[ChangelogRelease, ...]
+    skipped: tuple[str, ...]
+
+
+def freeze_release(value: dict | None) -> ChangelogRelease | None:
+    if value is None:
+        return None
+    return ChangelogRelease(
+        version=value["version"],
+        date=value["date"],
+        sections=tuple(
+            ChangelogSection(name=section["name"], entries=tuple(section["entries"]))
+            for section in value["sections"]
+        ),
+    )
+
+
+def parse_changelog(text: str) -> Changelog:
+    """Read the release sections of CHANGELOG.md.
+
+    Only ``## <version> - <date>`` headings are releases and ``## Unreleased`` is
+    kept apart. Any other heading, an impossible date or a repeated version is
+    reported as skipped instead of being rendered as a release.
+    """
+    releases: list[dict] = []
+    unreleased: dict | None = None
+    skipped: list[str] = []
+    current: dict | None = None
+    section: dict | None = None
+    entry: list[str] | None = None
+
+    def finish_entry() -> None:
+        nonlocal entry
+        if entry is not None and section is not None:
+            section["entries"].append(" ".join(entry))
+        entry = None
+
+    for line in text.splitlines():
+        if line.startswith("## "):
+            finish_entry()
+            section = None
+            current = None
+            heading = line[3:].strip()
+            if heading.lower() == "unreleased":
+                if unreleased is None:
+                    unreleased = {"version": "", "date": None, "sections": []}
+                    current = unreleased
+                else:
+                    skipped.append(heading)
+                continue
+            match = CHANGELOG_RELEASE.fullmatch(heading)
+            if match is None or any(
+                release["version"] == match.group("version") for release in releases
+            ):
+                skipped.append(heading)
+                continue
+            date = match.group("date")
+            if date is not None:
+                try:
+                    datetime.date.fromisoformat(date)
+                except ValueError:
+                    skipped.append(heading)
+                    continue
+            current = {"version": match.group("version"),
+                       "date": date, "sections": []}
+            releases.append(current)
+            continue
+        if line.startswith("### "):
+            finish_entry()
+            section = None
+            if current is None:
+                continue
+            name = line[4:].strip()
+            if name:
+                section = {"name": name, "entries": []}
+                current["sections"].append(section)
+            continue
+        if line.startswith("- "):
+            finish_entry()
+            if section is not None:
+                entry = [line[2:].strip()]
+            continue
+        if not line.strip():
+            finish_entry()
+            continue
+        if entry is not None:
+            entry.append(line.strip())
+    finish_entry()
+    return Changelog(
+        unreleased=freeze_release(unreleased),
+        releases=tuple(freeze_release(release) for release in releases),
+        skipped=tuple(skipped),
+    )
+
+
+def upstream_version(version: str) -> str:
+    """Strip the Debian revision so ``0.9.0-1`` matches the ``0.9.0`` heading."""
+    match = re.fullmatch(r"(?P<upstream>\d+\.\d+\.\d+)(?:-\S+)?", version)
+    return match.group("upstream") if match else version
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split(".") if part.isdigit())
+
+
+def format_release_date(value: str | None) -> str:
+    if value is None:
+        return "Date not recorded"
+    day = datetime.date.fromisoformat(value)
+    return f"{day.day} {day.strftime('%B %Y')}"
+
+
+def render_changelog_inline(text: str) -> str:
+    """Escape a changelog value, then allow only http(s)/relative links and code."""
+    rendered = html.escape(text, quote=True)
+
+    def link(match: re.Match) -> str:
+        label, url = match.group("label"), match.group("url")
+        parsed = urlsplit(url)
+        if parsed.scheme:
+            if parsed.scheme.lower() not in CHANGELOG_SCHEMES:
+                return label
+            return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
+        if parsed.netloc or url.startswith("//"):
+            return label
+        if url.startswith("#"):
+            return f'<a href="{url}">{label}</a>'
+        # Relative destinations in CHANGELOG.md point at repository files, which
+        # are not published with the website, so resolve them on GitHub.
+        path = url.removeprefix("./")
+        return (
+            f'<a href="{REPOSITORY_URL}/blob/master/{path}" '
+            f'target="_blank" rel="noopener noreferrer">{label}</a>'
+        )
+
+    rendered = CHANGELOG_LINK.sub(link, rendered)
+    return CHANGELOG_CODE.sub(
+        lambda match: f"<code>{match.group('code')}</code>", rendered)
+
+
+def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[str]:
+    lines: list[str] = []
+    for section in release.sections:
+        lines.append(f"{indent}<h3>{html.escape(section.name)}</h3>")
+        lines.append(f"{indent}<ul>")
+        for entry in section.entries:
+            lines.append(f"{indent}  <li>{render_changelog_inline(entry)}</li>")
+        lines.append(f"{indent}</ul>")
+    return lines
+
+
+def render_changelog_release(
+    version: str,
+    release: ChangelogRelease | None,
+    *,
+    open_by_default: bool = False,
+    release_link: bool = True,
+) -> str:
+    """Render one stable version, which always exists in the published list."""
+    anchor = html.escape(f"v{version}", quote=True)
+    label = html.escape(version)
+    opened = " open" if open_by_default else ""
+    lines = [
+        f'        <details class="release" id="{anchor}"{opened}>',
+        "          <summary>",
+        f'            <span class="release-version">{label}</span>',
+    ]
+    if release is None:
+        lines.append(
+            '            <span class="release-date">No changelog entry recorded</span>')
+        lines.append("          </summary>")
+        lines.append(
+            f'          <p class="release-note">Version {label} was published in the '
+            "stable archive, but <code>CHANGELOG.md</code> has no entry for it.</p>")
+        lines.append("        </details>")
+        return "\n".join(lines)
+    if release.date is None:
+        lines.append(
+            '            <span class="release-date">Date not recorded</span>')
+    else:
+        lines.append(
+            f'            <time class="release-date" datetime="{release.date}">'
+            f"{format_release_date(release.date)}</time>")
+    lines.append("          </summary>")
+    if release_link:
+        lines.append(
+            f'          <p class="release-links"><a href="{RELEASES_URL}/tag/v{label}" '
+            'target="_blank" rel="noopener noreferrer">'
+            f"Release v{label} on GitHub</a></p>")
+    lines.extend(render_changelog_sections(release, "          "))
+    lines.append("        </details>")
+    return "\n".join(lines)
+
+
+def render_changelog_commit(source_commit: str | None) -> str:
+    if not source_commit:
+        return "<span class=\"commit\">not recorded for this build</span>"
+    value = source_commit.strip()
+    if not re.fullmatch(r"[0-9A-Fa-f]{7,40}", value):
+        return f'<span class="commit">{html.escape(value, quote=True)}</span>'
+    short = html.escape(value[:7], quote=True)
+    return (
+        f'<a href="{COMMIT_URL}/{html.escape(value, quote=True)}" '
+        f'target="_blank" rel="noopener noreferrer">{short}</a>'
+    )
+
+
+def render_changelog_unreleased(
+    changelog: Changelog, source_commit: str | None
+) -> str:
+    lines = [
+        '        <section id="unreleased">',
+        '          <p class="eyebrow">In development</p>',
+        "          <h2>Merged, not released.</h2>",
+        '          <div class="dev-note">',
+        "            <p><strong>Development only.</strong> These entries come from "
+        "<code>CHANGELOG.md</code> on master at commit "
+        f"{render_changelog_commit(source_commit)}. They may not exist in any "
+        "downloadable build, may be internal, platform-limited or feature-gated "
+        "work, and they are not a release promise or a date. Nothing here is part "
+        "of a released version.</p>",
+        "          </div>",
+    ]
+    release = changelog.unreleased
+    if release is None or not release.sections:
+        lines.append(
+            '          <p>No development entries are recorded in '
+            "<code>CHANGELOG.md</code> right now.</p>")
+    else:
+        lines.extend(render_changelog_sections(release, "          "))
+    lines.append("        </section>")
+    return "\n".join(lines)
+
+
+def render_changelog_earlier(releases: list[ChangelogRelease]) -> str:
+    """Keep changelog history that has no published package, clearly not released."""
+    if not releases:
+        return ""
+    lines = [
+        '        <section id="earlier">',
+        '          <p class="eyebrow">Earlier history</p>',
+        "          <h2>Before the first package.</h2>",
+        "          <p>These changelog entries predate the stable packages in this "
+        "archive. They are kept as history and are not stable release entries.</p>",
+    ]
+    for release in releases:
+        lines.append(
+            render_changelog_release(release.version, release, release_link=False))
+    lines.append("        </section>")
+    return "\n".join(lines)
+
+
+def render_changelog(
+    versions: list[str],
+    changelog_text: str,
+    source_commit: str | None = None,
+) -> str:
+    """Render packaging/apt/changelog.html from the canonical CHANGELOG.md."""
+    if not versions:
+        raise ValueError("at least one package version is required")
+    changelog = parse_changelog(changelog_text)
+    by_version = {release.version: release for release in changelog.releases}
+    published = sorted(
+        {upstream_version(version) for version in versions},
+        key=version_key,
+        reverse=True,
+    )
+    template_path = Path(__file__).resolve().parent.parent / CHANGELOG_TEMPLATE
+    template = template_path.read_text(encoding="utf-8")
+
+    blocks = [
+        render_changelog_release(
+            version, by_version.get(version), open_by_default=index == 0)
+        for index, version in enumerate(published)
+    ]
+    earlier = [
+        release for release in changelog.releases if release.version not in published
+    ]
+    toc = [
+        '        <strong>Stable releases</strong>',
+        *(f'        <a href="#v{html.escape(version, quote=True)}">'
+          f"{html.escape(version)}</a>" for version in published),
+        "        <strong>Development</strong>",
+        '        <a href="#unreleased">In development</a>',
+    ]
+    if earlier:
+        toc.append("        <strong>History</strong>")
+        toc.append('        <a href="#earlier">Earlier history</a>')
+    replacements = {
+        "{{LATEST_VERSION}}": html.escape(published[0]),
+        "{{RELEASE_COUNT}}": str(len(published)),
+        "{{TOC}}": "\n".join(toc),
+        "{{RELEASES}}": "\n".join(blocks),
+        "{{UNRELEASED}}": render_changelog_unreleased(changelog, source_commit),
+        "{{EARLIER}}": render_changelog_earlier(earlier),
+    }
+    for marker, value in replacements.items():
+        template = template.replace(marker, value)
+    return template
+
+
+def detect_source_commit() -> str | None:
+    root = Path(__file__).resolve().parent.parent
+    try:
+        return command_output(["git", "-C", str(root), "rev-parse", "HEAD"])
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def copy_site_assets(output: Path) -> None:
     root = Path(__file__).resolve().parent.parent
     shutil.copytree(root / "assets/website", output / "assets")
@@ -141,7 +484,7 @@ def copy_site_assets(output: Path) -> None:
                  output / "assets/social-preview.png")
     shutil.copy2(root / "assets/branding/social-preview.jpg",
                  output / "assets/social-preview.jpg")
-    for name in ("404.html", "guide.html", "privacy.html", "sitemap.xml", "robots.txt"):
+    for name in STATIC_PAGES:
         shutil.copy2(root / "packaging/apt" / name, output / name)
     for name in ("install.sh", "install.ps1", "uninstall.sh", "uninstall.ps1"):
         shutil.copy2(root / "scripts" / name, output / name)
@@ -172,7 +515,7 @@ def version_site_assets(output: Path) -> None:
         lambda match: rewrite(match, css.parent),
         css.read_text(encoding="utf-8"),
     ), encoding="utf-8", newline="\n")
-    for name in ("index.html", "guide.html", "privacy.html", "404.html"):
+    for name in SITE_PAGES:
         page = output / name
         page.write_text(ASSET_ATTRIBUTE.sub(
             lambda match: rewrite(match, output),
@@ -186,6 +529,7 @@ def build_repository(
     incoming: list[Path],
     fingerprint: str,
     public_url: str,
+    source_commit: str | None = None,
 ) -> None:
     fingerprint = validate_fingerprint(fingerprint)
     public_url = validate_public_url(public_url)
@@ -358,6 +702,13 @@ def build_repository(
         versions = [version for _, version in packages_with_versions]
         (publish / "index.html").write_text(
             render_index(public_url, versions, fingerprint), encoding="utf-8")
+        changelog_text = (Path(__file__).resolve().parent.parent /
+                          "CHANGELOG.md").read_text(encoding="utf-8")
+        (publish / "changelog.html").write_text(
+            render_changelog(versions, changelog_text, source_commit=source_commit),
+            encoding="utf-8",
+            newline="\n",
+        )
         copy_site_assets(publish)
         version_site_assets(publish)
 
@@ -380,6 +731,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--existing-root", type=Path)
     parser.add_argument("--fingerprint", required=True)
     parser.add_argument("--public-url", required=True)
+    parser.add_argument(
+        "--source-commit",
+        help="Commit the changelog was read at; defaults to git HEAD",
+    )
     parser.add_argument("deb", type=Path, nargs="+")
     return parser.parse_args()
 
@@ -392,6 +747,7 @@ def main() -> None:
         incoming=args.deb,
         fingerprint=args.fingerprint,
         public_url=args.public_url,
+        source_commit=args.source_commit or detect_source_commit(),
     )
 
 

@@ -18,12 +18,24 @@ ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("apt", ROOT / "scripts/build-apt-repository.py")
 apt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apt)
+# Release-preview fixtures; publication verifies the complete signed history.
+VERSIONS = ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1", "0.9.0-1"]
 PAGE = apt.render_index(
-    # Release-preview fixtures; publication verifies the complete signed history.
     "https://muneer320.github.io/klicky",
-    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1", "0.9.0-1"],
+    VERSIONS,
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
+CHANGELOG_TEXT = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+CHANGELOG = apt.render_changelog(
+    VERSIONS,
+    CHANGELOG_TEXT,
+    source_commit=apt.detect_source_commit(),
+).encode("utf-8")
+# Changelog sections with no published package stay in their own history section.
+EARLIER = [
+    release for release in apt.parse_changelog(CHANGELOG_TEXT).releases
+    if release.version not in {apt.upstream_version(version) for version in VERSIONS}
+]
 
 
 class Preview(BaseHTTPRequestHandler):
@@ -61,6 +73,7 @@ def main():
         site = Path(directory)
         apt.copy_site_assets(site)
         (site / "index.html").write_bytes(PAGE)
+        (site / "changelog.html").write_bytes(CHANGELOG)
         apt.version_site_assets(site)
         check_site(site)
 
@@ -173,7 +186,7 @@ def check_site(site: Path):
             try:
                 link_page = link_context.new_page()
                 for prefix in ("", "/klicky"):
-                    for filename in ("", "guide.html", "privacy.html", "404.html"):
+                    for filename in ("", "guide.html", "changelog.html", "privacy.html", "404.html"):
                         response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
                         assert response is not None and response.status == 200, filename
                         assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
@@ -304,7 +317,32 @@ def check_site(site: Path):
                         violations = page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})).violations")
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
-                    print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
+                    assert page.goto(url + "changelog.html").status == 200
+                    assert page.locator("h1").count() == 1
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    assert "{{" not in page.content()
+                    # Version anchors contain dots, so they need attribute selectors.
+                    for link in page.locator('a[href^="#"]').all():
+                        target = link.get_attribute("href")[1:]
+                        assert page.locator(f'[id="{target}"]').count() == 1, target
+                    assert page.locator("#releases .release").count() == len(VERSIONS)
+                    assert page.locator("#releases .release[open]").count() == 1
+                    assert page.locator('[id="v0.9.0"]').evaluate("node => node.open")
+                    assert not page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    assert page.locator("#earlier .release").count() == len(EARLIER)
+                    assert "Development only" in page.locator("#unreleased .dev-note").inner_text()
+                    assert page.locator("#unreleased .release").count() == 0
+                    page.locator('[id="v0.8.0"] summary').focus()
+                    page.keyboard.press("Enter")
+                    assert page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    page.keyboard.press("Enter")
+                    assert not page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    if axe.exists():
+                        page.add_script_tag(path=str(axe))
+                        violations = page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})).violations")
+                        assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
+                    page.screenshot(path=str(output / f"changelog-{theme}-{width}.png"), full_page=True)
+                    print(f"PASS {theme} {width}px: landing/guide/changelog, overflow, anchors, focus, disclosures, images, audio, reduced motion")
             sound_commands = [
                 "klicky switch cherrymx-black-pbt",
                 "klicky switch cherrymx-black-abs",
@@ -586,6 +624,11 @@ def check_site(site: Path):
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
             no_js_page = browser.new_page(java_script_enabled=False)
+            assert no_js_page.goto(url + "changelog.html").status == 200
+            assert no_js_page.locator("#releases .release").count() == len(VERSIONS)
+            assert no_js_page.locator('[id="v0.9.0"]').evaluate("node => node.open")
+            no_js_page.locator('[id="v0.8.0"] summary').click()
+            assert no_js_page.locator('[id="v0.8.0"]').evaluate("node => node.open")
             assert no_js_page.goto(url).status == 200
             assert no_js_page.locator(".pack").count() == 6
             assert no_js_page.locator(".pack audio[controls]").count() == 10
