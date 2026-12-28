@@ -1,4 +1,4 @@
-//! Bounded, cancellable sound-pack loading for Windows transactions and optional Unix playback.
+//! Bounded sound-pack loading for Windows, Unix preflight and optional Unix playback.
 use std::io::{Cursor, Read};
 
 use anyhow::bail;
@@ -74,6 +74,54 @@ impl SoundPack {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) struct PackBudget {
+    pub keys: usize,
+    pub decoded_bytes: usize,
+    pub prepared_bytes: usize,
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", feature = "pack-prototype"))]
+impl SoundPack {
+    /// Run the playback checks without allocating or normalizing per-key PCM.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub(crate) fn check_budget(dir: &Path) -> Result<PackBudget> {
+        let (config, audio) = Self::checked_input(dir, &|| false)?;
+        let plan = Self::plan_ranges(config.defines, &audio, MAX_PCM_SAMPLES, &|| false)?;
+        Ok(PackBudget {
+            keys: plan.len(),
+            decoded_bytes: audio.0.len() * size_of::<i16>(),
+            prepared_bytes: plan.iter().map(|(_, range)| range.len()).sum::<usize>()
+                * size_of::<i16>(),
+        })
+    }
+
+    fn plan_ranges(
+        definitions: impl IntoIterator<Item = (String, [u64; 2])>,
+        (pcm, channels, sample_rate): &DecodedAudio,
+        mut remaining: usize,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<Vec<(String, Range<usize>)>> {
+        // Report the same first invalid mapping regardless of HashMap iteration order.
+        let mut definitions: Vec<_> = definitions.into_iter().collect();
+        definitions.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        // Charge each mapping before copying any samples, including aliases.
+        let mut plan = Vec::with_capacity(definitions.len());
+        for (name, [start, duration]) in definitions {
+            check(cancelled)?;
+            let range = sample_range(start, duration, *sample_rate, *channels, pcm.len());
+            if range.is_empty() {
+                bail!("empty or out-of-range sample for {name:?}")
+            }
+            remaining = remaining
+                .checked_sub(range.len())
+                .context("prepared PCM budget exceeded")?;
+            plan.push((name, range));
+        }
+        Ok(plan)
+    }
+}
+
 #[cfg(feature = "pack-prototype")]
 impl SoundPack {
     /// Prepare a complete pack before the engine commits the switch.
@@ -85,23 +133,12 @@ impl SoundPack {
 
     fn plan_samples(
         config: SoundConfig,
-        (pcm, channels, sample_rate): DecodedAudio,
-        mut remaining: usize,
+        audio: DecodedAudio,
+        remaining: usize,
         cancelled: &impl Fn() -> bool,
     ) -> Result<Self> {
-        // Charge each mapping before copying any samples, including aliases.
-        let mut plan = Vec::with_capacity(config.defines.len());
-        for (name, [start, duration]) in config.defines {
-            check(cancelled)?;
-            let range = sample_range(start, duration, sample_rate, channels, pcm.len());
-            if range.is_empty() {
-                bail!("empty or out-of-range sample for {name:?}")
-            }
-            remaining = remaining
-                .checked_sub(range.len())
-                .context("prepared PCM budget exceeded")?;
-            plan.push((name, range));
-        }
+        let plan = Self::plan_ranges(config.defines, &audio, remaining, cancelled)?;
+        let (pcm, channels, sample_rate) = audio;
         let mut samples = HashMap::with_capacity(plan.len());
         let mut cache = HashMap::new();
         for (name, range) in plan {
@@ -139,6 +176,14 @@ mod prototype_tests {
         SoundConfig {
             defines: HashMap::from([("A".into(), [1, 2]), ("B".into(), [1, 99])]),
         }
+    }
+
+    #[test]
+    fn first_invalid_mapping_is_independent_of_input_order() {
+        let audio = (vec![1, 2], 1, 1000);
+        let definitions = [("Z".into(), [0, 0]), ("A".into(), [2, 1])];
+        let error = SoundPack::plan_ranges(definitions, &audio, 2, &|| false).unwrap_err();
+        assert_eq!(error.to_string(), r#"empty or out-of-range sample for "A""#);
     }
 
     #[test]

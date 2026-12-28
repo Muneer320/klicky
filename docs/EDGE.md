@@ -38,8 +38,13 @@ stable `v*` release path.
    The release assembler passes a digest of its manifest to staging. Staging
    independently checks the three selected payloads and produces `EDGE.json`
    with sizes, SHA-256 checksums, qualification time in UTC, tree, run ID and
-   attempt. The handoff matrix checks those bytes again. Use the direct
-   handoff below to test the artifact before approving it.
+   attempt. The revision comes from Git HEAD and must match the push SHA.
+   `qualification_sha256` is the verified digest of `RELEASE-MANIFEST.json`.
+   Each asset exposes only its filename, byte count and SHA-256 digest.
+   Each handoff job downloads and unpacks the Actions artifact, then verifies
+   the payload bytes, checkout tree, run ID and attempt before extracting the
+   platform ZIP, DEB or source archive. Use the direct handoff below to test
+   the artifact before approving it.
 
 Only maintainers may enable publishing. Require immutable GitHub releases,
 reviewed workflow changes, protected master, and a dedicated `edge-publication`

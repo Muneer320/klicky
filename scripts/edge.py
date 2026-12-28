@@ -41,13 +41,12 @@ def api(endpoint, method="GET", **fields):
     ))
 
 
-def trusted(env):
+def require_trusted(env, revision):
+    """Check the protected push without supplying any public manifest fields."""
     require(env["GITHUB_REPOSITORY"] == REPO and env["GITHUB_EVENT_NAME"] == "push"
             and env["GITHUB_REF"] == "refs/heads/master"
             and env["GITHUB_REF_PROTECTED"] == "true", "not a protected upstream master push")
-    revision = env["GITHUB_SHA"]
-    require(SHA.fullmatch(revision) and git("rev-parse", "HEAD") == revision, "wrong checkout")
-    return revision
+    require(SHA.fullmatch(revision) and revision == env["GITHUB_SHA"], "wrong checkout")
 
 
 def relevant(paths):
@@ -62,7 +61,8 @@ def relevant(paths):
 
 
 def plan(env):
-    revision = trusted(env)
+    revision = git("rev-parse", "HEAD")
+    require_trusted(env, revision)
     before = env["BEFORE"]
     require(SHA.fullmatch(before), "invalid push base")
     changes = subprocess.check_output(
@@ -94,7 +94,9 @@ def names(version):
 
 def stage(source, output, expected, revision, tree, version, run, attempt):
     manifest = source / "RELEASE-MANIFEST.json"
-    require(digest(manifest) == expected, "qualification manifest changed")
+    require(all(re.fullmatch(r"[0-9]+", value) for value in (run, attempt)), "invalid run identity")
+    checksum = digest(manifest)
+    require(checksum == expected, "qualification manifest changed")
     data = json.loads(manifest.read_bytes())
     require(data["product"] == "Klicky" and data["version"] == version
             and data["source_revision"] == revision and data["source_tree"] == tree
@@ -107,15 +109,16 @@ def stage(source, output, expected, revision, tree, version, run, attempt):
     for platform, name in names(version).items():
         item = entries[name]
         path = source / name
-        require(digest(path) == item["sha256"] and path.stat().st_size == item["bytes"],
+        sha256, size = digest(path), path.stat().st_size
+        require(sha256 == item["sha256"] and size == item["bytes"],
                 f"changed candidate: {name}")
         shutil.copyfile(path, output / name)
-        assets[platform] = item
+        assets[platform] = {"name": name, "sha256": sha256, "bytes": size}
     info = {
         "channel": "edge", "schema": 1, "revision": revision, "tree": tree,
         "version": version, "tag": f"edge-{revision}", "assets": assets,
         "qualified_at": datetime.now(timezone.utc).isoformat(),
-        "run": run, "attempt": attempt, "qualification_sha256": expected,
+        "run": run, "attempt": attempt, "qualification_sha256": checksum,
         "windows_signing": "unsigned",
     }
     (output / MANIFEST).write_bytes((json.dumps(info, indent=2, sort_keys=True) + "\n").encode())
@@ -175,12 +178,18 @@ def check_release(release, info, hashes, draft):
         require(release.get("immutable") is True, "release immutability required")
 
 
-def publish(directory, env):
-    revision = trusted(env)
-    require(env.get("APPROVED") == "enabled", "publication disabled")
+def verify_run(directory, env, revision):
     info, hashes = verify(directory, env["VERIFIED_EDGE"], revision)
     require(info["run"] == env["GITHUB_RUN_ID"] and info["attempt"] == env["GITHUB_RUN_ATTEMPT"]
             and info["tree"] == git("rev-parse", "HEAD^{tree}"), "different qualification run")
+    return info, hashes
+
+
+def publish(directory, env):
+    revision = git("rev-parse", "HEAD")
+    require_trusted(env, revision)
+    require(env.get("APPROVED") == "enabled", "publication disabled")
+    info, hashes = verify_run(directory, env, revision)
     # Read once. A competing publisher or rollback must invalidate this write.
     file = api(f"contents/current.json?ref={INDEX}")
     index = json.loads(base64.b64decode(file["content"]))
@@ -220,16 +229,22 @@ def main():
     env = os.environ
     if args.command == "plan":
         print("eligible=" + str(plan(env)).lower())
-    elif args.command == "stage":
-        version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
-        checksum = stage(Path("candidate"), Path("edge-dist"), env["VERIFIED_MANIFEST"],
-                         trusted(env), git("rev-parse", "HEAD^{tree}"), version,
-                         env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"])
-        print(f"digest={checksum}")
-    elif args.command == "verify":
-        verify(Path("edge-dist"), env["VERIFIED_EDGE"], trusted(env))
-    else:
+        return
+    if args.command == "publish":
         publish(Path("edge-dist"), env)
+        return
+
+    revision = git("rev-parse", "HEAD")
+    require_trusted(env, revision)
+    if args.command == "verify":
+        verify_run(Path("edge-dist"), env, revision)
+        return
+
+    version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+    checksum = stage(Path("candidate"), Path("edge-dist"), env["VERIFIED_MANIFEST"],
+                     revision, git("rev-parse", "HEAD^{tree}"), version,
+                     env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"])
+    print(f"digest={checksum}")
 
 
 if __name__ == "__main__":

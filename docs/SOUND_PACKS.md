@@ -190,6 +190,21 @@ The default Linux/macOS playback loader does not enforce these Windows preparati
 
 #### Experimental Unix playback policy (#415)
 
+With a current repository build on Linux or macOS, check a private local
+copy of your pack. Keep both files and their parent directories unchanged
+during the check.
+
+```bash
+klicky validate-pack --bounded ./my-pack
+```
+
+This works without the Cargo feature. The check decodes the recording and
+plans every mapping without copying samples into per-key buffers. The decoded
+byte count measures the recording. The prepared byte count includes every
+clipped range, even when two keys play the same audio. Both are 16-bit PCM
+counts in bytes. Neither measures peak memory. A successful check does not
+test the audio device or select the pack.
+
 Build with `cargo build --locked --release --features pack-prototype` to try the
 Windows pack limits above at Linux and macOS startup and during live switches.
 Building leaves the installed service running its original binary. If the
@@ -213,10 +228,10 @@ stopped the managed service.
 
 This build requires regular files for both inputs. Use a private, stable local
 directory and replace symlinks with copies. On Linux, the check uses `/proc/self/fd`.
-The [offline validator](CLI.md#offline-pack-validation) keeps its own rules.
-A successful offline check alone cannot establish compatibility with this build.
+Plain [offline validation](CLI.md#offline-pack-validation) keeps its own rules.
+The `--bounded` flag checks the experimental playback column below.
 
-| Input | Default Unix playback | Unix offline check | Experimental playback and Windows validator |
+| Input | Default Unix playback | Plain Unix offline check | Experimental playback and Windows validator |
 | --- | --- | --- | --- |
 | Complete bundled Vorbis pack | Accept | Accept | Accept |
 | Missing or partial final page in the test recording | Accept | Accept | Reject |
@@ -255,8 +270,10 @@ exceeds the remaining decoded sample budget. This can happen even if the
 actual samples would fit. Shorten the recording or reduce the sample rate. For `prepared PCM budget exceeded`,
 shorten mapped ranges or remove redundant mappings. A checksum failure or a
 missing end page calls for a fresh export from the intact source. The tests
-check the failure reason for each fixture. Paths and the first key reported
-when several mappings are invalid can vary.
+check the failure reason for each fixture. The bounded Unix check and the
+prototype check key ranges in ascending UTF-8 byte order, so a pack with
+several invalid ranges reports the same first key. Paths depend on the input
+directory.
 
 If validation rejects a live switch during preparation, the
 active pack and saved settings stay unchanged. A timeout during saving leaves
@@ -364,6 +381,26 @@ Use the trimmed file as the input to the [Vorbis conversion above](#make-a-pack-
 If this is the only sound in the resulting OGG, use `[0, 130]` for the example
 slice. [Loudness normalization](#loudness-normalization) adjusts the gain of a
 slice when the pack loads. Trimming chooses which samples go into that slice.
+
+## Per-key resolution contract
+
+The [internal resolver](https://github.com/Muneer320/klicky/issues/508) operates on a prepared pack.
+It has no settings or playback integration. Each target below may appear once.
+A target can be silent, keep its original clip, or share another clip from the
+original pack. Silencing Space and assigning its clip to Return still lets
+Return use the original Space buffer.
+
+Only supported physical keys can be targets. A source can name any nonempty
+clip in the same prepared pack, using its exact spelling. For example, Space
+can use a clip named `soft-tap`, but `soft-tap` cannot be a target.
+The resolver reports a missing clip separately from a clip with no samples.
+
+Selected mode silences omitted keys and requires at least one entry, which
+may itself be silent. Fallback leaves omitted keys unchanged and accepts an
+empty list. Clear takes no list and restores the base mapping. The result
+distinguishes explicit silence from an absent key and retains the original
+request. Resolve that request against a replacement pack before switching.
+If resolution fails, keep the previous pack, request and buffers together.
 
 ## Supported key names
 
