@@ -66,6 +66,15 @@ jobs:
             exit 0
           fi
           if [[ "$EVENT_NAME" == "push" ]]; then
+            if ! dpkg --compare-versions "$version" gt "${tag#v}"; then
+              # A source version behind the latest release may not republish the site:
+              # the deployed site always comes from the pushed tree, so an older tree
+              # would replace newer website content. Keep the current site instead.
+              printf 'Keeping the current site: source prepares v%s, which is behind the latest release %s.\n' "$version" "$tag" >> "$GITHUB_STEP_SUMMARY"
+              printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+              printf 'mode=skip\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             # The source version is ahead of the latest release, so no package may be
             # promoted. Website, changelog and installer edits still republish the
             # site from the published package history; otherwise the generated pages
