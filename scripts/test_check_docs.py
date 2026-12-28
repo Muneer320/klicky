@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import subprocess
 import tempfile
 import time
@@ -19,7 +20,7 @@ class MarkdownLinkTests(unittest.TestCase):
         self._root = check_docs.ROOT
         self._directory = tempfile.TemporaryDirectory()
         check_docs.ROOT = Path(self._directory.name)
-        subprocess.run(["git", "init", "-q"], cwd=check_docs.ROOT, check=True)
+        subprocess.run(["git", "init", "-q"], cwd=check_docs.ROOT, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
 
     def tearDown(self):
         check_docs.ROOT = self._root
@@ -31,7 +32,7 @@ class MarkdownLinkTests(unittest.TestCase):
         if not text and name.endswith(".md"):
             text = "# Usage\n\n## Details\n"
         path.write_text(text, encoding="utf-8")
-        subprocess.run(["git", "add", "--", name], cwd=check_docs.ROOT, check=True)
+        subprocess.run(["git", "add", "-f", "--", name], cwd=check_docs.ROOT, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
         return path
 
     def errors_for(self, markdown):

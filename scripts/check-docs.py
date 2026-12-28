@@ -268,74 +268,111 @@ def _display_path(path: Path) -> str:
         return str(path)
 
 
-def _visible_lines(text: str):
-    """Yield (line number, line) outside fenced code and HTML comments.
 
-    Text after a closing ``-->`` on the same line is visible again and is
-    preserved; a fence marker inside a comment does not open a fence.
-    """
-    fence_char = ""
-    fence_len = 0
-    in_comment = False
-    for number, raw in enumerate(text.splitlines(), start=1):
-        if in_comment:
-            if "-->" not in raw:
-                continue
-            raw = raw.split("-->", 1)[1]
-            in_comment = False
-            if not raw.strip():
-                continue
-        fence = _FENCE_RE.match(raw)
-        if fence_char:
-            marker, rest = fence.groups() if fence else ("", "")
-            if (
-                marker[:1] == fence_char
-                and len(marker) >= fence_len
-                and not rest.strip()
-            ):
-                fence_char = ""
-            continue
-        if fence and not (fence.group(1).startswith("`") and "`" in fence.group(2)):
-            fence_char = fence.group(1)[0]
-            fence_len = len(fence.group(1))
-            continue
-        line = raw
-        while "<!--" in line:
-            before, _, after = line.partition("<!--")
-            if "-->" in after:
-                line = before + after.split("-->", 1)[1]
-            else:
-                line = before
-                in_comment = True
-                break
-        yield number, line
+def _strip_block_prefix(line):
+ for _ in range(8):
+  m=re.match(r"^ {0,3}>[ \t]?",line) or re.match(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+",line)
+  if not m:break
+  line=line[m.end():]
+ return line
+def _fence_match(line):
+ return _FENCE_RE.match(_strip_block_prefix(line))
+def _mask_inline(text):
+ out=[];i=0;n=len(text)
+ while i<n:
+  if text.startswith("<!--",i):
+   e=text.find("-->",i+4);seg=text[i:] if e<0 else text[i:e+3]
+   out.append("<!--"+"".join(c if c=="\n" else " " for c in seg[4:-3])+"-->" if seg.endswith("-->") else "<!--"+"".join(c if c=="\n" else " " for c in seg[4:]));i+=len(seg);continue
+  c=text[i]
+  if c=="\\" and i+1<n and not text[i+1].isalnum():out.append(text[i:i+2]);i+=2;continue
+  if c=="<":
+   m=re.match(r'</?[A-Za-z][A-Za-z0-9-]*(?:\s(?:[^>"\']|"[^"]*"|\'[^\']*\')*)?/?>',text[i:])
+   if m and "\n\n" not in m.group(0):out.append(m.group(0));i+=m.end();continue
+  if c=="`":
+   j=i
+   while j<n and text[j]=="`":j+=1
+   run=j-i;k=j;close=-1
+   while k<n:
+    if text[k]=="\n" and re.match(r"\n[ \t]*\n",text[k:]):break
+    if text[k]=="`":
+     q=k
+     while q<n and text[q]=="`":q+=1
+     if q-k==run:close=k;break
+     k=q
+    else:k+=1
+   if close<0:out.append(text[i:j]);i=j
+   else:
+    seg=text[i:close+run];out.append("".join(ch if ch=="\n" else " " for ch in seg));i=close+run
+   continue
+  out.append(c);i+=1
+ return "".join(out)
+
+def _visible_lines(text):
+ fence=None;comment=False;prev_blank=True;indented=False
+ for number,raw in enumerate(text.splitlines(),1):
+  if fence:
+   m=_fence_match(raw)
+   if m and m.group(1)[0]==fence[0] and len(m.group(1))>=fence[1] and not m.group(2).strip():fence=None
+   yield number,"";prev_blank=True;continue
+  if not comment:
+   m=_fence_match(raw)
+   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
+    fence=(m.group(1)[0],len(m.group(1)));yield number,"";prev_blank=True;continue
+   if re.match(r"^(?: {4}|\t)",raw) and raw.strip() and (prev_blank or indented):
+    indented=True;yield number,"";continue
+  indented=False
+  line=raw
+  if comment:
+   if "-->" not in line:yield number,"";continue
+   rest=line[line.index("-->")+3:];comment=False
+   m=_fence_match(rest)
+   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
+    fence=(m.group(1)[0],len(m.group(1)));yield number,"";prev_blank=True;continue
+   line=" "*(line.index("-->")+3)+rest
+  # mask comments/code here so boundaries and line numbers survive;
+  # an unterminated comment masks the rest of the document
+  masked=_mask_inline(line)
+  if "<!--" in line and "-->" not in line[line.index("<!--")+4:]:
+   # only if the opener was not inside a code span (then it survives masking)
+   if "<!--" in masked:comment=True
+  yield number,masked
+  prev_blank=not raw.strip()
 
 
-def _without_inline_code(line: str) -> str:
-    return _INLINE_CODE_RE.sub("", line)
+
+def _without_inline_code(line):
+ return _mask_inline(line)
 
 
-def _normalise_label(label: str) -> str:
-    return " ".join(label.split()).casefold()
+
+def _normalise_label(label):
+ label=re.sub(r"\\([^A-Za-z0-9\s])",r"\1",label)
+ return " ".join(label.split()).casefold()
 
 
-def reference_definitions(text: str):
-    """Return ({label: (destination, line)}, [duplicate-label errors])."""
-    definitions: dict[str, tuple[str, int]] = {}
-    duplicates: list[tuple[str, int]] = []
-    for number, line in _visible_lines(text):
-        match = _REFERENCE_DEF_RE.match(_without_inline_code(line))
-        if not match:
-            continue
-        label = _normalise_label(match.group(1))
-        if label.startswith("^"):  # Footnote definition, not a link.
-            continue
-        destination = match.group(2) or match.group(3)
-        if label in definitions:
-            duplicates.append((match.group(1), number))
-        else:
-            definitions[label] = (destination, number)
-    return definitions, duplicates
+
+def reference_definitions(text):
+ definitions={};duplicates=[]
+ visible="\n".join(line for _,line in _visible_lines(text))
+ for m in re.finditer(r"(?m)^ {0,3}\[((?:\\.|[^\]\\])+)\]:",visible):
+  label=m.group(1)
+  if label.startswith("^"):continue
+  i=_skip_space(visible,m.end())
+  if i>=len(visible):continue
+  scanned=_scan_destination(visible,i)
+  if not scanned:continue
+  start,end,i=scanned;destination=visible[start:end]
+  j=_skip_space(visible,i)
+  if j>i:
+   title=_skip_title(visible,j)
+   if title is not None and title>j:i=title
+  k=i
+  while k<len(visible) and visible[k] in " \t":k+=1
+  if k<len(visible) and visible[k]!="\n":continue
+  line=visible.count("\n",0,m.start())+1;key=_normalise_label(label)
+  if key in definitions:duplicates.append((label,line))
+  else:definitions[key]=(destination,line)
+ return definitions,duplicates
 
 
 def _srcset_candidates(value: str) -> list[str]:
@@ -421,60 +458,43 @@ def html_link_destinations(text: str) -> list[tuple[str, int]]:
     return destinations
 
 
-def github_heading_slug(heading: str) -> str:
-    """Slugify a heading the way GitHub builds its anchor."""
-    text = re.sub(r"\s+#*\s*$", "", heading.strip())
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"!?\[([^\]]*)\]\[[^\]]*\]", r"\1", text)
-    text = re.sub(r"<[^>]+>", "", text)
-    text = html_module.unescape(text).replace("`", "")
-    slug_chars = []
-    for char in text.strip().lower():
-        if char.isalnum() or char in "_-":
-            slug_chars.append(char)
-        elif char.isspace():
-            slug_chars.append("-")
-    return "".join(slug_chars)
+
+def github_heading_slug(heading):
+ heading=re.sub(r"!\[([^\]]*)\]\([^)]*\)",r"\1",heading)
+ heading=re.sub(r"\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])",r"\1",heading)
+ heading=re.sub(r"<[^>]+>","",heading)
+ heading=re.sub(r"\\([^A-Za-z0-9\s])",r"\1",heading)
+ heading=html_module.unescape(heading)
+ heading=re.sub(r"(\*\*|__|~~)(.+?)\1",r"\2",heading)
+ heading=re.sub(r"\*([^*]+)\*",r"\1",heading)
+ heading=re.sub(r"(?<![A-Za-z0-9])_([^_]+)_(?![A-Za-z0-9])",r"\1",heading)
+ heading=heading.strip().lower()
+ heading=re.sub(r"[^\w\- ]","",heading)
+ return heading.replace(" ","-")
 
 
-def document_anchors(path: Path) -> set[str]:
-    try:
-        stat = path.stat()
-        key = (str(path), stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        return set()
-    if key in _ANCHOR_CACHE:
-        return _ANCHOR_CACHE[key]
-    anchors: set[str] = set()
-    counts: dict[str, int] = {}
-    previous = ""
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return set()
-    for _number, line in _visible_lines(text):
-        heading = None
-        atx = re.match(r"^\s{0,3}#{1,6}\s+(.*)$", line)
-        if atx:
-            heading = atx.group(1)
-        elif re.match(r"^\s{0,3}(=+|-+)\s*$", line) and previous.strip():
-            if not re.match(r"^\s*(?:[-*+]|\d+[.)])\s", previous):
-                heading = previous.strip()
-        if heading is not None:
-            slug = github_heading_slug(heading)
-            if slug:
-                seen = counts.get(slug, 0)
-                candidate = slug if seen == 0 else f"{slug}-{seen}"
-                while candidate in anchors:
-                    seen += 1
-                    candidate = f"{slug}-{seen}"
-                counts[slug] = seen + 1
-                anchors.add(candidate)
-        previous = line
-    parser, _visible, _lines = _parse_html(text)
-    anchors.update(parser.anchors)
-    _ANCHOR_CACHE[key] = anchors
-    return anchors
+
+def document_anchors(path):
+ key=path.resolve()
+ if key in _ANCHOR_CACHE:return _ANCHOR_CACHE[key]
+ text=path.read_text(encoding="utf-8",errors="replace")
+ anchors=set(_parse_html(text)[0].anchors)|set(re.findall(r"\bid\s*=\s*([^\s>]+)",text))|set(re.findall(r"<a\b[^>]*\bname\s*=\s*([^\s>]+)",text,re.I));anchors={a.strip(chr(34)+chr(39)) for a in anchors};seen={};paragraph=[]
+ def add(title):
+  slug=github_heading_slug(title)
+  candidate=slug;n=seen.get(slug,0)
+  while candidate in anchors:
+   n+=1;candidate=f"{slug}-{n}"
+  seen[slug]=n;anchors.add(candidate)
+ for _,raw in _visible_lines(text):
+  line=_strip_block_prefix(raw)
+  if not line.strip():paragraph=[];continue
+  m=re.match(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$",line)
+  if m:add(m.group(1));paragraph=[];continue
+  if re.match(r"^ {0,3}(?:=+|-+)[ \t]*$",line) and paragraph:
+   add(" ".join(paragraph));paragraph=[];continue
+  if re.match(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]",raw) or "|" in line:paragraph=[];continue
+  paragraph.append(line.strip())
+ _ANCHOR_CACHE[key]=anchors;return anchors
 
 
 def tracked_repository_paths():
@@ -489,7 +509,7 @@ def tracked_repository_paths():
     try:
         result = subprocess.run(
             ["git", "-C", str(ROOT), "ls-files", "-z"],
-            capture_output=True,
+            capture_output=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
             check=True,
         )
     except (OSError, subprocess.CalledProcessError):
@@ -559,53 +579,30 @@ def _check_destination(path, destination, errors, tracked=None):
         errors.append(f"broken anchor: {_display_path(path)} -> {destination}")
 
 
-def _check_markdown_structure_file(path, text, errors) -> None:
-    """Flag an unclosed fenced code block, which swallows the rest."""
-    fence_char = ""
-    fence_len = 0
-    fence_line = 0
-    in_comment = False
-    for number, raw in enumerate(text.splitlines(), start=1):
-        line = raw
-        if not fence_char:
-            # Strip comments keeping any suffix after --> , including
-            # after a multi-line comment closes, mirroring
-            # _visible_lines, so a fence there is still seen.
-            while True:
-                if in_comment:
-                    end = line.find("-->")
-                    if end == -1:
-                        line = ""
-                        break
-                    line = line[end + 3 :]
-                    in_comment = False
-                    continue
-                start = line.find("<!--")
-                if start == -1:
-                    break
-                end = line.find("-->", start + 4)
-                if end == -1:
-                    line = line[:start]
-                    in_comment = True
-                    break
-                line = line[:start] + line[end + 3 :]
-        fence = _FENCE_RE.match(line)
-        if not fence:
-            continue
-        marker, rest = fence.groups()
-        if fence_char:
-            if (
-                marker[:1] == fence_char
-                and len(marker) >= fence_len
-                and not rest.strip()
-            ):
-                fence_char = ""
-        elif not (marker.startswith("`") and "`" in rest):
-            fence_char = marker[0]
-            fence_len = len(marker)
-            fence_line = number
-    if fence_char:
-        errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence_line}")
+
+def _check_markdown_structure_file(path,text,errors):
+ fence=None;comment=False;prev_blank=True;indented=False
+ for number,raw in enumerate(text.splitlines(),1):
+  if fence:
+   m=_fence_match(raw)
+   if m and m.group(1)[0]==fence[0] and len(m.group(1))>=fence[1] and not m.group(2).strip():fence=None
+   prev_blank=True;continue
+  if not comment:
+   m=_fence_match(raw)
+   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
+    fence=(m.group(1)[0],len(m.group(1)),number);prev_blank=True;continue
+   if re.match(r"^(?: {4}|\t)",raw) and raw.strip() and (prev_blank or indented):
+    indented=True;continue
+  indented=False
+  masked=_mask_inline(raw)
+  if comment:
+   if "-->" in raw:
+    comment=False;rest=raw[raw.index("-->")+3:];m=_fence_match(rest)
+    if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):fence=(m.group(1)[0],len(m.group(1)),number)
+  elif "<!--" in masked and "-->" not in masked[masked.index("<!--")+4:]:comment=True
+  prev_blank=not raw.strip()
+ if fence:
+  errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence[2]}")
 
 
 def check_markdown_structure(errors: list[str]) -> None:
