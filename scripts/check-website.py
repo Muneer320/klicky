@@ -222,7 +222,10 @@ def check_site(site: Path):
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     assert page.locator("h1").count() == 1
                     assert page.locator('script[src^="assets/site.js?v="]').count() == 1
-                    assert "{{" not in page.content()
+                    rendered = page.content()
+                    assert not any(
+                        f"{{{{{marker}}}}}" in rendered
+                        for marker in apt.CHANGELOG_MARKERS), "unresolved marker"
                     for link in page.locator('a[href^="#"]').all():
                         assert page.locator(link.get_attribute("href")).count() == 1
                     page.keyboard.press("Tab")

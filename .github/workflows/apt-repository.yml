@@ -5,8 +5,6 @@ on:
     branches: [master]
     paths:
       - .github/workflows/apt-repository.yml
-      # The changelog page is rendered from this file, so its edits must republish.
-      - CHANGELOG.md
       - packaging/apt/**
       - assets/website/**
       - assets/branding/**
@@ -37,7 +35,7 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
-      mode: ${{ steps.release.outputs.mode }}
+      ready: ${{ steps.release.outputs.ready }}
     steps:
       - uses: actions/checkout@v7
       - name: Resolve release tag
@@ -57,30 +55,24 @@ jobs:
             exit 1
           fi
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          if [[ "$tag" == "v$version" ]]; then
-            # Promotion is always from an allowed branch and a published stable tag.
-            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
-              --jq '.draft == false and .prerelease == false' | grep -qx true
-            printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
-            printf 'mode=release\n' >> "$GITHUB_OUTPUT"
-            exit 0
+          if [[ "$tag" != "v$version" ]]; then
+            if [[ "$EVENT_NAME" == push ]]; then
+              printf 'Keeping the current site: source prepares v%s, latest release is %s.\n' "$version" "$tag" >> "$GITHUB_STEP_SUMMARY"
+              printf 'ready=false\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            printf 'Release %s does not match source version %s.\n' "$tag" "$version" >&2
+            exit 1
           fi
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            # The source version is ahead of the latest release, so no package may be
-            # promoted. Website, changelog and installer edits still republish the
-            # site from the published package history; otherwise the generated pages
-            # go stale as soon as the source version moves ahead.
-            printf 'Source prepares v%s, latest release is %s. Republishing website files from the published package history with no package change.\n' "$version" "$tag" >> "$GITHUB_STEP_SUMMARY"
-            printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
-            printf 'mode=site\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          printf 'Release %s does not match source version %s.\n' "$tag" "$version" >&2
-          exit 1
+          # Promotion is always from an allowed branch and a published stable tag.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.draft == false and .prerelease == false' | grep -qx true
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          printf 'ready=true\n' >> "$GITHUB_OUTPUT"
 
   build:
     needs: release
-    if: needs.release.outputs.mode == 'release' || needs.release.outputs.mode == 'site'
+    if: needs.release.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -103,7 +95,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y reprepro dpkg-dev apt-utils
       - name: Download and verify release package
-        if: needs.release.outputs.mode == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
@@ -191,21 +182,16 @@ jobs:
       - name: Build and verify complete Pages artifact
         env:
           APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
-          MODE: ${{ needs.release.outputs.mode }}
         run: |
+          package=$(find incoming -name 'klicky_*_amd64.deb' -print -quit)
           mkdir -p site
           printf 'klicky.muneer320.tech\n' > site/CNAME
-          arguments=(
-            --existing-root existing-packages
-            --output site
-            --gnupg-home "$GNUPGHOME"
-            --fingerprint "$EXPECTED_APT_GPG_FINGERPRINT"
-          )
-          if [[ "$MODE" == "release" ]]; then
-            package=$(find incoming -name 'klicky_*_amd64.deb' -print -quit)
-            arguments+=("$package")
-          fi
-          python3 scripts/test_apt_repository_integration.py "${arguments[@]}"
+          python3 scripts/test_apt_repository_integration.py \
+            --existing-root existing-packages \
+            --output site \
+            --gnupg-home "$GNUPGHOME" \
+            --fingerprint "$EXPECTED_APT_GPG_FINGERPRINT" \
+            "$package"
           test "$(cat site/CNAME)" = klicky.muneer320.tech
       - name: Verify browser rendering before publication
         run: |

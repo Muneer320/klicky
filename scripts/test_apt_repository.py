@@ -154,6 +154,8 @@ class ChangelogPageTests(unittest.TestCase):
 
     def render(self, fixture, versions=("1.2.0-1", "1.1.0-1", "1.0.0-1"), **kwargs):
         text = (CHANGELOG_FIXTURES / fixture).read_text(encoding="utf-8")
+        # Fixture text stands in for the release tag's changelog.
+        kwargs.setdefault("tagged_changelog", lambda version: text)
         return apt_repository.render_changelog(list(versions), text, **kwargs)
 
     def test_parser_reads_every_release_and_its_sections(self):
@@ -224,22 +226,20 @@ class ChangelogPageTests(unittest.TestCase):
         )
 
     def test_unsafe_destinations_are_rendered_as_text(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Fixed\n\n"
+                "- [danger](javascript:alert(1)) and [other](//example.com/x).\n")
         page = apt_repository.render_changelog(
-            ["1.0.0-1"],
-            "## 1.0.0 - 2026-01-01\n\n### Fixed\n\n"
-            "- [danger](javascript:alert(1)) and [other](//example.com/x).\n",
-        )
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
 
         self.assertNotIn("javascript:", page)
         self.assertNotIn('href="//example.com/x"', page)
         self.assertIn("danger", page)
 
     def test_repository_relative_links_point_at_github(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n")
         page = apt_repository.render_changelog(
-            ["1.0.0-1"],
-            "## 1.0.0 - 2026-01-01\n\n### Added\n\n"
-            "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n",
-        )
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
 
         self.assertIn(
             "https://github.com/Muneer320/klicky/blob/master/.agents/skills/"
@@ -248,20 +248,20 @@ class ChangelogPageTests(unittest.TestCase):
         )
 
     def test_only_published_versions_are_releases(self):
+        text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+            encoding="utf-8")
         page = apt_repository.render_changelog(
-            ["1.2.0-1", "1.0.0-1"],
-            (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
-                encoding="utf-8"),
-        )
+            ["1.2.0-1", "1.1.0-1"], text, tagged_changelog=lambda version: text)
         releases, earlier = page.split('id="earlier"', 1)
 
         self.assertIn('id="v1.2.0"', releases)
-        self.assertIn('id="v1.0.0"', releases)
-        self.assertNotIn('id="v1.1.0"', releases)
-        self.assertIn('id="v1.1.0"', earlier)
+        self.assertIn('id="v1.1.0"', releases)
+        # 1.0.0 is older than the first published package, so it is history only.
+        self.assertNotIn('id="v1.0.0"', releases)
+        self.assertIn('id="v1.0.0"', earlier)
         self.assertEqual(page.count('class="release"'), 3)
         self.assertIn("releases/tag/v1.2.0", releases)
-        self.assertNotIn("releases/tag/v1.1.0", page)
+        self.assertNotIn("releases/tag/v1.0.0", page)
 
     def test_published_version_without_an_entry_is_reported(self):
         page = self.render("multiple-releases.md", versions=("1.3.0-1", "1.2.0-1"))
@@ -336,18 +336,16 @@ class ChangelogPageTests(unittest.TestCase):
         page = self.render(
             "newer-master-than-edge.md", versions=("0.9.0-1",), source_commit=commit)
         stable = page.split('id="unreleased"', 1)[0]
-        development = page.split('id="unreleased"', 1)[1].split('id="earlier"', 1)[0]
-        earlier = page.split('id="earlier"', 1)[1]
+        development = page.split('id="unreleased"', 1)[1]
 
         self.assertEqual(stable.count('class="release"'), 1)
         self.assertIn('id="v0.9.0"', stable)
-        self.assertNotIn('id="v0.10.0"', stable)
-        self.assertNotIn("qualified Edge candidate entry", stable)
-        self.assertNotIn("releases/tag/v0.10.0", page)
         self.assertNotIn("Development work merged", stable)
-        # The candidate heading is kept as history, never as a stable release.
-        self.assertIn('id="v0.10.0"', earlier)
-        self.assertIn("qualified Edge candidate entry", earlier)
+        # A newer heading with no published package is neither a release nor
+        # earlier history, so it must not appear anywhere on the page.
+        self.assertNotIn('id="v0.10.0"', page)
+        self.assertNotIn("qualified Edge candidate entry", page)
+        self.assertNotIn("releases/tag/v0.10.0", page)
         self.assertIn("Development work merged", development)
         self.assertIn("fedcba9", development)
 
@@ -365,7 +363,7 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertNotIn("Second release addition", page)
         self.assertNotIn("could not be read", stable)
 
-    def test_unreadable_tag_falls_back_and_says_so(self):
+    def test_unreadable_tag_shows_an_unavailable_state(self):
         page = apt_repository.render_changelog(
             ["1.2.0-1"],
             (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8"),
@@ -373,9 +371,53 @@ class ChangelogPageTests(unittest.TestCase):
         )
         stable = page.split('id="unreleased"', 1)[0]
 
-        self.assertIn("Second release addition", stable)
-        self.assertIn("These notes come from the current", stable)
-        self.assertIn("v1.2.0", stable)
+        self.assertIn("Release notes unavailable", stable)
+        self.assertIn("Nothing from the current working copy is shown here", stable)
+        self.assertNotIn("Second release addition", page)
+
+    def test_literal_markers_in_notes_are_not_expanded(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- A note that mentions {{UNRELEASED}} and {{EARLIER}} literally.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        self.assertIn("{{UNRELEASED}} and {{EARLIER}} literally", page)
+        self.assertEqual(page.count('id="unreleased"'), 1)
+        self.assertNotIn('id="earlier"', page)
+
+    def test_malformed_link_destination_stays_text(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- See [broken](https://[invalid) and [fine](https://example.com/).\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        self.assertIn("broken", page)
+        self.assertNotIn('href="https://[invalid"', page)
+        self.assertIn('href="https://example.com/"', page)
+
+    def test_link_inside_code_stays_literal(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- Run `[x](https://example.com)` as written.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        self.assertIn("<code>[x](https://example.com)</code>", page)
+
+    def test_newer_unmatched_version_is_not_earlier_history(self):
+        text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(encoding="utf-8")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        # 1.1.0 and 1.2.0 are newer than the only published package.
+        self.assertNotIn('id="earlier"', page)
+        self.assertNotIn('id="v1.2.0"', page)
+
+    def test_commit_link_keeps_the_commit_style(self):
+        page = self.render("multiple-releases.md",
+                           source_commit="0123456789abcdef0123456789abcdef01234567")
+
+        self.assertIn('class="commit" href="https://github.com/Muneer320/klicky/'
+                      'commit/0123456789abcdef0123456789abcdef01234567"', page)
 
     def test_tag_without_the_section_reports_no_entry(self):
         # A readable tag whose changelog has no section for the release must not
@@ -421,16 +463,18 @@ class ChangelogPageTests(unittest.TestCase):
                 apt_repository.read_tagged_changelog("1.0.0", root=root))
 
     def test_empty_version_list_is_rejected(self):
+        text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+            encoding="utf-8")
         with self.assertRaises(ValueError):
             apt_repository.render_changelog(
-                [], (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
-                    encoding="utf-8"))
+                [], text, tagged_changelog=lambda version: text)
 
     def test_repository_changelog_renders_the_published_history(self):
         versions = ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1",
                     "0.7.0-1", "0.8.0-1", "0.9.0-1"]
         text = (REPOSITORY_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        page = apt_repository.render_changelog(versions, text)
+        page = apt_repository.render_changelog(
+            versions, text, tagged_changelog=lambda version: text)
         changelog = apt_repository.parse_changelog(text)
         published = {apt_repository.upstream_version(version) for version in versions}
         earlier = [release for release in changelog.releases

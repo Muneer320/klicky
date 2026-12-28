@@ -33,45 +33,68 @@ The homepage contributor portraits use GitHub profile URLs, with lazy loading an
 
 `packaging/apt/changelog.html` is a template, not a page. `build_repository`
 renders `changelog.html` from the canonical [CHANGELOG.md](../CHANGELOG.md) on
-every build, so the website and the release notes cannot drift. The template
+every build, so the page and the release notes share one source. The template
 markers are `LATEST_VERSION`, `RELEASE_COUNT`, `TOC`, `RELEASES`, `UNRELEASED`
-and `EARLIER`.
+and `EARLIER`, replaced in a single pass so a marker written inside release notes
+stays literal text.
 
-- Only `## <version> - <date>` headings are releases. `## Unreleased` renders in
-  its own development section, and any other heading, an impossible date or a
-  repeated version is skipped instead of published.
+- Only `## <version>` and `## <version> - <date>` headings are releases; the date
+  is optional and a release without one says "Date not recorded". `## Unreleased`
+  renders in its own development section, and any other heading, an impossible
+  date or a repeated version is skipped instead of published.
 - Released history is the published stable package list, newest first. Each
   `.deb` version is matched by its upstream version, so `0.9.0-1` matches the
   `0.9.0` heading.
 - A published release's notes are read from `CHANGELOG.md` at that release's
   `v<version>` tag, so editing a released section after the fact cannot change
-  what the page says shipped. When `CHANGELOG.md` at that tag cannot be read at
-  all, because the tag is missing, the file is absent from it, or its text cannot
-  be decoded, the page falls back to the working copy and says so on that
-  release. When the file at the tag is readable but has no section for the
-  version, the page reports that instead of borrowing the working copy's notes. Changelog sections older than the first published
-  package are kept under "Earlier history" rather than shown as stable releases.
-- The Unreleased section is labelled development-only and names the commit it
-  was read at. `--source-commit` sets it and defaults to `git rev-parse HEAD`; a
-  build without that value says the commit is not recorded. The section never
-  carries a version number or a release link.
-- Values are escaped, and only http(s), in-page and repository-relative links are
-  rendered; repository-relative links resolve to their GitHub path. The page
-  needs no JavaScript: releases are native `<details>` disclosures with a direct
-  anchor per version, and the newest stable release starts open.
+  what the page says shipped. There is no working-copy fallback: when
+  `CHANGELOG.md` at that tag cannot be read at all, because the tag is missing,
+  the file is absent from it, or its text cannot be decoded, that release shows
+  an explicit unavailable state and none of its working-copy text is published.
+  When the file at the tag is readable but has no section for the version, the
+  page reports that instead.
+- A changelog section older than the first published package is kept under
+  "Earlier history" and is not a stable release. A newer heading with no
+  published package behind it is shown nowhere: it is neither a release nor
+  history.
+- Values are escaped. Only http(s), in-page and repository-relative links render;
+  repository-relative links resolve to their GitHub path, a malformed or unsafe
+  destination stays plain text, and a link written inside backticks stays code.
+  The page needs no JavaScript: releases are native `<details>` disclosures with a
+  direct anchor per version, and the newest stable release starts open.
 - Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
   the builder keeps it in the asset-versioning pass, and it is listed in
   `packaging/apt/sitemap.xml` and in both website checkers.
-- `CHANGELOG.md` is in the APT workflow's push path list, and the workflow
-  republishes the site from the published package history when the source version
-  is ahead of the latest release. Without that path, a changelog or website edit
-  made between releases would leave the page stale, because the package build is
-  gated on the source version matching the latest tag.
+- The Unreleased section names the commit it was read at. `--source-commit` sets
+  it; without that flag the build records `git rev-parse HEAD`, and it says the
+  commit is not recorded only when git detection fails.
 
-A qualified Edge view has no page yet. When #498/#499 qualify a revision, render
-it as a separate section from the exact Edge manifest revision, with its build
-date, commit and limits, and keep its entries out of the stable history. Stable
-history must not wait on it.
+The APT workflow's push path list does not yet include `CHANGELOG.md`, so a push
+that only edits release notes does not republish this page. That publication
+change is a separate proposal with its own review; this page does not depend on
+it, because the tag reading works from the history the existing checkout provides
+once it fetches tags.
+
+### Qualified Edge extension point
+
+No Edge section is rendered and no Edge download is offered. The contract a future
+section must read, verified against [the Edge builder](../scripts/edge.py), is:
+
+- The selected build is `history[0]` of `current.json` on the `edge-index` branch
+  (read at `contents/current.json?ref=edge-index`). An entry carries `revision`
+  (40-character commit), `version`, `qualified_at`, `manifest` (the `EDGE.json`
+  URL under the `edge-<revision>` release), `sha256` of that manifest, and
+  `downloads` per platform. `watermark` names the current revision.
+- `EDGE.json` repeats `channel`, `schema`, `revision`, `tree`, `version`, `tag`,
+  `qualified_at`, `run`, `attempt`, `qualification_sha256`, `windows_signing`
+  and an `assets` inventory of file names, hashes and sizes.
+- The changelog snapshot for that view is `CHANGELOG.md` at the same `revision`,
+  read with the same `git show <revision>:CHANGELOG.md` path the stable reader
+  uses, so the snapshot is bound to the manifest's revision and tree.
+- `assets` is a build payload inventory, not a feature list. A future section may
+  therefore present entries as "in this snapshot", never as enabled features,
+  and must state the manifest's limits, including `windows_signing: "unsigned"`
+  and that the build is a prerelease.
 
 ## Artwork
 

@@ -27,16 +27,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--gnupg-home", type=Path)
     parser.add_argument("--fingerprint")
-    parser.add_argument("packages", nargs="*", type=Path)
+    parser.add_argument("packages", nargs="+", type=Path)
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     project = Path(__file__).resolve().parent.parent
-    if not args.packages and args.existing_root is None:
-        raise SystemExit(
-            "provide at least one package or --existing-root to rebuild")
     packages = [package.resolve() for package in args.packages]
 
     with tempfile.TemporaryDirectory(prefix="klicky-apt-test-") as directory:

@@ -8,7 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pulls/529)).
+- Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pull/529)).
 
 - Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
 

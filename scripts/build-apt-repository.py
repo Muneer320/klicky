@@ -35,6 +35,11 @@ CHANGELOG_LINK = re.compile(
 )
 CHANGELOG_CODE = re.compile(r"`(?P<code>[^`\n]+)`")
 CHANGELOG_SCHEMES = {"http", "https"}
+CHANGELOG_MARKERS = (
+    "LATEST_VERSION", "RELEASE_COUNT", "TOC", "RELEASES", "UNRELEASED", "EARLIER",
+)
+CHANGELOG_MARKER = re.compile(
+    r"\{\{(" + "|".join(CHANGELOG_MARKERS) + r")\}\}")
 REPOSITORY_URL = "https://github.com/Muneer320/klicky"
 RELEASES_URL = f"{REPOSITORY_URL}/releases"
 COMMIT_URL = f"{REPOSITORY_URL}/commit"
@@ -279,13 +284,17 @@ def format_release_date(value: str | None) -> str:
     return f"{day.day} {day.strftime('%B %Y')}"
 
 
-def render_changelog_inline(text: str) -> str:
-    """Escape a changelog value, then allow only http(s)/relative links and code."""
-    rendered = html.escape(text, quote=True)
+def render_changelog_links(rendered: str) -> str:
+    """Turn escaped Markdown links into anchors, rejecting unsafe destinations."""
 
     def link(match: re.Match) -> str:
         label, url = match.group("label"), match.group("url")
-        parsed = urlsplit(url)
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            # A malformed destination such as https://[broken must not stop the
+            # build; the label stays as plain text.
+            return label
         if parsed.scheme:
             if parsed.scheme.lower() not in CHANGELOG_SCHEMES:
                 return label
@@ -302,9 +311,22 @@ def render_changelog_inline(text: str) -> str:
             f'target="_blank" rel="noopener noreferrer">{label}</a>'
         )
 
-    rendered = CHANGELOG_LINK.sub(link, rendered)
-    return CHANGELOG_CODE.sub(
-        lambda match: f"<code>{match.group('code')}</code>", rendered)
+    return CHANGELOG_LINK.sub(link, rendered)
+
+
+def render_changelog_inline(text: str) -> str:
+    """Escape a changelog value, then allow only http(s)/relative links and code.
+
+    Code spans are handled first so a link written inside backticks stays literal
+    instead of becoming an anchor.
+    """
+    parts = CHANGELOG_CODE.split(html.escape(text, quote=True))
+    for index, part in enumerate(parts):
+        if index % 2:
+            parts[index] = f"<code>{part}</code>"
+        else:
+            parts[index] = render_changelog_links(part)
+    return "".join(parts)
 
 
 def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[str]:
@@ -326,14 +348,14 @@ def read_tagged_changelog(version: str, root: Path | None = None) -> str | None:
     """Read CHANGELOG.md as it stood at the release tag for ``version``.
 
     Returns None when the tag, the file at it, or its text cannot be read, so the
-    caller can fall back to the working copy and say so on the page.
+    caller can show an explicit unavailable state for that release.
     """
     root = root or Path(__file__).resolve().parent.parent
     try:
         # A missing tag is an expected outcome, so keep git's complaint out of the
-        # build log; the page reports the fallback instead.
+        # build log; the page reports the unavailable state instead.
         # Decode as UTF-8 explicitly: the host locale must not decide whether a
-        # tagged changelog decodes or falls back.
+        # tagged changelog decodes.
         return subprocess.check_output(
             ["git", "-C", str(root), "show", f"v{version}:CHANGELOG.md"],
             encoding="utf-8",
@@ -345,24 +367,23 @@ def read_tagged_changelog(version: str, root: Path | None = None) -> str | None:
 
 def resolve_release_notes(
     version: str,
-    working_copy: dict[str, ChangelogRelease],
-    tagged_changelog: Callable[[str], str | None] | None,
+    tagged_changelog: Callable[[str], str | None],
 ) -> tuple[ChangelogRelease | None, str]:
     """Return the notes for one published version and where they came from.
 
     Released notes are read at the release tag, so the page cannot describe
-    something other than what shipped. The working copy is only a labelled
-    fallback for a tag that cannot be read at all.
+    something other than what shipped. There is no working-copy fallback: a tag
+    that cannot be read leaves that release in an explicit unavailable state
+    rather than presenting unreleased text as shipped.
     """
-    if tagged_changelog is not None:
-        tagged_text = tagged_changelog(version)
-        if tagged_text is not None:
-            tagged = {
-                release.version: release
-                for release in parse_changelog(tagged_text).releases
-            }
-            return tagged.get(version), "tag"
-    return working_copy.get(version), "working-copy"
+    tagged_text = tagged_changelog(version)
+    if tagged_text is None:
+        return None, "unavailable"
+    tagged = {
+        release.version: release
+        for release in parse_changelog(tagged_text).releases
+    }
+    return tagged.get(version), "tag"
 
 
 def render_changelog_release(
@@ -383,19 +404,21 @@ def render_changelog_release(
         f'            <span class="release-version">{label}</span>',
     ]
     if release is None:
-        lines.append(
-            '            <span class="release-date">No changelog entry recorded</span>')
+        state = ("Release notes unavailable" if notes == "unavailable"
+                 else "No changelog entry recorded")
+        lines.append(f'            <span class="release-date">{state}</span>')
         lines.append("          </summary>")
-        if notes == "tag":
+        if notes == "unavailable":
+            lines.append(
+                f'          <p class="release-note">The notes for {label} could not be '
+                f"read: <code>CHANGELOG.md</code> at <code>v{label}</code> is not "
+                "available in this build. Nothing from the current working copy is "
+                "shown here.</p>")
+        else:
             lines.append(
                 f'          <p class="release-note">Version {label} was published in '
                 "the stable archive, but <code>CHANGELOG.md</code> at "
                 f"<code>v{label}</code> has no entry for it.</p>")
-        else:
-            lines.append(
-                f'          <p class="release-note">Version {label} was published in '
-                "the stable archive, but <code>CHANGELOG.md</code> has no entry for "
-                "it.</p>")
         lines.append("        </details>")
         return "\n".join(lines)
     if release.date is None:
@@ -411,11 +434,6 @@ def render_changelog_release(
             f'          <p class="release-links"><a href="{RELEASES_URL}/tag/v{label}" '
             'target="_blank" rel="noopener noreferrer">'
             f"Release v{label} on GitHub</a></p>")
-    if notes == "working-copy":
-        lines.append(
-            f'          <p class="release-source">These notes come from the current '
-            f"<code>CHANGELOG.md</code> because <code>CHANGELOG.md</code> at "
-            f"<code>v{label}</code> could not be read.</p>")
     lines.extend(render_changelog_sections(release, "          "))
     lines.append("        </details>")
     return "\n".join(lines)
@@ -429,7 +447,7 @@ def render_changelog_commit(source_commit: str | None) -> str:
         return f'<span class="commit">{html.escape(value, quote=True)}</span>'
     short = html.escape(value[:7], quote=True)
     return (
-        f'<a href="{COMMIT_URL}/{html.escape(value, quote=True)}" '
+        f'<a class="commit" href="{COMMIT_URL}/{html.escape(value, quote=True)}" '
         f'target="_blank" rel="noopener noreferrer">{short}</a>'
     )
 
@@ -486,14 +504,13 @@ def render_changelog_earlier(releases: list[ChangelogRelease]) -> str:
 def render_changelog(
     versions: list[str],
     changelog_text: str,
+    tagged_changelog: Callable[[str], str | None],
     source_commit: str | None = None,
-    tagged_changelog: Callable[[str], str | None] | None = None,
 ) -> str:
     """Render packaging/apt/changelog.html from the canonical CHANGELOG.md."""
     if not versions:
         raise ValueError("at least one package version is required")
     changelog = parse_changelog(changelog_text)
-    by_version = {release.version: release for release in changelog.releases}
     published = sorted(
         {upstream_version(version) for version in versions},
         key=version_key,
@@ -504,11 +521,16 @@ def render_changelog(
 
     blocks = []
     for index, version in enumerate(published):
-        release, notes = resolve_release_notes(version, by_version, tagged_changelog)
+        release, notes = resolve_release_notes(version, tagged_changelog)
         blocks.append(render_changelog_release(
             version, release, open_by_default=index == 0, notes=notes))
+    # Only versions older than the first published package are history. A newer
+    # heading with no package behind it is not earlier history and is not shown.
+    earliest = version_key(published[-1])
     earlier = [
-        release for release in changelog.releases if release.version not in published
+        release for release in changelog.releases
+        if release.version not in published
+        and version_key(release.version) < earliest
     ]
     toc = [
         '        <strong>Stable releases</strong>',
@@ -521,16 +543,17 @@ def render_changelog(
         toc.append("        <strong>History</strong>")
         toc.append('        <a href="#earlier">Earlier history</a>')
     replacements = {
-        "{{LATEST_VERSION}}": html.escape(published[0]),
-        "{{RELEASE_COUNT}}": str(len(published)),
-        "{{TOC}}": "\n".join(toc),
-        "{{RELEASES}}": "\n".join(blocks),
-        "{{UNRELEASED}}": render_changelog_unreleased(changelog, source_commit),
-        "{{EARLIER}}": render_changelog_earlier(earlier),
+        "LATEST_VERSION": html.escape(published[0]),
+        "RELEASE_COUNT": str(len(published)),
+        "TOC": "\n".join(toc),
+        "RELEASES": "\n".join(blocks),
+        "UNRELEASED": render_changelog_unreleased(changelog, source_commit),
+        "EARLIER": render_changelog_earlier(earlier),
     }
-    for marker, value in replacements.items():
-        template = template.replace(marker, value)
-    return template
+    # One pass only: a marker written inside inserted notes stays literal text
+    # instead of being expanded a second time.
+    return CHANGELOG_MARKER.sub(
+        lambda match: replacements[match.group(1)], template)
 
 
 def detect_source_commit() -> str | None:
@@ -773,8 +796,8 @@ def build_repository(
             render_changelog(
                 versions,
                 changelog_text,
-                source_commit=source_commit,
                 tagged_changelog=read_tagged_changelog,
+                source_commit=source_commit,
             ),
             encoding="utf-8",
             newline="\n",
