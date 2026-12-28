@@ -380,6 +380,8 @@ fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
     let config: serde_json::Value =
         serde_json::from_slice(&fs::read(pack.join("config.json")).unwrap()).unwrap();
     let defines = config["defines"].as_object().unwrap();
+    let sound_pack = klicky::SoundPack::load(&pack)
+        .unwrap_or_else(|err| panic!("{}: {err:#}", pack.display()));
     for key in [
         "KeyA",
         "KeyZ",
@@ -400,11 +402,16 @@ fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
         "KpDelete",
     ] {
         assert!(defines.contains_key(key), "missing typewriter key {key}");
+        assert!(
+            sound_pack
+                .samples
+                .get(key)
+                .is_some_and(|samples| !samples.is_empty()),
+            "typewriter key {key} has no playable samples"
+        );
     }
     assert!(defines.len() >= 100, "expected ordinary and special key coverage");
 
-    klicky::SoundPack::load(&pack)
-        .unwrap_or_else(|err| panic!("{}: {err:#}", pack.display()));
     let output = Command::new(env!("CARGO_BIN_EXE_klicky"))
         .arg("validate-pack")
         .arg(&pack)

@@ -4,9 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import math
+import os
 import random
+import shutil
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +23,38 @@ GAP_MS = 26
 SEED = 379
 PEAK = 0.72
 OUT_DIR = Path(__file__).resolve().parent
+
+
+@contextlib.contextmanager
+def output_lock(output: Path) -> Iterator[None]:
+    lock_key = str(output)
+    if os.name == "nt":
+        lock_key = lock_key.casefold()
+    lock_name = hashlib.sha256(lock_key.encode("utf-8")).hexdigest()
+    lock_path = Path(tempfile.gettempdir()) / f"klicky-typewriter-{lock_name}.lock"
+    with lock_path.open("a+b") as lock_file:
+        if os.name == "nt":
+            import msvcrt
+
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.write(b"\0")
+                lock_file.flush()
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
 
 LETTERS = [f"Key{chr(code)}" for code in range(ord("A"), ord("Z") + 1)]
 DIGITS = [f"Num{i}" for i in range(10)]
@@ -85,11 +123,11 @@ def special_strike(kind: str, rng: random.Random) -> tuple[list[float], int]:
                 samples[start + i] += value
         bell_start = round(SAMPLE_RATE * 0.098)
         for i in range(len(samples) - bell_start):
-            t = i / SAMPLE_RATE
+            bell_t = i / SAMPLE_RATE
             bell = (
-                math.sin(2 * math.pi * 1760 * t)
-                + 0.48 * math.sin(2 * math.pi * 2637 * t)
-            ) * 0.17 * decay(t, 0.047)
+                math.sin(2 * math.pi * 1760 * bell_t)
+                + 0.48 * math.sin(2 * math.pi * 2637 * bell_t)
+            ) * 0.17 * decay(bell_t, 0.047)
             samples[bell_start + i] += bell
         return samples, duration_ms
 
@@ -169,26 +207,53 @@ def main() -> None:
     args = parser.parse_args()
     output = args.out_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    definitions, audio = make_definitions(random.Random(SEED))
-    sf.write(
-        output / "sound.ogg",
-        np.asarray(audio, dtype=np.float32),
-        SAMPLE_RATE,
-        format="OGG",
-        subtype="VORBIS",
-    )
-    info = sf.info(output / "sound.ogg")
-    if info.format != "OGG" or info.subtype != "VORBIS" or info.channels != 1:
-        raise RuntimeError(f"Unexpected encoded audio format: {info}")
+    with output_lock(output):
+        definitions, audio = make_definitions(random.Random(SEED))
+        with tempfile.TemporaryDirectory(prefix=".typewriter-tactile-", dir=output) as temp_dir:
+            staging = Path(temp_dir)
+            staged_audio = staging / "sound.ogg"
+            staged_config = staging / "config.json"
+            audio_path = output / "sound.ogg"
+            config_path = output / "config.json"
 
-    config = {
-        "defines": dict(sorted(definitions.items())),
-        "name": "Typewriter Tactile",
-        "key_define_type": "single",
-    }
-    (output / "config.json").write_text(
-        json.dumps(config, indent=2) + "\n", encoding="utf-8"
-    )
+            sf.write(
+                staged_audio,
+                np.asarray(audio, dtype=np.float32),
+                SAMPLE_RATE,
+                format="OGG",
+                subtype="VORBIS",
+            )
+            info = sf.info(staged_audio)
+            if info.format != "OGG" or info.subtype != "VORBIS" or info.channels != 1:
+                raise RuntimeError(f"Unexpected encoded audio format: {info}")
+
+            config = {
+                "defines": dict(sorted(definitions.items())),
+                "name": "Typewriter Tactile",
+                "key_define_type": "single",
+            }
+            staged_config.write_text(
+                json.dumps(config, indent=2) + "\n", encoding="utf-8"
+            )
+
+            backups = {}
+            for path in (audio_path, config_path):
+                if path.exists():
+                    backup = staging / f"previous-{path.name}"
+                    shutil.copy2(path, backup)
+                    backups[path] = backup
+
+            try:
+                os.replace(staged_audio, audio_path)
+                os.replace(staged_config, config_path)
+            except (OSError, KeyboardInterrupt):
+                for path in (audio_path, config_path):
+                    backup = backups.get(path)
+                    if backup is not None:
+                        os.replace(backup, path)
+                    elif path.exists():
+                        path.unlink()
+                raise
     print(f"Wrote {output / 'sound.ogg'} and {output / 'config.json'}")
 
 

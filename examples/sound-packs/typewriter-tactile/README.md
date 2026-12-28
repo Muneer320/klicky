@@ -25,6 +25,8 @@ typewriter model.
 
 Requires Python 3, NumPy and SoundFile with a Vorbis-enabled libsndfile:
 
+From the repository root, run:
+
 ```text
 python -m pip install numpy soundfile
 python examples/sound-packs/typewriter-tactile/generate.py
@@ -35,7 +37,8 @@ match across encodes; libsndfile versions and encoder options can affect them.
 
 ## Validate and install
 
-From the repository root, validate the example with the current Klicky CLI:
+From the repository root, validate the example with the current-source CLI on
+Linux and macOS, or Klicky v0.9.0 or later on Windows:
 
 ```text
 klicky validate-pack examples/sound-packs/typewriter-tactile
