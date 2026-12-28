@@ -146,7 +146,6 @@ def main() -> None:
             "index.html",
             "404.html",
             "guide.html",
-            "changelog.html",
             "sitemap.xml",
             "robots.txt",
             "assets/site.css",
