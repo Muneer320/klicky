@@ -87,10 +87,13 @@ section must read, verified against [the Edge builder](../scripts/edge.py), is:
   `downloads` per platform. `watermark` names the current revision.
 - `EDGE.json` repeats `channel`, `schema`, `revision`, `tree`, `version`, `tag`,
   `qualified_at`, `run`, `attempt`, `qualification_sha256`, `windows_signing`
-  and an `assets` inventory of file names, hashes and sizes.
+  and an `assets` inventory keyed by platform, each entry carrying `name`,
+  `sha256` and `bytes`.
 - The changelog snapshot for that view is `CHANGELOG.md` at the same `revision`,
-  read with the same `git show <revision>:CHANGELOG.md` path the stable reader
-  uses, so the snapshot is bound to the manifest's revision and tree.
+  read with `git show <revision>:CHANGELOG.md`. The stable reader uses the same
+  `git show` mechanism but reads a release tag, `v<version>`; the Edge reader
+  reads an exact commit, so the snapshot is bound to the manifest's revision and
+  tree.
 - `assets` is a build payload inventory, not a feature list. A future section may
   therefore present entries as "in this snapshot", never as enabled features,
   and must state the manifest's limits, including `windows_signing: "unsigned"`
