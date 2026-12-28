@@ -31,6 +31,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [suirindo](https://github.com/suirindo) | Markdown link checks and regression tests, Unix benchmark aggregation | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asuirindo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=suirindo) |
 | [Bedang-das](https://github.com/Bedang-das) | Optional retro electronic example sound pack and reproducible synthesizer | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABedang-das) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bedang-das) |
 | [chandanganta](https://github.com/chandanganta) | macOS Shortcuts documentation and manual playback control testing | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Achandanganta) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=chandanganta) |
+| [vasu-repoo](https://github.com/vasu-repoo) | Original typewriter-inspired example sound pack and reproducible audio synthesis | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Avasu-repoo) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=vasu-repoo) |
 
 ## Join the contributors
 
