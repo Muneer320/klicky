@@ -34,8 +34,6 @@ CHANGELOG_LINK = re.compile(
     r"\[(?P<label>[^\]\n]+)\]\((?P<url>(?:[^()\s]|\([^()\s]*\))+)\)"
 )
 CHANGELOG_CODE = re.compile(r"`(?P<code>[^`\n]+)`")
-# Code spans are stashed as sentinels while links are matched, then restored.
-CHANGELOG_CODE_SENTINEL = re.compile(r"\x00(?P<index>\d+)\x00")
 CHANGELOG_SCHEMES = {"http", "https"}
 CHANGELOG_MARKERS = (
     "LATEST_VERSION", "RELEASE_COUNT", "TOC", "RELEASES", "UNRELEASED", "EARLIER",
@@ -301,65 +299,70 @@ def working_copy_ref(source_commit: str | None) -> str:
     return value if re.fullmatch(r"[0-9A-Fa-f]{7,40}", value) else "master"
 
 
-def render_changelog_links(rendered: str, ref: str) -> str:
-    """Turn escaped Markdown links into anchors, rejecting unsafe destinations.
+def render_changelog_link(match: re.Match, ref: str) -> str:
+    """Render one Markdown link, rejecting unsafe destinations.
 
-    ``ref`` is the revision repository-relative destinations resolve at, so a
-    released note links to the file as it stood at its release tag.
+    The label is already escaped, and a code span inside it keeps the whole link
+    clickable with a code-formatted label. ``ref`` is the revision a
+    repository-relative destination resolves at, so a released note links to the
+    file as it stood at its release tag.
     """
-
-    def link(match: re.Match) -> str:
-        label, url = match.group("label"), match.group("url")
-        if "\x00" in url:
-            # A code span inside a destination is not a usable URL.
+    label = CHANGELOG_CODE.sub(
+        lambda code: f"<code>{code.group('code')}</code>", match.group("label"))
+    url = match.group("url")
+    if "`" in url:
+        # A code span inside a destination is not a usable URL.
+        return label
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        # A malformed destination such as https://[broken must not stop the
+        # build; the label stays as plain text.
+        return label
+    if parsed.scheme:
+        if parsed.scheme.lower() not in CHANGELOG_SCHEMES:
             return label
-        try:
-            parsed = urlsplit(url)
-        except ValueError:
-            # A malformed destination such as https://[broken must not stop the
-            # build; the label stays as plain text.
-            return label
-        if parsed.scheme:
-            if parsed.scheme.lower() not in CHANGELOG_SCHEMES:
-                return label
-            return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
-        if parsed.netloc or url.startswith("//"):
-            return label
-        if url.startswith("#"):
-            return f'<a href="{url}">{label}</a>'
-        # Relative destinations in CHANGELOG.md point at repository files, which
-        # are not published with the website, so resolve them on GitHub at the
-        # revision these notes were read from.
-        path = url.removeprefix("./")
-        revision = html.escape(ref, quote=True)
-        return (
-            f'<a href="{REPOSITORY_URL}/blob/{revision}/{path}" '
-            f'target="_blank" rel="noopener noreferrer">{label}</a>'
-        )
-
-    return CHANGELOG_LINK.sub(link, rendered)
+        return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
+    if parsed.netloc or url.startswith("//"):
+        return label
+    if url.startswith("#"):
+        return f'<a href="{url}">{label}</a>'
+    # Relative destinations in CHANGELOG.md point at repository files, which are
+    # not published with the website, so resolve them on GitHub at the revision
+    # these notes were read from.
+    path = url.removeprefix("./")
+    revision = html.escape(ref, quote=True)
+    return (
+        f'<a href="{REPOSITORY_URL}/blob/{revision}/{path}" '
+        f'target="_blank" rel="noopener noreferrer">{label}</a>'
+    )
 
 
 def render_changelog_inline(text: str, ref: str) -> str:
     """Escape a changelog value, then allow only http(s)/relative links and code.
 
-    Code spans are stashed before links are matched, so a link written inside
-    backticks stays literal text while a code span inside a link label keeps the
-    whole link clickable with a code-formatted label.
+    One left-to-right scan decides what each position is, so nothing is stashed
+    or substituted back into the text: a link written inside backticks stays
+    literal, and a code span inside a link label keeps the whole link clickable
+    with a code-formatted label.
     """
-    codes: list[str] = []
-
-    def stash(match: re.Match) -> str:
-        codes.append(match.group("code"))
-        return f"\x00{len(codes) - 1}\x00"
-
-    stashed = CHANGELOG_CODE.sub(stash, html.escape(text, quote=True))
-    rendered = render_changelog_links(stashed, ref)
-
-    def restore(match: re.Match) -> str:
-        return f"<code>{codes[int(match.group('index'))]}</code>"
-
-    return CHANGELOG_CODE_SENTINEL.sub(restore, rendered)
+    escaped = html.escape(text, quote=True)
+    rendered: list[str] = []
+    position = 0
+    while position < len(escaped):
+        code = CHANGELOG_CODE.match(escaped, position)
+        if code is not None:
+            rendered.append(f"<code>{code.group('code')}</code>")
+            position = code.end()
+            continue
+        link = CHANGELOG_LINK.match(escaped, position)
+        if link is not None:
+            rendered.append(render_changelog_link(link, ref))
+            position = link.end()
+            continue
+        rendered.append(escaped[position])
+        position += 1
+    return "".join(rendered)
 
 
 def render_changelog_sections(

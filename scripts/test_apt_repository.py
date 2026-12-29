@@ -287,6 +287,35 @@ class ChangelogPageTests(unittest.TestCase):
             page,
         )
 
+    def test_code_spans_and_links_keep_their_order(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- Run `klicky status`, see [`klicky status`]"
+                "(https://example.com/help), then `klicky switch`.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+        release = page.split('id="v1.0.0"', 1)[1].split("</details>", 1)[0]
+
+        self.assertEqual(release.count("<code>klicky status</code>"), 2)
+        self.assertLess(release.index("<code>klicky status</code>"),
+                        release.index('<a href="https://example.com/help"'))
+        self.assertLess(release.index('<a href="https://example.com/help"'),
+                        release.index("<code>klicky switch</code>"))
+
+    def test_note_text_is_never_used_as_a_placeholder(self):
+        # The renderer must not reserve any text of its own: the earlier version
+        # stashed code spans as NUL-number-NUL, so a note containing that text
+        # came back as a code span.
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- A note with \x001\x00 and \x000\x00 and `real code`.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+        release = page.split('id="v1.0.0"', 1)[1].split("</details>", 1)[0]
+
+        self.assertIn("\x001\x00 and \x000\x00", release)
+        self.assertIn("<code>real code</code>", release)
+        self.assertNotIn("<code>1</code>", release)
+        self.assertNotIn("<code>0</code>", release)
+
     def test_only_published_versions_are_releases(self):
         text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
             encoding="utf-8")
@@ -528,12 +557,36 @@ class ChangelogPageTests(unittest.TestCase):
                    and apt_repository.version_key(release.version)
                    < apt_repository.version_key(earliest)]
 
-        self.assertNotIn("{{", page)
+        # Substitution is checked structurally, not by scanning for "{{": a note
+        # may legitimately mention a marker as text, and the builder rejects an
+        # unsupported or missing template marker on its own.
+        intro = page.split('class="intro"', 1)[1].split("</p>", 1)[0]
+        latest = max((version.split("-")[0] for version in versions),
+                     key=apt_repository.version_key)
+        self.assertIn(f"latest stable release is {latest}", intro)
+        self.assertIn(f"page lists {len(versions)} of them", intro)
         for version in versions:
-            self.assertIn(f'id="v{version.split("-")[0]}"', page)
+            upstream = version.split("-")[0]
+            self.assertIn(f'id="v{upstream}"', page)
+            self.assertIn(f'<a href="#v{upstream}">{upstream}</a>', page)
         self.assertEqual(page.count('class="release"'),
                          len(versions) + len(earlier))
         self.assertIn('id="unreleased"', page)
+        self.assertIn('<a href="#unreleased">In development</a>', page)
+
+    def test_repository_changelog_allows_literal_marker_text(self):
+        # The real changelog plus a note that mentions a marker: the page keeps
+        # the note as text and still substitutes every template marker.
+        versions = ["0.9.0-1"]
+        text = (REPOSITORY_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        tagged = ("## 0.9.0 - 2026-12-09\n\n### Added\n\n"
+                  "- A released note that mentions {{EARLIER}} literally.\n")
+        page = apt_repository.render_changelog(
+            versions, text, tagged_changelog=lambda version: tagged)
+
+        self.assertIn("mentions {{EARLIER}} literally", page)
+        self.assertEqual(page.count('id="unreleased"'), 1)
+        self.assertIn("latest stable release is 0.9.0", page)
 
     def test_unknown_template_marker_is_rejected(self):
         text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
