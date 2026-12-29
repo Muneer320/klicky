@@ -380,7 +380,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--existing-root", type=Path)
     parser.add_argument("--fingerprint", required=True)
     parser.add_argument("--public-url", required=True)
-    parser.add_argument("deb", type=Path, nargs="+")
+    parser.add_argument("deb", type=Path, nargs="*")
     return parser.parse_args()
 
 

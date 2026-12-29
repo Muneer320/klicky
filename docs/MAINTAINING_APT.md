@@ -40,13 +40,20 @@ Never commit private keys, passphrases, or revocation certificates.
 
 ## Publication
 
-[The APT workflow](../.github/workflows/apt-repository.yml) publishes through the existing GitHub Pages artifact and deploy job. It runs on manual dispatch or a push to the workflow's listed `master` paths (including the website, public media and install/uninstall scripts). It requires a published stable release and checks draft/prerelease flags as well as the numeric tag and assets. Pull requests do not receive signing secrets or deploy.
+[The APT workflow](../.github/workflows/apt-repository.yml) publishes through the existing GitHub Pages artifact and deploy job. It runs on manual dispatch or a push to the workflow's listed `master` paths (including the website, public media and install/uninstall scripts). Pull requests do not receive signing secrets or deploy.
+
+A push to `master` takes one of two modes:
+
+- **Site republishing.** When `Cargo.toml` is ahead of the latest published release, the workflow re-fetches every package version from the live signed index, verifies each one against that index, rebuilds the archive and site from that published history, and deploys them. No package is added, removed or promoted, so the archive contents and the stable download links are unchanged; only the site files and the regenerated signed metadata are new. The fetch is the same authenticated history recovery package promotion uses, so a version that cannot be recovered stops the run. Website, changelog, installer and media edits made between releases publish this way, which is what keeps the generated pages current.
+- **Package promotion.** When `Cargo.toml` matches the latest published stable tag, the workflow additionally downloads that release's `.deb` and `SHA256SUMS`, requires exactly one amd64 package and exactly one checksum entry for it, verifies the checksum, checks that the Debian version matches the tag, and adds it to the archive before deploying.
+
+A manual dispatch always requires the source version to match the `tag` input and fails otherwise; it never takes the site-only path. A push whose source version is behind the latest release keeps the current site and promotes nothing, so an older tree cannot replace newer website content. Package promotion also requires a published stable release and checks the draft and prerelease flags.
 
 **Build, release publication and APT promotion are separate steps.** [The release workflow](../.github/workflows/release.yml) produces an Actions candidate artifact; it does not publish a GitHub release. After the [release checklist](PACKAGING.md#release-checklist), publish the stable release with its verified assets, then dispatch APT on `master`. Release events no longer build a second, non-deployable Pages artifact.
 
 The current `github-pages` environment permits deployments from `master` and `gh-pages`, not version tags. Use the manual dispatch on `master` below to promote the archive and site, and verify its deploy job succeeds. Keep the environment protections in place.
 
-The release tag is resolved from the required `tag` input for a manual dispatch, or from GitHub's latest non-draft, non-prerelease release for a qualifying push to `master`. The selected source version must match that tag. A push ahead of the latest release preserves the current site; a mismatched manual request fails. Once matched, the workflow downloads the `.deb` and `SHA256SUMS` for that exact tag, requires exactly one amd64 package and exactly one checksum entry for it, verifies the checksum, and checks that its Debian version matches the tag.
+The release tag is resolved from the required `tag` input for a manual dispatch, or from GitHub's latest non-draft, non-prerelease release for a push to `master`. A push whose source version is ahead of that tag republishes the site only, as above; a push whose source version is behind it keeps the current site. A mismatched manual request fails.
 
 After the stable GitHub release is published with its `.deb` and `SHA256SUMS`, dispatch APT publication from the permitted branch:
 
