@@ -354,8 +354,9 @@ def _visible_lines(text,keep_code=False):
   # an unterminated comment masks the rest of the document
   masked=_mask_inline(line,keep_code)
   if "<!--" in line and "-->" not in line[line.index("<!--")+4:]:
-   # only if the opener was not inside a code span (then it survives masking)
-   if "<!--" in masked:comment=True
+   # Comment detection always uses the code-masked view, even when
+   # keep_code preserves code text for heading slugs.
+   if "<!--" in _mask_inline(line):comment=True
   yield number,masked
   prev_blank=not raw.strip()
 

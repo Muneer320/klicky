@@ -559,6 +559,16 @@ class MarkdownLinkTests(unittest.TestCase):
             [],
         )
 
+    def test_inline_code_comment_opener_in_heading_is_not_a_comment(self):
+        self.write("guide.md")
+        markdown = "# `<!--` Install\n\n[Guide](guide.md)\n"
+        self.assertEqual(self.errors_for(markdown), [])
+        broken = "# `<!--` Install\n\n[Guide](missing.md)\n"
+        self.assertEqual(
+            self.errors_for(broken),
+            ["broken link: README.md -> missing.md"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
