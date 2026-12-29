@@ -52,16 +52,25 @@ stays literal text.
   the file is absent from it, or its text cannot be decoded, that release shows
   an explicit unavailable state and none of its working-copy text is published.
   When the file at the tag is readable but has no section for the version, the
-  page reports that instead.
+  page reports that instead. The release link stays in both cases, because the
+  package exists whether or not its notes can be read.
 - A changelog section older than the first published package is kept under
   "Earlier history" and is not a stable release. A newer heading with no
   published package behind it is shown nowhere: it is neither a release nor
   history.
 - Values are escaped. Only http(s), in-page and repository-relative links render;
-  repository-relative links resolve to their GitHub path, a malformed or unsafe
-  destination stays plain text, and a link written inside backticks stays code.
+  repository-relative links resolve on GitHub at the revision the notes were read
+  from: the release tag for a published release, and the recorded commit, or
+  `master` when the build recorded none, for development and earlier history. A
+  malformed or unsafe destination stays plain text, a link written inside
+  backticks stays code, and a code span inside a link label keeps the whole link
+  clickable with a code-formatted label.
   The page needs no JavaScript: releases are native `<details>` disclosures with a
   direct anchor per version, and the newest stable release starts open.
+- The builder rejects a template with a marker it cannot substitute, or with one
+  of the six markers missing, so an unresolved marker cannot reach the page. A
+  marker written inside release notes stays literal text, because substitution is
+  a single pass over the template.
 - Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
   the builder keeps it in the asset-versioning pass, and it is listed in
   `packaging/apt/sitemap.xml` and in both website checkers.
@@ -145,7 +154,7 @@ python -m playwright install chromium
 python -B scripts/check-website.py
 ```
 
-The checker exercises landing, field guide and changelog at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
+The checker exercises landing, field guide and changelog at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. It validates the changelog template markers separately from the note text, because a note may mention a marker literally. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
 
 To rebuild sound examples:
 
