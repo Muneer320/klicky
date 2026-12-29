@@ -151,7 +151,9 @@ jobs:
           namcap "$package"
           pacman -U --noconfirm "$package"
           # Record the direct ELF dependencies and verify the split GCC runtime.
-          readelf -d /usr/bin/klicky | grep '(NEEDED)'
+          needed=$(readelf -d /usr/bin/klicky)
+          printf '%s\n' "$needed" | grep '(NEEDED)'
+          printf '%s\n' "$needed" | grep '(NEEDED)' | grep -F '[libgcc_s.so.1]'
           pacman -Qo /usr/lib/libgcc_s.so.1
           test "$(pacman -Qoq /usr/lib/libgcc_s.so.1)" = libgcc
           version=$(python -c 'import tomllib; print(tomllib.load(open("../../Cargo.toml", "rb"))["package"]["version"])')
