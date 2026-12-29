@@ -34,6 +34,8 @@ CHANGELOG_LINK = re.compile(
     r"\[(?P<label>[^\]\n]+)\]\((?P<url>(?:[^()\s]|\([^()\s]*\))+)\)"
 )
 CHANGELOG_CODE = re.compile(r"`(?P<code>[^`\n]+)`")
+# Code spans are stashed as sentinels while links are matched, then restored.
+CHANGELOG_CODE_SENTINEL = re.compile(r"\x00(?P<index>\d+)\x00")
 CHANGELOG_SCHEMES = {"http", "https"}
 CHANGELOG_MARKERS = (
     "LATEST_VERSION", "RELEASE_COUNT", "TOC", "RELEASES", "UNRELEASED", "EARLIER",
@@ -284,11 +286,33 @@ def format_release_date(value: str | None) -> str:
     return f"{day.day} {day.strftime('%B %Y')}"
 
 
-def render_changelog_links(rendered: str) -> str:
-    """Turn escaped Markdown links into anchors, rejecting unsafe destinations."""
+def release_notes_ref(version: str) -> str:
+    """Repository revision a released version's notes are read at."""
+    return f"v{version}"
+
+
+def working_copy_ref(source_commit: str | None) -> str:
+    """Repository revision for notes read from the working copy.
+
+    Development and earlier-history entries come from the checkout, so they
+    resolve at the commit the build recorded, or at master when it recorded none.
+    """
+    value = (source_commit or "").strip()
+    return value if re.fullmatch(r"[0-9A-Fa-f]{7,40}", value) else "master"
+
+
+def render_changelog_links(rendered: str, ref: str) -> str:
+    """Turn escaped Markdown links into anchors, rejecting unsafe destinations.
+
+    ``ref`` is the revision repository-relative destinations resolve at, so a
+    released note links to the file as it stood at its release tag.
+    """
 
     def link(match: re.Match) -> str:
         label, url = match.group("label"), match.group("url")
+        if "\x00" in url:
+            # A code span inside a destination is not a usable URL.
+            return label
         try:
             parsed = urlsplit(url)
         except ValueError:
@@ -304,32 +328,43 @@ def render_changelog_links(rendered: str) -> str:
         if url.startswith("#"):
             return f'<a href="{url}">{label}</a>'
         # Relative destinations in CHANGELOG.md point at repository files, which
-        # are not published with the website, so resolve them on GitHub.
+        # are not published with the website, so resolve them on GitHub at the
+        # revision these notes were read from.
         path = url.removeprefix("./")
+        revision = html.escape(ref, quote=True)
         return (
-            f'<a href="{REPOSITORY_URL}/blob/master/{path}" '
+            f'<a href="{REPOSITORY_URL}/blob/{revision}/{path}" '
             f'target="_blank" rel="noopener noreferrer">{label}</a>'
         )
 
     return CHANGELOG_LINK.sub(link, rendered)
 
 
-def render_changelog_inline(text: str) -> str:
+def render_changelog_inline(text: str, ref: str) -> str:
     """Escape a changelog value, then allow only http(s)/relative links and code.
 
-    Code spans are handled first so a link written inside backticks stays literal
-    instead of becoming an anchor.
+    Code spans are stashed before links are matched, so a link written inside
+    backticks stays literal text while a code span inside a link label keeps the
+    whole link clickable with a code-formatted label.
     """
-    parts = CHANGELOG_CODE.split(html.escape(text, quote=True))
-    for index, part in enumerate(parts):
-        if index % 2:
-            parts[index] = f"<code>{part}</code>"
-        else:
-            parts[index] = render_changelog_links(part)
-    return "".join(parts)
+    codes: list[str] = []
+
+    def stash(match: re.Match) -> str:
+        codes.append(match.group("code"))
+        return f"\x00{len(codes) - 1}\x00"
+
+    stashed = CHANGELOG_CODE.sub(stash, html.escape(text, quote=True))
+    rendered = render_changelog_links(stashed, ref)
+
+    def restore(match: re.Match) -> str:
+        return f"<code>{codes[int(match.group('index'))]}</code>"
+
+    return CHANGELOG_CODE_SENTINEL.sub(restore, rendered)
 
 
-def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[str]:
+def render_changelog_sections(
+    release: ChangelogRelease, indent: str, ref: str
+) -> list[str]:
     lines: list[str] = []
     for section in release.sections:
         if not section.entries:
@@ -339,7 +374,8 @@ def render_changelog_sections(release: ChangelogRelease, indent: str) -> list[st
         lines.append(f"{indent}<h3>{html.escape(section.name)}</h3>")
         lines.append(f"{indent}<ul>")
         for entry in section.entries:
-            lines.append(f"{indent}  <li>{render_changelog_inline(entry)}</li>")
+            lines.append(
+                f"{indent}  <li>{render_changelog_inline(entry, ref)}</li>")
         lines.append(f"{indent}</ul>")
     return lines
 
@@ -390,6 +426,7 @@ def render_changelog_release(
     version: str,
     release: ChangelogRelease | None,
     *,
+    ref: str,
     open_by_default: bool = False,
     release_link: bool = True,
     notes: str | None = None,
@@ -407,7 +444,22 @@ def render_changelog_release(
         state = ("Release notes unavailable" if notes == "unavailable"
                  else "No changelog entry recorded")
         lines.append(f'            <span class="release-date">{state}</span>')
-        lines.append("          </summary>")
+    elif release.date is None:
+        lines.append(
+            '            <span class="release-date">Date not recorded</span>')
+    else:
+        lines.append(
+            f'            <time class="release-date" datetime="{release.date}">'
+            f"{format_release_date(release.date)}</time>")
+    lines.append("          </summary>")
+    # The release link describes the published package, so it stays whether or
+    # not the tagged notes could be read.
+    if release_link:
+        lines.append(
+            f'          <p class="release-links"><a href="{RELEASES_URL}/tag/v{label}" '
+            'target="_blank" rel="noopener noreferrer">'
+            f"Release v{label} on GitHub</a></p>")
+    if release is None:
         if notes == "unavailable":
             lines.append(
                 f'          <p class="release-note">The notes for {label} could not be '
@@ -421,20 +473,7 @@ def render_changelog_release(
                 f"<code>v{label}</code> has no entry for it.</p>")
         lines.append("        </details>")
         return "\n".join(lines)
-    if release.date is None:
-        lines.append(
-            '            <span class="release-date">Date not recorded</span>')
-    else:
-        lines.append(
-            f'            <time class="release-date" datetime="{release.date}">'
-            f"{format_release_date(release.date)}</time>")
-    lines.append("          </summary>")
-    if release_link:
-        lines.append(
-            f'          <p class="release-links"><a href="{RELEASES_URL}/tag/v{label}" '
-            'target="_blank" rel="noopener noreferrer">'
-            f"Release v{label} on GitHub</a></p>")
-    lines.extend(render_changelog_sections(release, "          "))
+    lines.extend(render_changelog_sections(release, "          ", ref))
     lines.append("        </details>")
     return "\n".join(lines)
 
@@ -478,12 +517,13 @@ def render_changelog_unreleased(
             '          <p>No development entries are recorded in '
             "<code>CHANGELOG.md</code> right now.</p>")
     else:
-        lines.extend(render_changelog_sections(release, "          "))
+        lines.extend(render_changelog_sections(
+            release, "          ", working_copy_ref(source_commit)))
     lines.append("        </section>")
     return "\n".join(lines)
 
 
-def render_changelog_earlier(releases: list[ChangelogRelease]) -> str:
+def render_changelog_earlier(releases: list[ChangelogRelease], ref: str) -> str:
     """Keep changelog history that has no published package, clearly not released."""
     if not releases:
         return ""
@@ -496,9 +536,26 @@ def render_changelog_earlier(releases: list[ChangelogRelease]) -> str:
     ]
     for release in releases:
         lines.append(
-            render_changelog_release(release.version, release, release_link=False))
+            render_changelog_release(
+                release.version, release, ref=ref, release_link=False))
     lines.append("        </section>")
     return "\n".join(lines)
+
+
+def validate_changelog_template(template: str) -> None:
+    """Reject a template that cannot be substituted completely.
+
+    Markers are replaced in one pass over the template only, so a note that
+    mentions a marker stays literal text. That makes the template the one place
+    where a mistyped or unsupported marker would reach the page unsubstituted.
+    """
+    if "{{" in CHANGELOG_MARKER.sub("", template):
+        raise ValueError(
+            f"{CHANGELOG_TEMPLATE} contains a template marker that is not supported")
+    missing = set(CHANGELOG_MARKERS) - set(CHANGELOG_MARKER.findall(template))
+    if missing:
+        raise ValueError(
+            f"{CHANGELOG_TEMPLATE} does not use " + ", ".join(sorted(missing)))
 
 
 def render_changelog(
@@ -506,6 +563,7 @@ def render_changelog(
     changelog_text: str,
     tagged_changelog: Callable[[str], str | None],
     source_commit: str | None = None,
+    template: str | None = None,
 ) -> str:
     """Render packaging/apt/changelog.html from the canonical CHANGELOG.md."""
     if not versions:
@@ -516,14 +574,18 @@ def render_changelog(
         key=version_key,
         reverse=True,
     )
-    template_path = Path(__file__).resolve().parent.parent / CHANGELOG_TEMPLATE
-    template = template_path.read_text(encoding="utf-8")
+    if template is None:
+        template_path = (
+            Path(__file__).resolve().parent.parent / CHANGELOG_TEMPLATE)
+        template = template_path.read_text(encoding="utf-8")
+    validate_changelog_template(template)
 
     blocks = []
     for index, version in enumerate(published):
         release, notes = resolve_release_notes(version, tagged_changelog)
         blocks.append(render_changelog_release(
-            version, release, open_by_default=index == 0, notes=notes))
+            version, release, ref=release_notes_ref(version),
+            open_by_default=index == 0, notes=notes))
     # Only versions older than the first published package are history. A newer
     # heading with no package behind it is not earlier history and is not shown.
     earliest = version_key(published[-1])
@@ -548,12 +610,20 @@ def render_changelog(
         "TOC": "\n".join(toc),
         "RELEASES": "\n".join(blocks),
         "UNRELEASED": render_changelog_unreleased(changelog, source_commit),
-        "EARLIER": render_changelog_earlier(earlier),
+        "EARLIER": render_changelog_earlier(
+            earlier, working_copy_ref(source_commit)),
     }
     # One pass only: a marker written inside inserted notes stays literal text
     # instead of being expanded a second time.
-    return CHANGELOG_MARKER.sub(
+    rendered = CHANGELOG_MARKER.sub(
         lambda match: replacements[match.group(1)], template)
+    # Every marker in the template is substituted, so the page may only carry the
+    # markers the inserted values themselves contain.
+    inserted = sum(
+        len(CHANGELOG_MARKER.findall(value)) for value in replacements.values())
+    if len(CHANGELOG_MARKER.findall(rendered)) != inserted:
+        raise ValueError("an unresolved template marker is left in the changelog page")
+    return rendered
 
 
 def detect_source_commit() -> str | None:

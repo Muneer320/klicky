@@ -26,16 +26,24 @@ PAGE = apt.render_index(
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
 CHANGELOG_TEXT = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+PUBLISHED = sorted(
+    {apt.upstream_version(version) for version in VERSIONS},
+    key=apt.version_key,
+    reverse=True,
+)
 CHANGELOG = apt.render_changelog(
     VERSIONS,
     CHANGELOG_TEXT,
     source_commit=apt.detect_source_commit(),
     tagged_changelog=apt.read_tagged_changelog,
 ).encode("utf-8")
-# Changelog sections with no published package stay in their own history section.
+# Only headings older than the first published package are earlier history; a
+# newer heading with no package behind it is shown nowhere, as the renderer
+# decides it.
 EARLIER = [
     release for release in apt.parse_changelog(CHANGELOG_TEXT).releases
-    if release.version not in {apt.upstream_version(version) for version in VERSIONS}
+    if release.version not in set(PUBLISHED)
+    and apt.version_key(release.version) < apt.version_key(PUBLISHED[-1])
 ]
 
 
@@ -69,7 +77,33 @@ class Preview(BaseHTTPRequestHandler):
         pass
 
 
+def check_template_markers():
+    """Validate marker substitution without scanning the rendered page for braces.
+
+    A note may legitimately mention a marker as text, so the guarantee belongs to
+    the template: every marker it uses is substituted, and one it cannot
+    substitute is rejected before any page is written.
+    """
+    text = "## 0.9.0 - 2026-12-09\n\n### Added\n\n- Mentions {{EARLIER}} as text.\n"
+    page = apt.render_changelog(
+        ["0.9.0-1"], text, tagged_changelog=lambda version: text)
+    assert "{{EARLIER}} as text" in page, "a literal marker in a note was expanded"
+    assert page.count('id="unreleased"') == 1
+    template = (ROOT / apt.CHANGELOG_TEMPLATE).read_text(encoding="utf-8")
+    for broken in (template.replace("{{TOC}}", "{{TOCS}}"),
+                   template.replace("{{EARLIER}}", "")):
+        try:
+            apt.render_changelog(
+                ["0.9.0-1"], text, tagged_changelog=lambda version: text,
+                template=broken)
+        except ValueError:
+            continue
+        raise AssertionError("a broken template marker was not rejected")
+    print("PASS template markers: notes stay literal, broken templates are rejected")
+
+
 def main():
+    check_template_markers()
     with tempfile.TemporaryDirectory(prefix="klicky-website-") as directory:
         site = Path(directory)
         apt.copy_site_assets(site)
@@ -321,7 +355,15 @@ def check_site(site: Path):
                     assert page.goto(url + "changelog.html").status == 200
                     assert page.locator("h1").count() == 1
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                    assert "{{" not in page.content()
+                    # The builder rejects an unresolved template marker, and a note
+                    # may legitimately contain a literal {{...}}, so check the
+                    # substituted values and structure rather than braces.
+                    intro = " ".join(
+                        page.locator(".docs-header .intro").inner_text().split())
+                    assert f"latest stable release is {PUBLISHED[0]}" in intro, intro
+                    assert f"page lists {len(PUBLISHED)} of them" in intro, intro
+                    assert page.locator(".toc a").count() == (
+                        len(PUBLISHED) + 1 + (1 if EARLIER else 0))
                     # Version anchors contain dots, so they need attribute selectors.
                     for link in page.locator('a[href^="#"]').all():
                         target = link.get_attribute("href")[1:]

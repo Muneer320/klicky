@@ -235,15 +235,55 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertNotIn('href="//example.com/x"', page)
         self.assertIn("danger", page)
 
-    def test_repository_relative_links_point_at_github(self):
+    def test_repository_relative_links_point_at_the_release_tag(self):
         text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
                 "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n")
         page = apt_repository.render_changelog(
             ["1.0.0-1"], text, tagged_changelog=lambda version: text)
 
+        # A released note must show the file as it stood at its release tag, not
+        # whatever master says today.
         self.assertIn(
-            "https://github.com/Muneer320/klicky/blob/master/.agents/skills/"
+            "https://github.com/Muneer320/klicky/blob/v1.0.0/.agents/skills/"
             "verify-klicky/SKILL.md",
+            page,
+        )
+        self.assertNotIn("blob/master/.agents", page)
+
+    def test_development_relative_links_use_the_recorded_commit(self):
+        commit = "0123456789abcdef0123456789abcdef01234567"
+        text = ("## Unreleased\n\n### Added\n\n"
+                "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: None,
+            source_commit=commit)
+        development = page.split('id="unreleased"', 1)[1]
+
+        self.assertIn(
+            "https://github.com/Muneer320/klicky/blob/0123456789abcdef0123456789"
+            "abcdef01234567/.agents/skills/verify-klicky/SKILL.md",
+            development,
+        )
+
+    def test_development_relative_links_fall_back_to_master(self):
+        text = ("## Unreleased\n\n### Added\n\n"
+                "- See [the skill](.agents/skills/verify-klicky/SKILL.md).\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: None)
+        development = page.split('id="unreleased"', 1)[1]
+
+        self.assertIn("blob/master/.agents/skills/verify-klicky/SKILL.md",
+                      development)
+
+    def test_link_label_keeps_its_code_span(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- See [`klicky status`](https://example.com/help) for details.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        self.assertIn(
+            '<a href="https://example.com/help" target="_blank" '
+            'rel="noopener noreferrer"><code>klicky status</code></a>',
             page,
         )
 
@@ -373,6 +413,8 @@ class ChangelogPageTests(unittest.TestCase):
 
         self.assertIn("Release notes unavailable", stable)
         self.assertIn("Nothing from the current working copy is shown here", stable)
+        # The package exists even when its notes do not, so the release link stays.
+        self.assertIn("releases/tag/v1.2.0", stable)
         self.assertNotIn("Second release addition", page)
 
     def test_literal_markers_in_notes_are_not_expanded(self):
@@ -432,6 +474,7 @@ class ChangelogPageTests(unittest.TestCase):
 
         self.assertIn("No changelog entry recorded", stable)
         self.assertIn("at <code>v1.2.0</code> has no entry", stable)
+        self.assertIn("releases/tag/v1.2.0", stable)
         self.assertNotIn("Second release addition", page)
 
     def test_missing_release_tag_is_reported_as_missing(self):
@@ -477,8 +520,13 @@ class ChangelogPageTests(unittest.TestCase):
             versions, text, tagged_changelog=lambda version: text)
         changelog = apt_repository.parse_changelog(text)
         published = {apt_repository.upstream_version(version) for version in versions}
+        earliest = min(published, key=apt_repository.version_key)
+        # The same rule the renderer applies: a heading newer than the first
+        # published package is neither a release nor earlier history.
         earlier = [release for release in changelog.releases
-                   if release.version not in published]
+                   if release.version not in published
+                   and apt_repository.version_key(release.version)
+                   < apt_repository.version_key(earliest)]
 
         self.assertNotIn("{{", page)
         for version in versions:
@@ -486,6 +534,28 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertEqual(page.count('class="release"'),
                          len(versions) + len(earlier))
         self.assertIn('id="unreleased"', page)
+
+    def test_unknown_template_marker_is_rejected(self):
+        text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
+            encoding="utf-8")
+        template = (REPOSITORY_ROOT / apt_repository.CHANGELOG_TEMPLATE).read_text(
+            encoding="utf-8")
+
+        with self.assertRaises(ValueError):
+            apt_repository.render_changelog(
+                ["1.2.0-1"], text, tagged_changelog=lambda version: text,
+                template=template.replace("{{TOC}}", "{{TOCS}}"))
+        with self.assertRaises(ValueError):
+            apt_repository.render_changelog(
+                ["1.2.0-1"], text, tagged_changelog=lambda version: text,
+                template=template.replace("{{EARLIER}}", ""))
+        # The real template renders, so the check rejects only broken templates.
+        self.assertIn(
+            'id="v1.2.0"',
+            apt_repository.render_changelog(
+                ["1.2.0-1"], text, tagged_changelog=lambda version: text,
+                template=template),
+        )
 
 
 if __name__ == "__main__":
