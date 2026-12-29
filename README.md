@@ -93,7 +93,7 @@ Install Klicky from the Store for automatic updates. Open it from Start, then us
 <details>
 <summary>Other methods: WinGet, PowerShell installer, portable ZIP or Scoop</summary>
 
-With WinGet, run in PowerShell, then open Klicky from Start:
+With WinGet, run in PowerShell, then open Klicky from Start and choose **Resume** from its tray menu:
 
 ```powershell
 winget install --id Muneer320.Klicky --exact --source winget

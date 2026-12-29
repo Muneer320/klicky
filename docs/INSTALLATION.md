@@ -69,7 +69,7 @@ irm https://klicky.muneer320.tech/install.ps1 | iex
 
 The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
 
-Follow the wizard, choose your login-startup preference, then open Klicky from Start. Choose **Resume** from the tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
+Follow the wizard, choose your login-startup preference, then open Klicky from Start and choose **Resume** from its tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
 <details>
 <summary><strong>Portable ZIP</strong></summary>
@@ -101,7 +101,7 @@ Run in PowerShell with WinGet installed (included with Windows App Installer):
 winget install --id Muneer320.Klicky --exact --source winget
 ```
 
-Complete any installer prompts, then open Klicky from Start. Choose login startup in setup or the tray menu. This installs the standalone EXE edition with all ten packs; it is unsigned and Windows may show an unknown-publisher warning. Use one installation method and avoid running separate Store, Scoop or portable copies alongside it.
+Complete any installer prompts, then open Klicky from Start and choose **Resume** from its tray menu. Choose login startup in setup or the tray menu. This installs the standalone EXE edition with all ten packs; it is unsigned and Windows may show an unknown-publisher warning. Use one installation method and avoid running separate Store, Scoop or portable copies alongside it.
 
 To update or uninstall that edition:
 

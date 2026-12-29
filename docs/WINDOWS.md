@@ -14,7 +14,7 @@ WinGet is also available:
 winget install --id Muneer320.Klicky --exact --source winget
 ```
 
-Open Klicky from Start after setup. [WinGet updates and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#winget). Choose one installation method. For the standalone setup helper, run in PowerShell:
+Open Klicky from Start after setup and choose **Resume** from its tray menu. [WinGet updates and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#winget). Choose one installation method. For the standalone setup helper, run in PowerShell:
 
 ```powershell
 irm https://klicky.muneer320.tech/install.ps1 | iex
