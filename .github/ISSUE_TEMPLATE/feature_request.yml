@@ -54,6 +54,7 @@ body:
         - Windows
         - Website
         - Cross-platform
+        - Not applicable
         - Other or unsure
 
   - type: dropdown
