@@ -29,6 +29,7 @@ The app runs quietly in the background. Pick a pack, set the volume and carry on
 | Ubuntu / compatible Debian | **APT** | [Add Klicky's signed repository](docs/APT_REPOSITORY.md) |
 | Windows 11 · x64 | **Microsoft Store** | [Get Klicky](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) |
 | macOS · Apple Silicon | **Homebrew** | [Install from Klicky's tap](docs/INSTALLATION.md#homebrew) |
+| Windows 11 · x64 | **WinGet** | `winget install --id Muneer320.Klicky --exact --source winget` |
 | Windows 11 · x64 | **Scoop** | [Install from Klicky's bucket](docs/INSTALLATION.md#scoop) |
 | Arch / Omarchy · x86_64 | **pacman** | [Download and install the release package](docs/INSTALLATION.md#linux) |
 
@@ -90,9 +91,15 @@ This also builds from source. Use Input Monitoring for the executable shown by `
 Install Klicky from the Store for automatic updates. Open it from Start, then use its tray menu for sounds and optional login startup. All ten packs are included.
 
 <details>
-<summary>Other methods: PowerShell installer, portable ZIP or Scoop</summary>
+<summary>Other methods: WinGet, PowerShell installer, portable ZIP or Scoop</summary>
 
-For the standalone installer, run in PowerShell:
+With WinGet, run in PowerShell, then open Klicky from Start and choose **Resume** from its tray menu:
+
+```powershell
+winget install --id Muneer320.Klicky --exact --source winget
+```
+
+[WinGet updates and removal](docs/INSTALLATION.md#winget). Use one installation method. For the standalone setup helper, run:
 
 ```powershell
 irm https://klicky.muneer320.tech/install.ps1 | iex

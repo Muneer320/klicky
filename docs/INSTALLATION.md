@@ -10,6 +10,7 @@
 | --- | --- |
 | Windows 11 x64 · Microsoft Store | The [Store listing](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) is live. Microsoft Store determines which version you receive. See [Store setup](#microsoft-store). |
 | Windows 11 x64 · standalone | The [stable release](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) publishes an unsigned installer and portable ZIP. See [standalone setup](#standalone-installer-and-portable-zip). |
+| Windows 11 x64 · WinGet | The public WinGet catalog installs the stable EXE package. See [WinGet setup](#winget). |
 | Windows 11 x64 · Scoop | The [project bucket](https://github.com/Muneer320/scoop-bucket) installs the stable portable ZIP. See [Scoop setup](#scoop). |
 | macOS · Apple Silicon | The [project Homebrew tap](https://github.com/Muneer320/homebrew-tap) builds the stable release from source. The [macOS source installer](#macos) is also available. |
 | macOS · Intel | Use the [macOS source installer](#macos), which builds from the stable source archive. |
@@ -17,7 +18,7 @@
 | Arch or Omarchy · x86_64 | Install the [published Arch package](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst) with the [Linux instructions](#linux). |
 | Other Linux setups | See [Linux source builds](#linux-from-source). The download helper builds the stable source archive. |
 
-Publication is still pending for [WinGet (#93)](https://github.com/Muneer320/klicky/issues/93) and the [official Omarchy engine package (#143)](https://github.com/Muneer320/klicky/issues/143). [AUR publication](AUR_SUBMISSION.md) is deferred. Klicky Bar has its own [published marketplace listing](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar) and requires a separate engine install. Follow the [distribution rollout (#149)](https://github.com/Muneer320/klicky/issues/149) for status changes.
+Publication is still pending for the [official Omarchy engine package (#143)](https://github.com/Muneer320/klicky/issues/143). [AUR publication](AUR_SUBMISSION.md) is deferred. Klicky Bar has its own [published marketplace listing](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar) and requires a separate engine install. Follow the [distribution rollout (#149)](https://github.com/Muneer320/klicky/issues/149) for status changes.
 
 ## Centralized update command
 
@@ -68,7 +69,7 @@ irm https://klicky.muneer320.tech/install.ps1 | iex
 
 The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
 
-Follow the wizard, choose your login-startup preference, then open Klicky from Start. Choose **Resume** from the tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
+Follow the wizard, choose your login-startup preference, then open Klicky from Start and choose **Resume** from its tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
 <details>
 <summary><strong>Portable ZIP</strong></summary>
@@ -91,6 +92,25 @@ Prefer to read it first? [Download the script](https://klicky.muneer320.tech/ins
 </details>
 
 [Windows controls, paths and developer builds](WINDOWS.md)
+
+### WinGet
+
+Run in PowerShell with WinGet installed (included with Windows App Installer):
+
+```powershell
+winget install --id Muneer320.Klicky --exact --source winget
+```
+
+Complete any installer prompts, then open Klicky from Start and choose **Resume** from its tray menu. Choose login startup in setup or the tray menu. This installs the standalone EXE edition with all ten packs; it is unsigned and Windows may show an unknown-publisher warning. Use one installation method and avoid running separate Store, Scoop or portable copies alongside it.
+
+To update or uninstall that edition:
+
+```powershell
+winget upgrade --id Muneer320.Klicky --exact --source winget
+winget uninstall --id Muneer320.Klicky --exact --source winget
+```
+
+Run only the command you need. Normal removal keeps settings and custom sounds. For complete data removal, use the [standalone purge instructions](#uninstall). The tray updater still uses the standalone installer route; WinGet is another way to manage the same EXE edition.
 
 ### Scoop
 

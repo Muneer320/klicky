@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pull/529)).
+- Document the published WinGet package and add its Windows install, upgrade and removal commands to the website ([#93](https://github.com/Muneer320/klicky/issues/93)).
+
 - Improve issue and pull request templates for reproducibility, verification, documentation impact and contributor ownership guidance ([#507](https://github.com/Muneer320/klicky/issues/507)).
 
 - Add an illustrated native macOS menu bar walkthrough with screenshots for the main menu, Sound Pack submenu, and Audio Output submenu ([#388](https://github.com/Muneer320/klicky/issues/388), [#504](https://github.com/Muneer320/klicky/pull/504)).
