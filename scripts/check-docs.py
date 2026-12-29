@@ -277,7 +277,22 @@ def _strip_block_prefix(line):
  return line
 def _fence_match(line):
  return _FENCE_RE.match(_strip_block_prefix(line))
-def _mask_inline(text):
+def _fence_kind(line):
+ if re.match(r"^ {0,3}>",line):return "quote"
+ if re.match(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+",line):return "list"
+ return "top"
+def _fence_open(line):
+ m=_fence_match(line)
+ if not m or (m.group(1)[0]=="`" and "`" in m.group(2)):return None
+ return (m.group(1)[0],len(m.group(1)),_fence_kind(line))
+def _fence_close(line,fence):
+ # A list marker inside a top-level fence is literal code, and a
+ # blockquote fence only closes on a line still inside the quote.
+ if fence[2]=="quote" and _fence_kind(line)!="quote":return False
+ if fence[2]!="quote" and _fence_kind(line)!="top":return False
+ m=_fence_match(line)
+ return bool(m and m.group(1)[0]==fence[0] and len(m.group(1))>=fence[1] and not m.group(2).strip())
+def _mask_inline(text,keep_code=False):
  out=[];i=0;n=len(text)
  while i<n:
   if text.startswith("<!--",i):
@@ -302,22 +317,28 @@ def _mask_inline(text):
     else:k+=1
    if close<0:out.append(text[i:j]);i=j
    else:
-    seg=text[i:close+run];out.append("".join(ch if ch=="\n" else " " for ch in seg));i=close+run
+    seg=text[i:close+run]
+    if keep_code:
+     inner=text[j:close];out.append(" "*run+"".join(ch if ch!="\n" else " " for ch in inner)+" "*run)
+    else:out.append("".join(ch if ch=="\n" else " " for ch in seg))
+    i=close+run
    continue
   out.append(c);i+=1
  return "".join(out)
 
-def _visible_lines(text):
+def _visible_lines(text,keep_code=False):
  fence=None;comment=False;prev_blank=True;indented=False
  for number,raw in enumerate(text.splitlines(),1):
   if fence:
-   m=_fence_match(raw)
-   if m and m.group(1)[0]==fence[0] and len(m.group(1))>=fence[1] and not m.group(2).strip():fence=None
-   yield number,"";prev_blank=True;continue
+   if fence[2]=="quote" and _fence_kind(raw)!="quote":
+    fence=None
+   else:
+    if _fence_close(raw,fence):fence=None
+    yield number,"";prev_blank=True;continue
   if not comment:
-   m=_fence_match(raw)
-   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
-    fence=(m.group(1)[0],len(m.group(1)));yield number,"";prev_blank=True;continue
+   opened=_fence_open(raw)
+   if opened:
+    fence=opened;yield number,"";prev_blank=True;continue
    if re.match(r"^(?: {4}|\t)",raw) and raw.strip() and (prev_blank or indented):
     indented=True;yield number,"";continue
   indented=False
@@ -325,13 +346,13 @@ def _visible_lines(text):
   if comment:
    if "-->" not in line:yield number,"";continue
    rest=line[line.index("-->")+3:];comment=False
-   m=_fence_match(rest)
-   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
-    fence=(m.group(1)[0],len(m.group(1)));yield number,"";prev_blank=True;continue
+   opened=_fence_open(rest)
+   if opened:
+    fence=opened;yield number,"";prev_blank=True;continue
    line=" "*(line.index("-->")+3)+rest
   # mask comments/code here so boundaries and line numbers survive;
   # an unterminated comment masks the rest of the document
-  masked=_mask_inline(line)
+  masked=_mask_inline(line,keep_code)
   if "<!--" in line and "-->" not in line[line.index("<!--")+4:]:
    # only if the opener was not inside a code span (then it survives masking)
    if "<!--" in masked:comment=True
@@ -354,15 +375,25 @@ def _normalise_label(label):
 def reference_definitions(text):
  definitions={};duplicates=[]
  visible="\n".join(line for _,line in _visible_lines(text))
- for m in re.finditer(r"(?m)^ {0,3}\[((?:\\.|[^\]\\])+)\]:",visible):
+ for m in re.finditer(r"(?m)^ {0,3}(?:>[ \t]?)?\[((?:\\.|[^\]\\])+)\]:",visible):
   label=m.group(1)
   if label.startswith("^"):continue
-  i=_skip_space(visible,m.end())
+  i=m.end()
+  while i<len(visible) and visible[i] in " \t":i+=1
+  if i<len(visible) and visible[i]=="\n":
+   j=i+1
+   while j<len(visible) and visible[j] in " \t":j+=1
+   if j<len(visible) and visible[j]!="\n":i=j
   if i>=len(visible):continue
   scanned=_scan_destination(visible,i)
   if not scanned:continue
   start,end,i=scanned;destination=visible[start:end]
-  j=_skip_space(visible,i)
+  j=i
+  while j<len(visible) and visible[j] in " \t":j+=1
+  if j<len(visible) and visible[j]=="\n":
+   k=j+1
+   while k<len(visible) and visible[k] in " \t":k+=1
+   if k<len(visible) and visible[k] in "\"'(":j=k
   if j>i:
    title=_skip_title(visible,j)
    if title is not None and title>j:i=title
@@ -478,21 +509,21 @@ def document_anchors(path):
  key=path.resolve()
  if key in _ANCHOR_CACHE:return _ANCHOR_CACHE[key]
  text=path.read_text(encoding="utf-8",errors="replace")
- anchors=set(_parse_html(text)[0].anchors)|set(re.findall(r"\bid\s*=\s*([^\s>]+)",text))|set(re.findall(r"<a\b[^>]*\bname\s*=\s*([^\s>]+)",text,re.I));anchors={a.strip(chr(34)+chr(39)) for a in anchors};seen={};paragraph=[]
+ anchors=set(_parse_html(text)[0].anchors);seen={};paragraph=[]
  def add(title):
   slug=github_heading_slug(title)
   candidate=slug;n=seen.get(slug,0)
   while candidate in anchors:
    n+=1;candidate=f"{slug}-{n}"
   seen[slug]=n;anchors.add(candidate)
- for _,raw in _visible_lines(text):
+ for _,raw in _visible_lines(text,keep_code=True):
   line=_strip_block_prefix(raw)
   if not line.strip():paragraph=[];continue
   m=re.match(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$",line)
   if m:add(m.group(1));paragraph=[];continue
   if re.match(r"^ {0,3}(?:=+|-+)[ \t]*$",line) and paragraph:
    add(" ".join(paragraph));paragraph=[];continue
-  if re.match(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]",raw) or "|" in line:paragraph=[];continue
+  if re.match(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]",raw):paragraph=[];continue
   paragraph.append(line.strip())
  _ANCHOR_CACHE[key]=anchors;return anchors
 
@@ -584,25 +615,27 @@ def _check_markdown_structure_file(path,text,errors):
  fence=None;comment=False;prev_blank=True;indented=False
  for number,raw in enumerate(text.splitlines(),1):
   if fence:
-   m=_fence_match(raw)
-   if m and m.group(1)[0]==fence[0] and len(m.group(1))>=fence[1] and not m.group(2).strip():fence=None
-   prev_blank=True;continue
+   if fence[2]=="quote" and _fence_kind(raw)!="quote":
+    fence=None
+   else:
+    if _fence_close(raw,fence):fence=None
+    prev_blank=True;continue
   if not comment:
-   m=_fence_match(raw)
-   if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):
-    fence=(m.group(1)[0],len(m.group(1)),number);prev_blank=True;continue
+   opened=_fence_open(raw)
+   if opened:
+    fence=(*opened,number);prev_blank=True;continue
    if re.match(r"^(?: {4}|\t)",raw) and raw.strip() and (prev_blank or indented):
     indented=True;continue
   indented=False
   masked=_mask_inline(raw)
   if comment:
    if "-->" in raw:
-    comment=False;rest=raw[raw.index("-->")+3:];m=_fence_match(rest)
-    if m and not (m.group(1)[0]=="`" and "`" in m.group(2)):fence=(m.group(1)[0],len(m.group(1)),number)
+    comment=False;rest=raw[raw.index("-->")+3:];opened=_fence_open(rest)
+    if opened:fence=(*opened,number)
   elif "<!--" in masked and "-->" not in masked[masked.index("<!--")+4:]:comment=True
   prev_blank=not raw.strip()
  if fence:
-  errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence[2]}")
+  errors.append(f"unclosed fenced code block: {_display_path(path)}:{fence[3]}")
 
 
 def check_markdown_structure(errors: list[str]) -> None:

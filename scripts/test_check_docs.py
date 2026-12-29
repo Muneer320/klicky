@@ -32,6 +32,7 @@ class MarkdownLinkTests(unittest.TestCase):
         if not text and name.endswith(".md"):
             text = "# Usage\n\n## Details\n"
         path.write_text(text, encoding="utf-8")
+        check_docs._ANCHOR_CACHE.clear()
         subprocess.run(["git", "add", "-f", "--", name], cwd=check_docs.ROOT, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
         return path
 
@@ -500,6 +501,63 @@ class MarkdownLinkTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("README.md:3", errors[0])
         self.assertIn("unclosed fenced code block", errors[0])
+
+    def test_blockquote_reference_definition_resolves(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for("[Guide][g]\n\n> [g]: guide.md\n"), []
+        )
+
+    def test_reference_definition_destination_cannot_cross_blank_line(self):
+        errors = self.errors_for("[Guide][x]\n\n[x]:\n\nnotes\n")
+        self.assertEqual(
+            errors, ["undefined link reference: README.md:1 [x]"]
+        )
+
+    def test_list_fence_line_inside_top_level_fence_is_literal(self):
+        markdown = (
+            "```\n- ```\n[hidden](missing.md)\n```\n\n"
+            "[shown](missing2.md)\n"
+        )
+        self.assertEqual(
+            self.errors_for(markdown),
+            ["broken link: README.md -> missing2.md"],
+        )
+        self.write("README.md", markdown)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+
+    def test_links_after_blockquote_fence_are_checked(self):
+        markdown = "> ```\n> code\n\n[shown](missing.md)\n"
+        self.assertEqual(
+            self.errors_for(markdown),
+            ["broken link: README.md -> missing.md"],
+        )
+        self.write("README.md", markdown)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+
+    def test_plain_id_text_is_not_an_anchor(self):
+        errors = self.errors_for("id=ghost\n\n[x](#ghost)\n")
+        self.assertEqual(errors, ["broken anchor: README.md -> #ghost"])
+        self.assertEqual(
+            self.errors_for('<a id=ghost></a>\n\n[x](#ghost)\n'), []
+        )
+
+    def test_inline_code_heading_anchor(self):
+        self.assertEqual(
+            self.errors_for("# `Install`\n\n[x](#install)\n"), []
+        )
+
+    def test_setext_heading_with_pipe_anchor(self):
+        self.assertEqual(
+            self.errors_for(
+                "Install | Setup\n---\n\n[x](#install--setup)\n"
+            ),
+            [],
+        )
 
 
 if __name__ == "__main__":
