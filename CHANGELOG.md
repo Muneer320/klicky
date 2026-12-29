@@ -68,6 +68,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
+
 - Use standard JavaScript modules for the Omarchy audio and update helpers so CodeQL can analyze them without Qt-specific parse warnings ([#525](https://github.com/Muneer320/klicky/issues/525)).
 
 - Clear macOS menu status errors when polling recovers and keep explicit action failures visible ([#506](https://github.com/Muneer320/klicky/issues/506)).

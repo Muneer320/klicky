@@ -55,7 +55,11 @@ systemctl --user enable --now klicky.service
 
 ## Arch package
 
-The Arch package definition lives in `packaging/arch/`.
+The Arch package definition lives in `packaging/arch/`. The current Arch GCC runtime
+package split replaces `gcc-libs` with individual libraries. Klicky directly links
+`libgcc_s.so.1`, provided by `libgcc`; it does not need a direct `libstdc++`
+dependency. The package workflow records ELF dependencies and verifies the runtime
+library's package ownership in a current Arch container.
 
 ```bash
 cd packaging/arch

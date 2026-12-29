@@ -1,7 +1,7 @@
 pkgbase = klicky
 	pkgdesc = Low-latency mechanical keyboard sounds for Linux
 	pkgver = 0.9.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/Muneer320/klicky
 	arch = x86_64
 	license = MIT
@@ -10,7 +10,7 @@ pkgbase = klicky
 	depends = alsa-lib
 	depends = libpulse
 	depends = curl
-	depends = gcc-libs
+	depends = libgcc
 	depends = glibc
 	depends = systemd
 	options = !debug
