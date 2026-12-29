@@ -10,6 +10,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Improve issue and pull request templates for reproducibility, verification, documentation impact and contributor ownership guidance ([#507](https://github.com/Muneer320/klicky/issues/507)).
 
+- Add an illustrated native macOS menu bar walkthrough with screenshots for the main menu, Sound Pack submenu, and Audio Output submenu ([#388](https://github.com/Muneer320/klicky/issues/388), [#504](https://github.com/Muneer320/klicky/pull/504)).
 
 - Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
 

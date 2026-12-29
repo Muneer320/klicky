@@ -263,6 +263,7 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/suirindo"><img src="https://github.com/suirindo.png?size=96" width="48" height="48" alt="suirindo" title="suirindo"></a>
 <a href="https://github.com/Bedang-das"><img src="https://github.com/Bedang-das.png?size=96" width="48" height="48" alt="Bedang-das" title="Bedang-das"></a>
 <a href="https://github.com/chandanganta"><img src="https://github.com/chandanganta.png?size=96" width="48" height="48" alt="chandanganta" title="chandanganta"></a>
+<a href="https://github.com/dmoulishaa-27"><img src="https://github.com/dmoulishaa-27.png?size=96" width="48" height="48" alt="dmoulishaa-27" title="dmoulishaa-27"></a>
 <!-- /contributor-avatars -->
 </p>
 
