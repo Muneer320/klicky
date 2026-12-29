@@ -100,13 +100,17 @@ body:
         - Other
         - Unknown or unsure
         - Not applicable
+    validations:
+      required: true
 
   - type: input
     id: environment
     attributes:
       label: Environment
-      description: OS version, CPU architecture and desktop or compositor, if relevant.
+      description: Enter any known OS, architecture or desktop details. Unknown or N/A is acceptable; no terminal commands are required.
       placeholder: macOS, Apple Silicon; or Arch Linux, x86_64, Hyprland
+    validations:
+      required: true
 
   - type: input
     id: version

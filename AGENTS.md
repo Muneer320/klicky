@@ -18,13 +18,7 @@ untested or not applicable information explicitly. Check duplicates,
 related work and existing labels. Do not invent programme, difficulty
 or platform labels.
 
-Confirm assignment before implementation. Each issue has one
-implementation owner unless a maintainer explicitly approves coordinated
-work. Prefer separate child issues for independent implementations.
-
-Check existing claims, assignments and pull requests. Interested
-non-owner issue creators have first right to assignment. Contact them
-before proposing reassignment and establish an agreed handoff.
+Follow the [assignment and implementation ownership policy](CONTRIBUTING.md#assignment-and-implementation-ownership).
 
 Respect contributor authorization, privacy and authorship requirements.
 Follow the existing AI disclosure policy:

@@ -9,8 +9,8 @@ body:
       value: |
         Describe the user problem before proposing an implementation.
         Search existing issues and Discussions to avoid duplicate proposals.
-        If you want to implement this feature, express your interest and
-        wait for confirmed assignment before starting.
+        Before implementing, follow the assignment policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
 
   - type: input
     id: related_issue
@@ -55,7 +55,6 @@ body:
         - Website
         - Cross-platform
         - Other or unsure
-        - Not applicable
 
   - type: dropdown
     id: area
@@ -77,6 +76,8 @@ body:
         - Documentation
         - Contributor tooling
         - Other or unsure
+    validations:
+      required: true
 
   - type: textarea
     id: workaround

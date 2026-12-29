@@ -13,11 +13,7 @@ Explain the problem, the change and why it is needed.
 Use `Closes #NUMBER` only when the PR completes the issue scope.
 Otherwise use `Related to #NUMBER`.
 
-Before implementation, check existing claims, assignments and PRs.
-One issue has one implementation owner unless a maintainer explicitly
-approves coordinated work. Resolve competing claims before coding.
-Interested non-owner issue creators have first right to assignment;
-coordinate handoffs with the maintainer.
+Follow the [assignment and implementation ownership policy](https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership).
 
 ## Approach and tradeoffs
 
@@ -127,14 +123,14 @@ for conditional items that do not apply.
 - [ ] The issue, assignment and related work were checked.
 - [ ] The change is focused and contains no unrelated cleanup.
 - [ ] I understand and have personally reviewed the proposed changes.
-- [ ] Relevant tests and verification results are documented honestly.
+- [ ] New or changed behavior has focused regression tests where useful, and relevant test results are documented honestly.
 - [ ] Failures, blocked checks and untested platforms are disclosed.
 - [ ] Applicable documentation and Unreleased changelog are updated.
 - [ ] Relevant documentation-impact categories are addressed or N/A.
 - [ ] UI evidence is embedded when applicable.
 - [ ] Native input/audio claims have appropriate platform evidence.
 - [ ] CLI, IPC, config and lifecycle compatibility was considered where relevant.
-- [ ] No credentials, typed text, private paths or sensitive data are exposed.
+- [ ] No credentials, typed text, private paths, generated build output, private configuration or other sensitive data are committed or exposed.
 - [ ] Sound assets have appropriate redistribution rights and provenance.
 - [ ] Public documentation follows the project style without em dashes.
 - [ ] Contributor credit is maintained in CONTRIBUTORS.md only.

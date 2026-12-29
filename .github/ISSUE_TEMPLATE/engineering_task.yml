@@ -6,13 +6,8 @@ body:
     attributes:
       value: |
         Keep engineering tasks focused and independently verifiable.
-        Check existing issues, claims, assignments and pull requests.
-        Each issue has one implementation owner unless a maintainer
-        explicitly approves coordinated exceptions.
-        Wait for confirmed assignment before implementation.
-        Prefer separate child issues for independent work.
-        Interested non-owner issue creators have first right to assignment.
-        Coordinate competing claims and handoffs with the maintainer.
+        Follow the assignment and implementation ownership policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
 
   - type: textarea
     id: objective
@@ -53,6 +48,8 @@ body:
         - Contributor tooling
         - Documentation
         - Other or unsure
+    validations:
+      required: true
 
   - type: textarea
     id: scope

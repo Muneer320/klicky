@@ -9,8 +9,8 @@ body:
       value: |
         Keep documentation corrections focused on specific pages or topics.
         Check existing issues and related work before submitting.
-        If you want to implement the correction, request assignment and
-        wait for confirmation before starting.
+        Before implementing, follow the assignment policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
 
   - type: input
     id: affected_page
