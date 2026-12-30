@@ -129,7 +129,8 @@ field; consumers needing manual Pause, Snooze and microphone reasons use the
 dedicated quiet-status v1 response. That v1 response intentionally omits internal
 media quiet and is not a complete report of effective engine quiet. Consumers
 must not infer that playback is unpaused from quiet-status v1 alone when media
-detection is active; media state requires its separate `MediaStatus` contract.
+detection is active. Media status is not exposed yet; its contract is deferred
+to the detector follow-up.
 
 | Module | Responsibility |
 |---|---|
