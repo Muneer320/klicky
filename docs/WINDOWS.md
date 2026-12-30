@@ -83,7 +83,7 @@ Enable registers the Store startup task or sibling desktop shortcut and starts t
 
 </details>
 
-Avoid editing your user PATH while installing or removing Klicky. If setup detects a concurrent change to the user PATH, it warns and leaves PATH unchanged. Windows does not guarantee an atomic update.
+Avoid editing your user PATH while installing or removing Klicky. If setup detects a concurrent change to the user PATH, it warns and leaves PATH unchanged. Windows does not guarantee an atomic update, so an edit between the final check and write can still be overwritten.
 
 ### Optional Pause and Resume keyboard shortcuts
 
