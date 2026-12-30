@@ -67,27 +67,14 @@ For the standalone installer, run in PowerShell:
 irm https://klicky.muneer320.tech/install.ps1 | iex
 ```
 
-The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
+The helper verifies the published installer against its SHA-256 file, opens setup and starts the app without changing Windows security settings. It respects the wizard’s paused-launch choice. Prefer to inspect it first? [Download the script](https://klicky.muneer320.tech/install.ps1). For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
 
-Follow the wizard, choose your login-startup preference, then open Klicky from Start and choose **Resume** from its tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
+Follow the wizard and choose your login-startup preference. Open Klicky from Start if it is not already running, then choose **Resume** in the tray menu if paused. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
 <details>
 <summary><strong>Portable ZIP</strong></summary>
 
 Extract the entire Klicky ZIP into a folder you intend to keep. Open `klicky-desktop.exe`, then use its tray menu. Keep `sounds`, both executables and notices together. If login startup is enabled, leave the folder at the same location.
-
-</details>
-
-<details>
-<summary><strong>PowerShell installer for published Windows downloads</strong></summary>
-
-```powershell
-irm https://klicky.muneer320.tech/install.ps1 | iex
-```
-
-This selects a published Windows installer from the project's GitHub releases, verifies its SHA-256 file and opens the wizard. It uses published assets and does not change Windows security settings. When setup finishes, the helper starts the installed app automatically; no second command is needed. A paused launch selected in the wizard is respected.
-
-Prefer to read it first? [Download the script](https://klicky.muneer320.tech/install.ps1), inspect it and run it in PowerShell.
 
 </details>
 
@@ -138,27 +125,33 @@ Setup downloads the source, prepares missing Rust and Apple build tools, install
 
 If ordinary keys are silent, check **System Settings → Privacy & Security → Input Monitoring** for `~/.local/bin/klicky`. A responsive service can open the audio stream while macOS blocks keyboard events. If macOS prompts for **Accessibility** (called **Device Control and Data Access** on some versions), use the same installed file. If startup fails, the installer shows the file in Finder and retries for up to ten minutes. See [macOS troubleshooting](TROUBLESHOOTING.md#macos) for permission and restart steps.
 
-The menu offers Pause/Resume, Volume, Sound Pack, Refresh Sound Packs, Start/Stop Klicky, Start Klicky at Login and **Check for updates**. The update check runs only when selected and shows the installed and latest stable versions with installation guidance. It does not install an update or change playback. If the CLI is too old to check, upgrade the CLI and helper together. Volume zero mutes without pausing. Quitting the menu helper leaves the daemon running. Changing login startup preserves current playback. Menu actions run asynchronously; failures appear in the menu. Refresh Status retries a failed status check. The helper checks for CLI changes every two seconds and when reopened.
+Use the menu to control playback, volume, sound packs, audio output and login
+startup. Volume zero mutes without pausing; quitting the menu helper leaves the
+engine running. **Check for updates** checks stable releases without installing
+or changing playback. **Refresh Status** retries a failed status check.
 
-Klicky v0.8.0 adds **Audio Output**: follow the macOS default or remember a Core Audio output, inspect availability, and retry without clearing Pause. Output actions require a responsive running engine and its advertised capabilities. A disconnected remembered device stays selected and silent until it returns or you choose another output. Duplicate device names have separate entries; hover to inspect their stable IDs. **Refresh Audio Outputs** reloads the list, and reopening the menu refreshes it too.
-
-Install the CLI and helper from the same revision. An older or unavailable audio backend disables only the new audio controls; existing playback/service controls remain available when their status can be read. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
+Since v0.8.0, **Audio Output** can follow the system default or remember a
+Core Audio device. A disconnected remembered device stays selected and silent
+until it returns or you choose another. Hover over duplicate names to see their
+IDs. Install the CLI and helper from the same revision; unsupported audio
+controls are disabled without disabling otherwise available playback controls.
+See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks) for development.
 
 #### Native menu bar walkthrough
 
 Captured with Klicky `v0.9.0` on macOS `27.2.1` (Build `26B131`, Apple M5, `arm64`, source installer via `install.sh`).
 
-- **Main menu:** Shows live status (`Klicky is Running`), **Refresh Status**, **Check for updates**, independent **Pause** / **Resume** actions (volume zero mutes without pausing), submenus for **Volume**, **Sound Pack**, and **Audio Output**, service controls (**Start Klicky**, **Stop Klicky**, **Start Klicky at Login**), and **Quit Menu Bar App** (`Cmd+Q`, which leaves the daemon running).
+- **Main menu:** Playback, service and login-startup controls.
 
   ![Klicky macOS menu bar dropdown showing Klicky is Running, Refresh Status, Check for updates, enabled Pause, disabled Resume, Volume, Sound Pack, Audio Output submenus, Stop Klicky, Start Klicky at Login, and Quit Menu Bar App](media/macos-menu-overview.jpg)
   *Main Klicky menu bar dropdown while running on macOS 27.2.1 (Pause enabled, Resume and Start Klicky disabled, Start Klicky at Login unchecked matching `autostart: disabled`).*
 
-- **Sound Pack submenu:** Lists the ten bundled packs with a checkmark next to the active pack (`eg-oreo` here), plus **Refresh Sound Packs** to refresh the list of available pack names after adding or removing custom packs (it does not reload audio already held by the engine; see [custom sound packs](SOUND_PACKS.md)).
+- **Sound Pack submenu:** Refresh the list after adding or removing [custom packs](SOUND_PACKS.md); this does not reload the active pack’s audio.
 
   ![Klicky macOS Sound Pack submenu listing ten bundled sound packs with a checkmark beside eg-oreo and Refresh Sound Packs at the bottom](media/macos-menu-sound-packs.jpg)
   *Sound Pack submenu showing the active pack (`eg-oreo`) and Refresh Sound Packs.*
 
-- **Audio Output submenu:** Displays the active Core Audio output at the top (`Output: MacBook Air Speakers`), lets you **Follow System Default** or select a specific output device, and provides **Retry Audio** (without clearing manual Pause) and **Refresh Audio Outputs**.
+- **Audio Output submenu:** Select a device, refresh the list or retry audio without clearing Pause.
 
   ![Klicky macOS Audio Output submenu showing Output MacBook Air Speakers, checked Follow System Default, MacBook Air Speakers System Default, Retry Audio, and Refresh Audio Outputs](media/macos-menu-audio-output.jpg)
   *Audio Output submenu following the system default (`MacBook Air Speakers`).*

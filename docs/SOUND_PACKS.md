@@ -114,7 +114,7 @@ Back up the old custom pack, remove it using the steps above, then copy the new 
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
-On macOS, user packs go in `~/Library/Application Support/klicky/sounds`. Windows standalone/Scoop copies use `%LOCALAPPDATA%\Klicky\sounds`; new Microsoft Store data uses the [package-private sounds folder](WINDOWS.md#files-and-custom-sounds). Back up Store custom packs before Reset or uninstall. Bundled packs stay in `sounds` beside the executable. Windows user packs override bundled names using Windows ordinal comparison. Windows validates pack names, bounds discovery/preparation and rejects malformed or incomplete OGG containers; see the [Windows guide](WINDOWS.md). Use the tray or CLI for live changes instead of editing active configuration.
+Use the platform-specific locations in [Directory layout](#directory-layout). Windows user packs override bundled names using Windows ordinal comparison; see [Windows storage](WINDOWS.md#files-and-custom-sounds) and [Validate a pack](#validate-a-pack). Use the tray or CLI for live changes instead of editing active configuration.
 
 ### Generate a pack from a slice table
 
@@ -336,7 +336,7 @@ This example turns one short click in a recording you made into a working pack t
 
    Names must match the [supported key names](#supported-key-names) exactly. Add more keys the same way, using a separate recorded sound for each one you want to differ. Check the [range rules and platform limits](#range-validation-and-platform-limits) before using start times near the end of a recording.
 
-5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack). A successful offline `klicky switch` only saves the folder name; it is not a check that the audio loads.
+5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack).
 
 Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
 
