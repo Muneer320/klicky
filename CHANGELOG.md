@@ -76,6 +76,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Track Explorer across Windows login measurement trials and withhold route comparisons when Explorer is missing or unstable ([#62](https://github.com/Muneer320/klicky/issues/62)).
+
 - Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
 
 - Use standard JavaScript modules for the Omarchy audio and update helpers so CodeQL can analyze them without Qt-specific parse warnings ([#525](https://github.com/Muneer320/klicky/issues/525)).
