@@ -569,6 +569,28 @@ class MarkdownLinkTests(unittest.TestCase):
             ["broken link: README.md -> missing.md"],
         )
 
+    def test_command_example_script_paths_are_checked(self):
+        path = check_docs.ROOT / "README.md"
+        errors = []
+        check_docs._check_command_examples_file(
+            path,
+            "```bash\npython3 scripts/missing.py\n```\n",
+            errors,
+            tracked=({"scripts/check-docs.py"}, {"scripts"}),
+        )
+        self.assertEqual(
+            errors,
+            ["missing script in command example: README.md:2 -> scripts/missing.py"],
+        )
+        errors = []
+        check_docs._check_command_examples_file(
+            path,
+            "```powershell\npy -3 scripts/check-docs.py\n```\n",
+            errors,
+            tracked=({"scripts/check-docs.py"}, {"scripts"}),
+        )
+        self.assertEqual(errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

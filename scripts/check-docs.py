@@ -645,6 +645,46 @@ def check_markdown_structure(errors: list[str]) -> None:
         _check_markdown_structure_file(path, text, errors)
 
 
+def _check_command_examples_file(path, text, errors, tracked=None):
+    """Check script paths named in shell examples exist in the repository.
+
+    This is deliberately narrow and deterministic: commands are never run,
+    external tools are not checked, and only repository script paths such as
+    scripts/check-docs.py are validated.
+    """
+    if tracked is None:
+        tracked = tracked_repository_paths()
+    tracked_files = tracked[0] if tracked else set()
+    fence = None
+    language = ""
+    for number, raw in enumerate(text.splitlines(), 1):
+        if fence:
+            if _fence_close(raw, fence):
+                fence = None
+                language = ""
+                continue
+            if language not in {"bash", "sh", "shell", "powershell", "pwsh"}:
+                continue
+            for script in re.findall(r"(?<![\w./-])(scripts/[A-Za-z0-9_.-]+\.(?:py|sh))(?![\w.-])", raw):
+                if tracked and script not in tracked_files:
+                    errors.append(
+                        f"missing script in command example: {_display_path(path)}:{number} -> {script}"
+                    )
+            continue
+        opened = _fence_open(raw)
+        if opened:
+            fence = opened
+            match = _fence_match(raw)
+            language = match.group(2).strip().split()[0].lower() if match and match.group(2).strip() else ""
+
+
+def check_command_examples(errors: list[str]) -> None:
+    tracked = tracked_repository_paths()
+    for path in repository_files("*.md"):
+        text = path.read_text(encoding="utf-8")
+        _check_command_examples_file(path, text, errors, tracked)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Check Markdown and local links offline (no network access)."
@@ -654,6 +694,7 @@ def main(argv=None):
     check_markdown_links(errors)
     check_em_dashes(errors)
     check_markdown_structure(errors)
+    check_command_examples(errors)
     check_svg(errors)
     if errors:
         print("Documentation checks failed:")
