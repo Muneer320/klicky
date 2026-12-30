@@ -316,6 +316,34 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertNotIn("<code>1</code>", release)
         self.assertNotIn("<code>0</code>", release)
 
+    def test_link_label_keeps_a_bracketed_code_span(self):
+        # A closing bracket inside a code span must not end the link label.
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- See [`items[0]`](docs/CLI.md) and `plain`.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+        release = page.split('id="v1.0.0"', 1)[1].split("</details>", 1)[0]
+
+        self.assertIn(
+            '<a href="https://github.com/Muneer320/klicky/blob/v1.0.0/docs/CLI.md" '
+            'target="_blank" rel="noopener noreferrer"><code>items[0]</code></a>',
+            release,
+        )
+        self.assertNotIn("](docs/CLI.md)", release)
+        self.assertIn("<code>plain</code>", release)
+
+    def test_link_label_mixes_code_spans_and_text(self):
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- Run [`--dry-run` first](https://example.com/cli) if needed.\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+
+        self.assertIn(
+            '<a href="https://example.com/cli" target="_blank" '
+            'rel="noopener noreferrer"><code>--dry-run</code> first</a>',
+            page,
+        )
+
     def test_only_published_versions_are_releases(self):
         text = (CHANGELOG_FIXTURES / "multiple-releases.md").read_text(
             encoding="utf-8")
@@ -526,7 +554,7 @@ class ChangelogPageTests(unittest.TestCase):
                 ["git", "init", "-q"],
                 ["git", "add", "CHANGELOG.md"],
                 ["git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add"],
-                ["git", "tag", "v1.0.0"],
+                ["git", "-c", "tag.gpgsign=false", "tag", "v1.0.0"],
             ):
                 subprocess.run(command, cwd=root, env=environment, check=True,
                                capture_output=True)

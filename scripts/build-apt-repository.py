@@ -30,8 +30,8 @@ CHANGELOG_TEMPLATE = "packaging/apt/changelog.html"
 CHANGELOG_RELEASE = re.compile(
     r"(?P<version>\d+\.\d+\.\d+)(?:\s+-\s+(?P<date>\d{4}-\d{2}-\d{2}))?"
 )
-CHANGELOG_LINK = re.compile(
-    r"\[(?P<label>[^\]\n]+)\]\((?P<url>(?:[^()\s]|\([^()\s]*\))+)\)"
+CHANGELOG_DESTINATION = re.compile(
+    r"(?P<url>(?:[^()\s]|\([^()\s]*\))+)\)"
 )
 CHANGELOG_CODE = re.compile(r"`(?P<code>[^`\n]+)`")
 CHANGELOG_SCHEMES = {"http", "https"}
@@ -299,7 +299,41 @@ def working_copy_ref(source_commit: str | None) -> str:
     return value if re.fullmatch(r"[0-9A-Fa-f]{7,40}", value) else "master"
 
 
-def render_changelog_link(match: re.Match, ref: str) -> str:
+def split_changelog_link(text: str, position: int) -> tuple[str, str, int] | None:
+    """Return ``(label, url, end)`` for the Markdown link at ``position``.
+
+    A complete code span is one unit inside the label, so a closing bracket
+    inside one does not end it. An opening bracket or a line break outside a
+    code span still means this is not a link this renderer resolves, which is
+    the behaviour the label pattern had before code spans were supported.
+    """
+    if text[position] != "[":
+        return None
+    index = position + 1
+    while index < len(text):
+        char = text[index]
+        if char in "\n[":
+            return None
+        if char == "`":
+            span = CHANGELOG_CODE.match(text, index)
+            index = span.end() if span is not None else index + 1
+            continue
+        if char == "]" and text.startswith("](", index):
+            if index == position + 1:
+                return None
+            destination = CHANGELOG_DESTINATION.match(text, index + 2)
+            if destination is None:
+                return None
+            return (
+                text[position + 1:index],
+                destination.group("url"),
+                destination.end(),
+            )
+        index += 1
+    return None
+
+
+def render_changelog_link(label: str, url: str, ref: str) -> str:
     """Render one Markdown link, rejecting unsafe destinations.
 
     The label is already escaped, and a code span inside it keeps the whole link
@@ -307,26 +341,25 @@ def render_changelog_link(match: re.Match, ref: str) -> str:
     repository-relative destination resolves at, so a released note links to the
     file as it stood at its release tag.
     """
-    label = CHANGELOG_CODE.sub(
-        lambda code: f"<code>{code.group('code')}</code>", match.group("label"))
-    url = match.group("url")
+    rendered = CHANGELOG_CODE.sub(
+        lambda code: f"<code>{code.group('code')}</code>", label)
     if "`" in url:
         # A code span inside a destination is not a usable URL.
-        return label
+        return rendered
     try:
         parsed = urlsplit(url)
     except ValueError:
         # A malformed destination such as https://[broken must not stop the
         # build; the label stays as plain text.
-        return label
+        return rendered
     if parsed.scheme:
         if parsed.scheme.lower() not in CHANGELOG_SCHEMES:
-            return label
-        return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
+            return rendered
+        return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{rendered}</a>'
     if parsed.netloc or url.startswith("//"):
-        return label
+        return rendered
     if url.startswith("#"):
-        return f'<a href="{url}">{label}</a>'
+        return f'<a href="{url}">{rendered}</a>'
     # Relative destinations in CHANGELOG.md point at repository files, which are
     # not published with the website, so resolve them on GitHub at the revision
     # these notes were read from.
@@ -334,7 +367,7 @@ def render_changelog_link(match: re.Match, ref: str) -> str:
     revision = html.escape(ref, quote=True)
     return (
         f'<a href="{REPOSITORY_URL}/blob/{revision}/{path}" '
-        f'target="_blank" rel="noopener noreferrer">{label}</a>'
+        f'target="_blank" rel="noopener noreferrer">{rendered}</a>'
     )
 
 
@@ -355,10 +388,11 @@ def render_changelog_inline(text: str, ref: str) -> str:
             rendered.append(f"<code>{code.group('code')}</code>")
             position = code.end()
             continue
-        link = CHANGELOG_LINK.match(escaped, position)
+        link = split_changelog_link(escaped, position)
         if link is not None:
-            rendered.append(render_changelog_link(link, ref))
-            position = link.end()
+            label, url, end = link
+            rendered.append(render_changelog_link(label, url, ref))
+            position = end
             continue
         rendered.append(escaped[position])
         position += 1
