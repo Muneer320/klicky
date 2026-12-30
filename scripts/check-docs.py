@@ -215,6 +215,7 @@ def _check_markdown_file_links(path, text, errors, tracked=None):
         line = _without_inline_code(line)
         if _REFERENCE_DEF_RE.match(line):
             continue
+        line = re.sub(r'\[[^\]]*\]\([^)]*"[^"]*"\)', "", line)
         for match in _REFERENCE_USE_RE.finditer(line):
             label = match.group(2) or match.group(1)
             if label.startswith("^"):
@@ -225,7 +226,7 @@ def _check_markdown_file_links(path, text, errors, tracked=None):
                     f"{_display_path(path)}:{number} [{label}]"
                 )
     for destination, _line in html_link_destinations(text):
-        _check_destination(path, destination, errors, tracked)
+        _check_destination(path, destination, errors, tracked, html_decoded=True)
 
 
 def check_markdown_links(errors: list[str]) -> None:
@@ -255,7 +256,7 @@ _REFERENCE_DEF_RE = re.compile(
     r"(?:<([^>\s]+)>|(\S+))"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
 )
-_REFERENCE_USE_RE = re.compile(r"(?<!\\)!?\[([^\]]*)\]\[([^\]]*)\]")
+_REFERENCE_USE_RE = re.compile(r"(?<!\\)!?\[((?:\\.|[^\]\\])*)\]\[((?:\\.|[^\]\\])*)\]")
 _AUTOLINK_RE = re.compile(r"<((?:https?://|mailto:)[^>\s]+)>", re.IGNORECASE)
 _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
@@ -560,8 +561,10 @@ def tracked_repository_paths():
     return files, directories
 
 
-def _check_destination(path, destination, errors, tracked=None):
-    destination = html_module.unescape(destination.strip())
+def _check_destination(path, destination, errors, tracked=None, html_decoded=False):
+    destination = destination.strip()
+    if not html_decoded:
+        destination = html_module.unescape(destination)
     destination = re.sub(r"\\([\\`*{}\[\]()#+\-.!_>~|])", r"\1", destination)
     if not destination or destination == "#":
         return
@@ -606,8 +609,8 @@ def _check_destination(path, destination, errors, tracked=None):
         return
     if re.fullmatch(r"L\d+(?:-L\d+)?", fragment):
         return
-    anchor = fragment.removeprefix("user-content-")
-    if anchor not in document_anchors(target):
+    anchors = document_anchors(target)
+    if fragment not in anchors and fragment.removeprefix("user-content-") not in anchors:
         errors.append(f"broken anchor: {_display_path(path)} -> {destination}")
 
 

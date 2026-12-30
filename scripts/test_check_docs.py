@@ -590,7 +590,22 @@ class MarkdownLinkTests(unittest.TestCase):
             tracked=({"scripts/check-docs.py"}, {"scripts"}),
         )
         self.assertEqual(errors, [])
+    def test_reference_inside_inline_title_ignored(self):
+        self.write("guide.md")
+        self.assertEqual(self.errors_for('[guide](guide.md "example [x][y]")'), [])
 
+    def test_escaped_bracket_reference(self):
+        self.write("guide.md")
+        self.assertEqual(self.errors_for(r"[x][a\]b]" + "\n\n" + r"[a\]b]: guide.md"), [])
+
+    def test_user_content_anchors(self):
+        self.write("guide.md", "# Install\n\n<a id=\"user-content-custom\"></a>\n")
+        self.assertEqual(self.errors_for("[a](guide.md#user-content-install) [b](guide.md#user-content-custom)"), [])
+
+    def test_html_entity_not_double_decoded(self):
+        self.write("a&copy;.md")
+        self.assertEqual(self.errors_for('<a href="a&amp;copy;.md">x</a>'), [])
 
 if __name__ == "__main__":
     unittest.main()
+
