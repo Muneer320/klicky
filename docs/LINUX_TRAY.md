@@ -51,7 +51,7 @@ For direct runs, a directory-containing relative `--cli` path is anchored to the
 
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 
-The tray refreshes status every 10 seconds and when opened. Commands time out after 5 seconds for status/audio, 10 seconds for controls and 25 seconds for update checks. Quitting cancels background work but not an independent terminal update. Use `--refresh-seconds 2..60` for diagnosis.
+CLI commands run off menu callbacks with stdout and stderr bounded to 64 KiB each. Timeouts are 5 seconds for status/audio, 10 seconds for controls and 25 seconds for update checks. Status refreshes every 10 seconds and when opened; explicit actions cancel pending background queries. Quitting cancels helper-owned work and terminates its CLI process group, but not an independent terminal update. Use `--refresh-seconds 2..60` for diagnosis.
 
 ## Login startup, upgrade and removal
 

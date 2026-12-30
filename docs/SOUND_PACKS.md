@@ -114,7 +114,7 @@ Back up the old custom pack, remove it using the steps above, then copy the new 
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
-Use the platform-specific locations in [Directory layout](#directory-layout). Windows user packs override bundled names using Windows ordinal comparison; see the [Windows guide](WINDOWS.md) for validation and storage details. Use the tray or CLI for live changes instead of editing active configuration.
+Use the platform-specific locations in [Directory layout](#directory-layout). Windows user packs override bundled names using Windows ordinal comparison; see [Windows storage](WINDOWS.md#files-and-custom-sounds) and [Validate a pack](#validate-a-pack). Use the tray or CLI for live changes instead of editing active configuration.
 
 ### Generate a pack from a slice table
 

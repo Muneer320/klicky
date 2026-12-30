@@ -48,7 +48,9 @@ separately and must update the privacy/security statements before enabling reque
 The coordination lease holds OS-backed exclusion across a caller-owned bounded
 check, rechecks the live preference and actual current executable's installation
 route after acquiring ownership, and atomically publishes private, versioned
-metadata separately from playback configuration. Windows denies sharing on the
+metadata separately from playback configuration. Coordination fails before
+creating files without an absolute per-user data root; it never falls back to
+the working directory. Windows denies sharing on the
 persistent lock handle; Unix uses `flock`. Never unlink an owned lock to recover.
 Dropping or crashing releases exclusion; a prepublished retry reservation prevents
 automatic retry storms. A waiting manual caller reuses a completed result. Native

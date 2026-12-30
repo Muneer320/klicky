@@ -162,9 +162,10 @@ Microsoft Store updates have a separate build, certification and publication lif
 
 Klicky has a public, signed APT repository at [muneer320.github.io/klicky](https://muneer320.github.io/klicky/), using suite `stable`, component `main`, and architecture `amd64`.
 
-For installation, retained versions and service commands, see the
-[APT repository guide](APT_REPOSITORY.md). For the release-promotion workflow
-and deployment safeguards, follow [APT publication](MAINTAINING_APT.md#publication).
+For installation and service commands, see the [APT repository guide](APT_REPOSITORY.md).
+Use `apt-cache policy klicky` to inspect available versions and the current candidate.
+For retained versions, release promotion and deployment safeguards, follow
+[APT publication](MAINTAINING_APT.md#publication).
 
 Publication requires the configured signing secrets and GitHub Pages deployment permissions. The workflow stops if it cannot authenticate and recover every package version from the currently published APT index. See the guide for prerequisites, publication steps, test coverage, and key rotation.
 

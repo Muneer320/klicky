@@ -69,7 +69,7 @@ irm https://klicky.muneer320.tech/install.ps1 | iex
 
 The helper verifies the published installer against its SHA-256 file, opens setup and starts the app without changing Windows security settings. It respects the wizard’s paused-launch choice. Prefer to inspect it first? [Download the script](https://klicky.muneer320.tech/install.ps1). For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
 
-Follow the wizard and choose your login-startup preference. Use **Resume** in the tray menu if you launched paused. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
+Follow the wizard and choose your login-startup preference. Open Klicky from Start if it is not already running, then choose **Resume** in the tray menu if paused. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
 <details>
 <summary><strong>Portable ZIP</strong></summary>

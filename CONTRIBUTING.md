@@ -20,8 +20,9 @@ starting work. Express implementation interest on the relevant issue
 and wait for confirmed assignment.
 
 Each issue has one implementation owner unless a maintainer explicitly
-approves coordinated work. Prefer separate child issues when work can
-be implemented independently.
+approves coordinated work. Do not open a competing implementation PR;
+ask the maintainer for a separate task or coordinated scope. Prefer separate
+child issues when work can be implemented independently.
 
 A non-owner issue creator who expresses implementation interest has
 first right to assignment. Contact that contributor before proposing
