@@ -8,6 +8,12 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Document the published WinGet package and add its Windows install, upgrade and removal commands to the website ([#93](https://github.com/Muneer320/klicky/issues/93)).
+
+- Improve issue and pull request templates for reproducibility, verification, documentation impact and contributor ownership guidance ([#507](https://github.com/Muneer320/klicky/issues/507)).
+
+- Add an illustrated native macOS menu bar walkthrough with screenshots for the main menu, Sound Pack submenu, and Audio Output submenu ([#388](https://github.com/Muneer320/klicky/issues/388), [#504](https://github.com/Muneer320/klicky/pull/504)).
+
 - Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
 
 - Document macOS Shortcuts actions for Pause and Resume, including executable paths, optional keyboard shortcuts, playback verification and removal ([#382](https://github.com/Muneer320/klicky/issues/382)).
@@ -67,6 +73,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Add opt-in static Fish completions for Linux/macOS commands, with per-command flags and manual installation/removal instructions ([#366](https://github.com/Muneer320/klicky/issues/366)).
 
 ### Fixed
+
+- Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
 
 - Use standard JavaScript modules for the Omarchy audio and update helpers so CodeQL can analyze them without Qt-specific parse warnings ([#525](https://github.com/Muneer320/klicky/issues/525)).
 

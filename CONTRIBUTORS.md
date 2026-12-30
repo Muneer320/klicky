@@ -32,6 +32,8 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [Bedang-das](https://github.com/Bedang-das) | Optional retro electronic example sound pack and reproducible synthesizer | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABedang-das) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bedang-das) |
 | [sumitjp07](https://github.com/sumitjp07) | Reliable documentation link and Markdown checks in CI | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Asumitjp07) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=sumitjp07) |
 | [chandanganta](https://github.com/chandanganta) | macOS Shortcuts documentation and manual playback control testing | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Achandanganta) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=chandanganta) |
+| [mourya-2007](https://github.com/mourya-2007) | Issue and pull request templates, contributor workflow and ownership guidance | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Amourya-2007) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=mourya-2007) |
+| [dmoulishaa-27](https://github.com/dmoulishaa-27) | Illustrated macOS menu bar walkthrough and verification on Apple Silicon | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Admoulishaa-27) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=dmoulishaa-27) |
 
 ## Join the contributors
 

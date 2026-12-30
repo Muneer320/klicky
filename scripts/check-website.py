@@ -464,6 +464,7 @@ def check_site(site: Path):
             targets = {
                 "macos-homebrew": ["macos-homebrew", "os-macos"],
                 "windows-scoop": ["os-windows", "windows-scoop"],
+                "windows-winget": ["os-windows", "windows-winget"],
                 "linux-source": ["linux-source", "os-linux"],
                 "os-macos": ["macos-command", "os-macos"],
             }
@@ -473,6 +474,17 @@ def check_site(site: Path):
                     assert page.goto(url + "guide.html").status == 200
                     assert page.goto(f"{url}#{fragment}").status == 200
                     check_tabs(page, expected)
+                    if fragment == "windows-winget":
+                        command = "winget install --id Muneer320.Klicky --exact --source winget"
+                        assert page.locator("#install-winget").inner_text() == command
+                        button = page.locator('[data-copy="install-winget"]')
+                        assert button.is_visible()
+                        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+                            configurable: true, value: {writeText: async text => {window.wingetCopy = text;}}
+                        })""")
+                        button.click()
+                        page.wait_for_function("document.querySelector('[data-copy=install-winget]').textContent === 'Copied'")
+                        assert page.evaluate("window.wingetCopy") == command
                     os_panel = next(panel for panel in expected if panel.startswith("os-"))
                     check_os_hint(page, page.locator(f"#{os_panel}-tab").inner_text())
                     assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")

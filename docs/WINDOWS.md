@@ -8,7 +8,13 @@ Use Klicky on a **Windows 11 x64 desktop**. Its tray menu changes sounds and vol
 for installation and Store-managed updates. Open Klicky from Start and use its
 tray menu. Login startup is optional. [Store setup and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#microsoft-store).
 
-For the standalone installer, run in PowerShell:
+WinGet is also available:
+
+```powershell
+winget install --id Muneer320.Klicky --exact --source winget
+```
+
+Open Klicky from Start after setup and choose **Resume** from its tray menu. [WinGet updates and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#winget). Choose one installation method. For the standalone setup helper, run in PowerShell:
 
 ```powershell
 irm https://klicky.muneer320.tech/install.ps1 | iex
