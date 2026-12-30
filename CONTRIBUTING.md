@@ -72,8 +72,35 @@ Please keep credits factual and limited to the work being contributed. You can r
 
 The pinned [contributor tracker](https://github.com/Muneer320/klicky/issues/396)
 lists open tasks, descriptions, labels, assignments and pull requests. Its generated
-section refreshes when issue or PR metadata changes; discussion and claims stay
-on the individual issues.
+section refreshes on issue and PR changes and around 00:17 and 12:17 UTC each
+day. GitHub can delay scheduled runs. Discussion and claims stay on each issue.
+
+**Assigned for** counts completed 12-hour periods since each current assignee's
+uninterrupted assignment began. It shows `Less than 0.5 days` for the first
+12 hours and `Unknown` when history is unusable. Reassignment resets that
+person's time. Age never closes an issue or removes an assignee.
+
+Run `python3 -B scripts/test_contributor_tracker.py` for offline tests. With
+GitHub CLI authenticated, run `python3 -B scripts/update-contributor-tracker.py`
+to preview Markdown without publishing. Each run reads paginated open issues
+and PRs and one event history per assigned issue. Failed reads stop the update
+and unchanged output skips the write.
+
+GitHub lists and events can change during a refresh. If a matching assignment
+event falls after the refresh start time, the tracker shows `Unknown` until
+a later refresh can calculate the duration. When an open issue or PR list
+requires multiple requests, the tracker reads that list twice. The initial
+lists and assignment histories share 150 requests. Each second read gets
+at most as many requests as its first read. The entire snapshot is bounded
+by 300 requests and a single 150-second deadline. If a second read needs
+another page, the refresh stops. Duplicate numbers in either read or different
+sets of numbers between reads stop publication. Comparing the issue or PR
+numbers from two paginated reads can detect some skipped or duplicate rows,
+but it cannot guarantee a complete or atomic snapshot. Changes can occur
+during either read, between the reads, or after verification.
+
+The tracker body is checked again before writing, but a concurrent
+edit between that check and the write can still be overwritten.
 
 Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
 find available work and check its current status. Keep discussion on the original
