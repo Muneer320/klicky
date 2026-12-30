@@ -232,7 +232,11 @@ Use an existing Python 3 installation; the optional root `.venv/` is described i
 
 This command checks documentation only; it does not replace the APT or website checks above.
 
-Scope note: this extends the existing check rather than adding a parallel one. The Ubuntu job in `ci.yml` already ran `scripts/check-docs.py` and its unit tests on pull requests, and the docs-only scope in that workflow keeps unrelated platform checks out of documentation-only changes. The scan covers every tracked Markdown file, including `README.md` and the website guide in `docs/WEBSITE.md`; the separate API and website checks above are unchanged.
+Scope note: this extends the existing check rather than adding a parallel one. The Ubuntu job in `ci.yml` already ran `scripts/check-docs.py` and its unit tests on pull requests, and the docs-only scope in that workflow keeps unrelated platform checks out of documentation-only changes. The scan covers every tracked Markdown file, including `README.md`, `AGENTS.md`, and the website guide in `docs/WEBSITE.md`.
+
+Generated Markdown policy: tracked generated Markdown is checked like hand-written Markdown, because it is part of the repository readers see. Untracked generated output is not checked and must not be committed unless a maintainer explicitly requires it. If a tracked generated file fails, fix its generator or source and regenerate it; do not hand-edit generated output to silence the checker.
+
+Existing check inventory and gaps: `ci.yml` runs this documentation checker and its unit tests, plus platform, package, dependency, and website checks selected by change scope. `scripts/check-website.py` covers the website, and the APT tests cover repository packaging. Those checks are unchanged. Gaps remain deliberate: external URLs are not fetched, command examples are not executed, and only repository script paths named in shell examples are checked for existence. External tools, flags, and runtime behaviour in examples still need human review.
 
 ## macOS menu checks
 
