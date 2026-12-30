@@ -194,7 +194,8 @@ PYTHONUTF8=1 python3 -B scripts/check-docs.py
 [CI](.github/workflows/ci.yml) and [package validation](.github/workflows/packages.yml)
 select checks by changed paths; shared build inputs, unknown paths, scheduled
 and manual runs retain full coverage. Required gates fail if scope detection
-fails. Release candidates retain exact-source native package checks (including
+fails. When native checks are not selected, the macOS-named gate runs on Linux
+and does not establish native macOS coverage. Release candidates retain exact-source native package checks (including
 Intel and Apple Silicon) and Defender scanning. PRs restore caches only;
 trusted master pushes populate them.
 
