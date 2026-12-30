@@ -333,6 +333,27 @@ def split_changelog_link(text: str, position: int) -> tuple[str, str, int] | Non
     return None
 
 
+def skip_malformed_bracket(text: str, position: int) -> int:
+    """Return the index just past a bracket run that is not a link.
+
+    The whole run stays literal, so a nested opening bracket cannot re-scan a
+    later ``](`` and linkify part of a malformed label.
+    """
+    index = position + 1
+    while index < len(text):
+        char = text[index]
+        if char == "\n":
+            return index
+        if char == "`":
+            span = CHANGELOG_CODE.match(text, index)
+            index = span.end() if span is not None else index + 1
+            continue
+        if char == "]":
+            return index + 1
+        index += 1
+    return len(text)
+
+
 def render_changelog_link(label: str, url: str, ref: str) -> str:
     """Render one Markdown link, rejecting unsafe destinations.
 
@@ -392,6 +413,12 @@ def render_changelog_inline(text: str, ref: str) -> str:
         if link is not None:
             label, url, end = link
             rendered.append(render_changelog_link(label, url, ref))
+            position = end
+            continue
+        if escaped[position] == "[":
+            # A bracket run that is not a link stays literal as a whole.
+            end = skip_malformed_bracket(escaped, position)
+            rendered.append(escaped[position:end])
             position = end
             continue
         rendered.append(escaped[position])

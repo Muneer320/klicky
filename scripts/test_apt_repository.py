@@ -332,6 +332,19 @@ class ChangelogPageTests(unittest.TestCase):
         self.assertNotIn("](docs/CLI.md)", release)
         self.assertIn("<code>plain</code>", release)
 
+    def test_malformed_nested_label_is_not_partially_linkified(self):
+        # A nested opening bracket makes the label malformed; the whole bracket
+        # run must stay literal instead of a later "](" linkifying part of it.
+        text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
+                "- See [items[0](https://example.com) then [ok](https://example.org).\n")
+        page = apt_repository.render_changelog(
+            ["1.0.0-1"], text, tagged_changelog=lambda version: text)
+        release = page.split('id="v1.0.0"', 1)[1].split("</details>", 1)[0]
+
+        self.assertIn("[items[0](https://example.com)", release)
+        self.assertNotIn('href="https://example.com"', release)
+        self.assertIn('href="https://example.org"', release)
+
     def test_link_label_mixes_code_spans_and_text(self):
         text = ("## 1.0.0 - 2026-01-01\n\n### Added\n\n"
                 "- Run [`--dry-run` first](https://example.com/cli) if needed.\n")
