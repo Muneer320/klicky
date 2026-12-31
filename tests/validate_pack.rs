@@ -373,6 +373,66 @@ fn shipped_packs_load_and_validate_offline() {
     assert!(count > 0);
 }
 
+#[test]
+fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let pack = root.join("examples/sound-packs/typewriter-tactile");
+    let config: serde_json::Value =
+        serde_json::from_slice(&fs::read(pack.join("config.json")).unwrap()).unwrap();
+    let defines = config["defines"].as_object().unwrap();
+    let sound_pack =
+        klicky::SoundPack::load(&pack).unwrap_or_else(|err| panic!("{}: {err:#}", pack.display()));
+    for key in [
+        "KeyA",
+        "KeyZ",
+        "Num0",
+        "Num9",
+        "SemiColon",
+        "ControlLeft",
+        "F12",
+        "Kp1",
+        "LeftArrow",
+        "Tab",
+        "Escape",
+        "Space",
+        "Return",
+        "KpReturn",
+        "Backspace",
+        "Delete",
+        "KpDelete",
+    ] {
+        assert!(defines.contains_key(key), "missing typewriter key {key}");
+        assert!(
+            sound_pack
+                .samples
+                .get(key)
+                .is_some_and(|samples| !samples.is_empty()),
+            "typewriter key {key} has no playable samples"
+        );
+    }
+    assert!(
+        defines.len() >= 100,
+        "expected ordinary and special key coverage"
+    );
+
+    let output = Command::new(env!("CARGO_BIN_EXE_klicky"))
+        .arg("validate-pack")
+        .arg(&pack)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("Sound pack is valid"),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn unix_validation_rejects_non_regular_input() {

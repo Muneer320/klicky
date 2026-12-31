@@ -14,6 +14,18 @@ my-pack/
 
 Install a pack by copying its directory into your user sound directory, then select it. The steps below use a pack folder named `my-pack` in the current directory.
 
+### Optional example packs
+
+The repository includes community-created packs outside the bundled sounds and
+installers. For example, [Typewriter Tactile](../examples/sound-packs/typewriter-tactile/)
+is an original synthesized typewriter-inspired pack with distinct Space, Return
+and Backspace sounds. Its [README](../examples/sound-packs/typewriter-tactile/README.md)
+documents regeneration and licensing. Validate it from the repository root with:
+
+```text
+klicky validate-pack examples/sound-packs/typewriter-tactile
+```
+
 ### Linux
 
 Klicky uses `$XDG_CONFIG_HOME/klicky/sounds`, normally `~/.config/klicky/sounds`:

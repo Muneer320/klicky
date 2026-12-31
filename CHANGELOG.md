@@ -8,6 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add the optional, originally synthesized `typewriter-tactile` example sound pack with distinct Space, Return and Backspace sounds ([#379](https://github.com/Muneer320/klicky/issues/379)).
 - Show assignment durations in the contributor tracker and refresh twice daily ([#523](https://github.com/Muneer320/klicky/issues/523)).
 - Document the published WinGet package and add its Windows install, upgrade and removal commands to the website ([#93](https://github.com/Muneer320/klicky/issues/93)).
 
