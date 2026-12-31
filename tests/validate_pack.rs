@@ -417,15 +417,10 @@ fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
         .arg(&pack)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(output.stderr.is_empty());
     assert!(
-        String::from_utf8_lossy(&output.stdout)
-            .contains("Sound pack is valid"),
+        String::from_utf8_lossy(&output.stdout).contains("Sound pack is valid"),
         "{}",
         String::from_utf8_lossy(&output.stdout)
     );

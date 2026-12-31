@@ -73,12 +73,9 @@ Fish loads the file automatically when you complete `klicky`. For a one-session
 preview without installing it, run `source packaging/completions/klicky.fish`.
 Try `klicky au<Tab>` and `klicky service autostart <Tab>`.
 
-Completions offer the Unix commands, nested commands and their flags. They do not
-run Klicky, discover devices, read your packs, change settings or contact the
-network. Type pack names, volume values and device IDs yourself. Windows uses a
-different CLI and is not covered by this file.
-The file checks the OS once when loaded: backend suggestions are `pulse-audio`
-on Linux (including PipeWire's PulseAudio interface) and `core-audio` on macOS.
+Static completions cover Unix commands and flags without running Klicky or
+accessing the network. Enter pack names, volumes and device IDs yourself.
+Backend suggestions are OS-specific; Windows is not covered.
 
 To remove the installed copy, run
 `rm ~/.config/fish/completions/klicky.fish` (adjust for `XDG_CONFIG_HOME` if set),
@@ -178,15 +175,13 @@ klicky status
 
 A successful live pack/volume command confirms the change was prepared, saved and applied. An error or timeout means the change is not confirmed; inspect status and logs before retrying. Use controls rather than editing configuration while the app runs.
 
-On Linux and macOS, the `volume` confirmation and the text `status` volume field print the chosen 0.0 to 1.0 value. A quiet setting such as `0.04` stays `0.04` instead of rounding to `0.0`, and the endpoints stay `0.0` and `1.0`. `status --json` continues to emit a numeric volume value.
+On Linux and macOS, text output preserves small nonzero volume values; JSON volume remains numeric.
 
 Service commands manage systemd user units on Linux, LaunchAgents on macOS and a per-user desktop app on Windows. Store installations use a Windows startup task; standalone installations use an owned Startup shortcut. They do not install an elevated Windows service. Windows can independently disable or defer login startup.
 
 ## macOS Shortcuts for Pause and Resume
 
-Use the built-in macOS Shortcuts app to pause or resume Klicky without opening
-a terminal. These shortcuts use the existing CLI commands and do not require
-a new background process, keyboard listener or login startup registration.
+Use the built-in macOS Shortcuts app to run the existing Pause and Resume CLI commands without opening a terminal.
 
 ### Find the Klicky executable
 
