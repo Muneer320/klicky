@@ -380,8 +380,8 @@ fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
     let config: serde_json::Value =
         serde_json::from_slice(&fs::read(pack.join("config.json")).unwrap()).unwrap();
     let defines = config["defines"].as_object().unwrap();
-    let sound_pack = klicky::SoundPack::load(&pack)
-        .unwrap_or_else(|err| panic!("{}: {err:#}", pack.display()));
+    let sound_pack =
+        klicky::SoundPack::load(&pack).unwrap_or_else(|err| panic!("{}: {err:#}", pack.display()));
     for key in [
         "KeyA",
         "KeyZ",
@@ -410,14 +410,21 @@ fn optional_typewriter_example_pack_loads_with_ordinary_and_special_keys() {
             "typewriter key {key} has no playable samples"
         );
     }
-    assert!(defines.len() >= 100, "expected ordinary and special key coverage");
+    assert!(
+        defines.len() >= 100,
+        "expected ordinary and special key coverage"
+    );
 
     let output = Command::new(env!("CARGO_BIN_EXE_klicky"))
         .arg("validate-pack")
         .arg(&pack)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(output.stderr.is_empty());
     assert!(
         String::from_utf8_lossy(&output.stdout).contains("Sound pack is valid"),
