@@ -36,7 +36,6 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [mourya-2007](https://github.com/mourya-2007) | Issue and pull request templates, contributor workflow and ownership guidance | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Amourya-2007) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=mourya-2007) |
 | [dmoulishaa-27](https://github.com/dmoulishaa-27) | Illustrated macOS menu bar walkthrough and verification on Apple Silicon | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Admoulishaa-27) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=dmoulishaa-27) |
 | [Meenu55](https://github.com/Meenu55) | Contributor tracker assignment durations and tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AMeenu55) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Meenu55) |
-
 | [shaguftahhh](https://github.com/shaguftahhh) | Dependency inventory CLI tests and subprocess failure coverage | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Ashaguftahhh) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=shaguftahhh) |
 
 ## Join the contributors
