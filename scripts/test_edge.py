@@ -61,7 +61,8 @@ class EdgeTests(unittest.TestCase):
     def test_scope_and_push_identity(self):
         self.assertFalse(edge.relevant(["docs/CLI.md", "CHANGELOG.md"]))
         for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock",
-                     "scripts/assemble-release.py"):
+                     "scripts/assemble-release.py", "scripts/install.sh", "scripts/install-macos.sh",
+                     "scripts/uninstall.sh"):
             self.assertTrue(edge.relevant([path]))
         for key, value in (("GITHUB_REPOSITORY", "fork/klicky"), ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/tags/v1"), ("GITHUB_REF_PROTECTED", "false")):
