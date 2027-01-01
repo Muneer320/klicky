@@ -471,6 +471,50 @@ fn page_crc(page: &[u8]) -> u32 {
     crc.crc()
 }
 
+#[cfg(test)]
+mod ogg_tests {
+    use super::*;
+
+    const FIRST: u8 = 2;
+    const LAST: u8 = 4;
+
+    // One lacing value per page. Test framing independently of Vorbis decoding.
+    fn page(number: u32, flags: u8, length: u8) -> Vec<u8> {
+        let mut bytes = vec![0; 28 + usize::from(length)];
+        bytes[..4].copy_from_slice(b"OggS");
+        bytes[5] = flags;
+        bytes[18..22].copy_from_slice(&number.to_le_bytes());
+        bytes[26] = 1;
+        bytes[27] = length;
+        let crc = reference_crc(&bytes);
+        bytes[22..26].copy_from_slice(&crc.to_le_bytes());
+        bytes
+    }
+
+    fn rejection(bytes: &[u8]) -> String {
+        validate_ogg(bytes, &|| false).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn truncated_page_reports_the_incomplete_section() {
+        let bytes = page(0, FIRST | LAST, 254);
+        validate_ogg(&bytes, &|| false).unwrap();
+        for (cuts, reason) in [
+            (1..27, "truncated Ogg page header"),
+            (27..28, "truncated Ogg segment table"),
+            (28..bytes.len(), "truncated Ogg page payload"),
+        ] {
+            for cut in cuts {
+                assert_eq!(rejection(&bytes[..cut]), reason, "cut at byte {cut}");
+            }
+        }
+        assert_eq!(
+            rejection(&page(0, FIRST, 1)),
+            "Ogg stream has no complete end page"
+        );
+    }
+}
+
 #[cfg(all(feature = "pack-prototype", test))]
 #[test]
 fn checksum_parity() {
