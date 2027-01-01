@@ -77,11 +77,30 @@ def plan(env):
                and pr["merge_commit_sha"] == revision for pr in pulls)
 
 
-def digest(path):
+def require_asset(path):
     require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0,
             f"missing or invalid asset: {path.name}")
+
+
+def digest(path):
+    require_asset(path)
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def verified_manifest(path, expected, message):
+    """Parse the exact bytes checked against the upstream digest."""
+    require_asset(path)
+    raw = path.read_bytes()
+    checksum = hashlib.sha256(raw).hexdigest()
+    require(checksum == expected, message)
+
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        require(len(fields) == len(pairs), "duplicate manifest field")
+        return fields
+
+    return json.loads(raw, object_pairs_hook=unique_fields), checksum
 
 
 def names(version):
@@ -96,9 +115,7 @@ def names(version):
 def stage(source, output, expected, revision, tree, version, run, attempt):
     manifest = source / "RELEASE-MANIFEST.json"
     require(all(re.fullmatch(r"[0-9]+", value) for value in (run, attempt)), "invalid run identity")
-    checksum = digest(manifest)
-    require(checksum == expected, "qualification manifest changed")
-    data = json.loads(manifest.read_bytes())
+    data, checksum = verified_manifest(manifest, expected, "qualification manifest changed")
     require(data["product"] == "Klicky" and data["version"] == version
             and data["source_revision"] == revision and data["source_tree"] == tree
             and data["windows_signing"] == "unsigned" and data["macos_distribution"] == "source",
@@ -128,8 +145,7 @@ def stage(source, output, expected, revision, tree, version, run, attempt):
 
 def verify(directory, expected, revision):
     path = directory / MANIFEST
-    require(digest(path) == expected, "Edge manifest changed")
-    info = json.loads(path.read_bytes())
+    info, _ = verified_manifest(path, expected, "Edge manifest changed")
     require(info["channel"] == "edge" and info["schema"] == 1
             and info["revision"] == revision and info["tag"] == f"edge-{revision}",
             "wrong channel or revision")
