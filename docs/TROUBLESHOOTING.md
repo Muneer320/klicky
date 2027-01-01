@@ -190,6 +190,19 @@ A running process is not the same as a responsive daemon. The current status com
 ## Any system
 
 <details>
+<summary><strong>I can't find my settings or custom sounds</strong></summary>
+
+On stable v0.9.0, use the [file locations for your platform](CONFIGURATION.md#file-locations) to find `config.toml` and check the pack folder for [Linux](SOUND_PACKS.md#linux), [macOS](SOUND_PACKS.md#macos) or [Windows](WINDOWS.md#files-and-custom-sounds).
+
+On a source build that includes the unreleased command, run `klicky paths` to see the settings file and sound folders. For scripts, use `klicky paths --json` (see the [CLI schema](CLI.md#configuration-and-sound-locations)). Both are read-only and report where Klicky looks, without checking whether those locations exist or are accessible. Replace private paths with placeholders such as `<home>` before sharing output.
+
+On Windows, the settings and user sound paths are logical. Microsoft Store installs redirect new files to package-private storage. Older files can remain in the shared folder. The report cannot tell which copy Windows will read.
+
+Klicky searches user sounds before bundled sounds. If a pack is in `<user_sounds_dir>/<pack>` but still doesn't appear, [check the pack layout](SOUND_PACKS.md#directory-layout) and [validate the pack](SOUND_PACKS.md#validate-a-pack).
+
+</details>
+
+<details>
 <summary><strong>Bluetooth feels delayed</strong></summary>
 
 Bluetooth can add transport delay. Compare laptop speakers or wired output. Smaller internal buffers cannot remove delay added by the output device.
