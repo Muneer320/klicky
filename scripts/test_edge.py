@@ -163,6 +163,15 @@ class EdgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed candidate"):
             self.stage()
 
+    def test_corrupt_copy_cannot_produce_an_edge_manifest(self):
+        def corrupt(source, target):
+            target.write_bytes(b"x" * source.stat().st_size)
+
+        with patch.object(edge.shutil, "copyfile", side_effect=corrupt):
+            with self.assertRaisesRegex(ValueError, "changed candidate"):
+                self.stage()
+        self.assertFalse((self.dist / edge.MANIFEST).exists())
+
     def test_staged_tampering_and_unapproved_routes(self):
         self.stage()
         extra = self.dist / "setup.exe"

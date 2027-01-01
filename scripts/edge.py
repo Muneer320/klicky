@@ -127,10 +127,13 @@ def stage(source, output, expected, revision, tree, version, run, attempt):
     for platform, name in names(version).items():
         item = entries[name]
         path = source / name
-        sha256, size = digest(path), path.stat().st_size
+        require_asset(path)
+        require(path.stat().st_size == item["bytes"], f"changed candidate: {name}")
+        staged = output / name
+        shutil.copyfile(path, staged)
+        sha256, size = digest(staged), staged.stat().st_size
         require(sha256 == item["sha256"] and size == item["bytes"],
                 f"changed candidate: {name}")
-        shutil.copyfile(path, output / name)
         assets[platform] = {"name": name, "sha256": sha256, "bytes": size}
     info = {
         "channel": "edge", "schema": 1, "revision": revision, "tree": tree,
