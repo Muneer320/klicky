@@ -129,7 +129,10 @@ fn inventory_is_exact() {
         validate(&[Entry { bytes: 0, ..entry }; 258]),
         Err(Error::InventoryLimit)
     );
-    let body=br#"{"version":1,"packs":[{"ref":{"kind":"user","id":"x"},"files":{"config":1,"audio":2}}]}"#;
+    let body = br#"{
+        "version": 1,
+        "packs": [{"ref":{"kind":"user","id":"x"},"files":{"config":1,"audio":2}}]
+    }"#;
     let manifest = Entry {
         bytes: body.len() as u64,
         ..entry

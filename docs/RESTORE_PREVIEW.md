@@ -11,8 +11,9 @@ uncertain equivalence.
 
 `klicky::restore_preview::preview` takes JSON bytes, a slice of `Entry`
 records, existing typed names, user decisions keyed by exact source ID and
-a destination alias comparator. It returns one `Plan` or one `Error` in input
-order. The caller supplies a complete trusted snapshot. Only mark a destination
+a destination alias comparator. It returns a complete `Plan` or one `Error`.
+The plan lists actions by sorted source ID. The caller supplies a complete
+trusted snapshot. Only mark a destination
 as `User` after confirming ownership. Return `Some(true)` for additional aliases,
 `Some(false)` for known distinct names and `None` for uncertainty.
 
