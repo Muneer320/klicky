@@ -118,6 +118,7 @@ public slots:
 
     void listOutputs() {
         if (!confirmed || !canChooseOutput || writing || stage == Stage::Outputs) return;
+        writeFailure.clear();
         outputsReady = false;
         if (stage == Stage::Idle) begin(Stage::Outputs, {"audio", "outputs"});
         else outputsRequested = true;
@@ -205,6 +206,7 @@ private:
     void request(const QStringList &arguments) {
         if (writing) return;
         writing = true;
+        writeFailure.clear();
         pending = arguments;
         notice = tr("Applying change");
         emit changed();
@@ -250,7 +252,6 @@ private:
                                      : tr("Last confirmed: %1").arg(lastOutput);
         pack.clear();
         notice = writeFailure.isEmpty() ? reason : writeFailure + " " + reason;
-        writeFailure.clear();
         sendNext();
         emit changed();
     }
@@ -409,7 +410,8 @@ private:
             sendPending();
         } else {
             writing = false;
-            notice = std::exchange(writeFailure, {});
+            // Polling confirms state but does not acknowledge a rejected action.
+            notice = writeFailure;
             sendNext();
         }
         emit changed();

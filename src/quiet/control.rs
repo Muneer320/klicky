@@ -221,4 +221,24 @@ mod tests {
         let encoded = serde_json::to_vec(&status).unwrap();
         assert_eq!(serde_json::from_slice::<Status>(&encoded).unwrap(), status);
     }
+
+    #[test]
+    fn media_quiet_does_not_change_the_quiet_status_v1_shape() {
+        let mut quiet = QuietState::default();
+        quiet.set_media_quiet(true);
+
+        assert_eq!(
+            serde_json::to_value(quiet.status(Duration::ZERO)).unwrap(),
+            serde_json::json!({
+                "schema_version": 1,
+                "reasons": {
+                    "manual_paused": false,
+                    "snoozed": false,
+                    "microphone": false
+                },
+                "snooze_remaining_ms": null
+            })
+        );
+        assert!(quiet.is_quiet());
+    }
 }

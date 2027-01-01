@@ -18,8 +18,14 @@ class WebsiteAssets(unittest.TestCase):
             (site / "index.html").write_text(apt.render_index(
                 "https://muneer320.github.io/klicky", ["0.9.0-1"], "A" * 40),
                 encoding="utf-8")
+            changelog_text = (Path(__file__).parent.parent / "CHANGELOG.md").read_text(
+                encoding="utf-8")
+            (site / "changelog.html").write_text(apt.render_changelog(
+                ["0.9.0-1"], changelog_text,
+                tagged_changelog=lambda version: changelog_text), encoding="utf-8")
             apt.version_site_assets(site)
-            names = ("index.html", "guide.html", "privacy.html", "404.html")
+            names = ("index.html", "changelog.html", "guide.html", "privacy.html",
+                     "404.html")
             first = {name: (site / name).read_bytes() for name in names}
             css = site / "assets/site.css"
             for asset in ("mascot/under-the-keys.webp", "site.js"):

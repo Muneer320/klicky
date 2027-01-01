@@ -84,6 +84,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
+          # Release notes are read at each release tag, so the tags must exist.
+          fetch-depth: 0
       # Render from canonical credits even if this deployment races the App
       # commit. App commits also trigger the normal site publication workflow.
       - name: Synchronize website contributor avatars

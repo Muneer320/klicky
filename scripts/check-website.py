@@ -18,12 +18,33 @@ ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("apt", ROOT / "scripts/build-apt-repository.py")
 apt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apt)
+# Release-preview fixtures; publication verifies the complete signed history.
+VERSIONS = ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1", "0.9.0-1"]
 PAGE = apt.render_index(
-    # Release-preview fixtures; publication verifies the complete signed history.
     "https://muneer320.github.io/klicky",
-    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1", "0.9.0-1"],
+    VERSIONS,
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
+CHANGELOG_TEXT = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+PUBLISHED = sorted(
+    {apt.upstream_version(version) for version in VERSIONS},
+    key=apt.version_key,
+    reverse=True,
+)
+CHANGELOG = apt.render_changelog(
+    VERSIONS,
+    CHANGELOG_TEXT,
+    source_commit=apt.detect_source_commit(),
+    tagged_changelog=apt.read_tagged_changelog,
+).encode("utf-8")
+# Only headings older than the first published package are earlier history; a
+# newer heading with no package behind it is shown nowhere, as the renderer
+# decides it.
+EARLIER = [
+    release for release in apt.parse_changelog(CHANGELOG_TEXT).releases
+    if release.version not in set(PUBLISHED)
+    and apt.version_key(release.version) < apt.version_key(PUBLISHED[-1])
+]
 
 
 class Preview(BaseHTTPRequestHandler):
@@ -56,11 +77,38 @@ class Preview(BaseHTTPRequestHandler):
         pass
 
 
+def check_template_markers():
+    """Validate marker substitution without scanning the rendered page for braces.
+
+    A note may legitimately mention a marker as text, so the guarantee belongs to
+    the template: every marker it uses is substituted, and one it cannot
+    substitute is rejected before any page is written.
+    """
+    text = "## 0.9.0 - 2026-12-09\n\n### Added\n\n- Mentions {{EARLIER}} as text.\n"
+    page = apt.render_changelog(
+        ["0.9.0-1"], text, tagged_changelog=lambda version: text)
+    assert "{{EARLIER}} as text" in page, "a literal marker in a note was expanded"
+    assert page.count('id="unreleased"') == 1
+    template = (ROOT / apt.CHANGELOG_TEMPLATE).read_text(encoding="utf-8")
+    for broken in (template.replace("{{TOC}}", "{{TOCS}}"),
+                   template.replace("{{EARLIER}}", "")):
+        try:
+            apt.render_changelog(
+                ["0.9.0-1"], text, tagged_changelog=lambda version: text,
+                template=broken)
+        except ValueError:
+            continue
+        raise AssertionError("a broken template marker was not rejected")
+    print("PASS template markers: notes stay literal, broken templates are rejected")
+
+
 def main():
+    check_template_markers()
     with tempfile.TemporaryDirectory(prefix="klicky-website-") as directory:
         site = Path(directory)
         apt.copy_site_assets(site)
         (site / "index.html").write_bytes(PAGE)
+        (site / "changelog.html").write_bytes(CHANGELOG)
         apt.version_site_assets(site)
         check_site(site)
 
@@ -173,7 +221,7 @@ def check_site(site: Path):
             try:
                 link_page = link_context.new_page()
                 for prefix in ("", "/klicky"):
-                    for filename in ("", "guide.html", "privacy.html", "404.html"):
+                    for filename in ("", "guide.html", "changelog.html", "privacy.html", "404.html"):
                         response = link_page.goto(f"http://127.0.0.1:{server.server_port}{prefix}/{filename}")
                         assert response is not None and response.status == 200, filename
                         assert link_page.evaluate("getComputedStyle(document.body).margin === '0px'"), filename
@@ -208,7 +256,7 @@ def check_site(site: Path):
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     assert page.locator("h1").count() == 1
                     assert page.locator('script[src^="assets/site.js?v="]').count() == 1
-                    assert "{{" not in page.content()
+                    assert "{{" not in page.content(), "unresolved marker"
                     for link in page.locator('a[href^="#"]').all():
                         assert page.locator(link.get_attribute("href")).count() == 1
                     page.keyboard.press("Tab")
@@ -304,7 +352,40 @@ def check_site(site: Path):
                         violations = page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})).violations")
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
-                    print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
+                    assert page.goto(url + "changelog.html").status == 200
+                    assert page.locator("h1").count() == 1
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    # The builder rejects an unresolved template marker, and a note
+                    # may legitimately contain a literal {{...}}, so check the
+                    # substituted values and structure rather than braces.
+                    intro = " ".join(
+                        page.locator(".docs-header .intro").inner_text().split())
+                    assert f"latest stable release is {PUBLISHED[0]}" in intro, intro
+                    assert f"page lists {len(PUBLISHED)} of them" in intro, intro
+                    assert page.locator(".toc a").count() == (
+                        len(PUBLISHED) + 1 + (1 if EARLIER else 0))
+                    # Version anchors contain dots, so they need attribute selectors.
+                    for link in page.locator('a[href^="#"]').all():
+                        target = link.get_attribute("href")[1:]
+                        assert page.locator(f'[id="{target}"]').count() == 1, target
+                    assert page.locator("#releases .release").count() == len(VERSIONS)
+                    assert page.locator("#releases .release[open]").count() == 1
+                    assert page.locator('[id="v0.9.0"]').evaluate("node => node.open")
+                    assert not page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    assert page.locator("#earlier .release").count() == len(EARLIER)
+                    assert "Development only" in page.locator("#unreleased .dev-note").inner_text()
+                    assert page.locator("#unreleased .release").count() == 0
+                    page.locator('[id="v0.8.0"] summary').focus()
+                    page.keyboard.press("Enter")
+                    assert page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    page.keyboard.press("Enter")
+                    assert not page.locator('[id="v0.8.0"]').evaluate("node => node.open")
+                    if axe.exists():
+                        page.add_script_tag(path=str(axe))
+                        violations = page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})).violations")
+                        assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
+                    page.screenshot(path=str(output / f"changelog-{theme}-{width}.png"), full_page=True)
+                    print(f"PASS {theme} {width}px: landing/guide/changelog, overflow, anchors, focus, disclosures, images, audio, reduced motion")
             sound_commands = [
                 "klicky switch cherrymx-black-pbt",
                 "klicky switch cherrymx-black-abs",
@@ -464,6 +545,7 @@ def check_site(site: Path):
             targets = {
                 "macos-homebrew": ["macos-homebrew", "os-macos"],
                 "windows-scoop": ["os-windows", "windows-scoop"],
+                "windows-winget": ["os-windows", "windows-winget"],
                 "linux-source": ["linux-source", "os-linux"],
                 "os-macos": ["macos-command", "os-macos"],
             }
@@ -473,6 +555,17 @@ def check_site(site: Path):
                     assert page.goto(url + "guide.html").status == 200
                     assert page.goto(f"{url}#{fragment}").status == 200
                     check_tabs(page, expected)
+                    if fragment == "windows-winget":
+                        command = "winget install --id Muneer320.Klicky --exact --source winget"
+                        assert page.locator("#install-winget").inner_text() == command
+                        button = page.locator('[data-copy="install-winget"]')
+                        assert button.is_visible()
+                        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+                            configurable: true, value: {writeText: async text => {window.wingetCopy = text;}}
+                        })""")
+                        button.click()
+                        page.wait_for_function("document.querySelector('[data-copy=install-winget]').textContent === 'Copied'")
+                        assert page.evaluate("window.wingetCopy") == command
                     os_panel = next(panel for panel in expected if panel.startswith("os-"))
                     check_os_hint(page, page.locator(f"#{os_panel}-tab").inner_text())
                     assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
@@ -586,6 +679,11 @@ def check_site(site: Path):
             assert page.locator(".story-art").evaluate("e => getComputedStyle(e).animationIterationCount") == "2"
             assert not errors, errors
             no_js_page = browser.new_page(java_script_enabled=False)
+            assert no_js_page.goto(url + "changelog.html").status == 200
+            assert no_js_page.locator("#releases .release").count() == len(VERSIONS)
+            assert no_js_page.locator('[id="v0.9.0"]').evaluate("node => node.open")
+            no_js_page.locator('[id="v0.8.0"] summary').click()
+            assert no_js_page.locator('[id="v0.8.0"]').evaluate("node => node.open")
             assert no_js_page.goto(url).status == 200
             assert no_js_page.locator(".pack").count() == 6
             assert no_js_page.locator(".pack audio[controls]").count() == 10

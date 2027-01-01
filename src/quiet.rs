@@ -43,6 +43,9 @@ impl fmt::Display for SnoozeError {
 
 impl std::error::Error for SnoozeError {}
 
+/// Stable quiet-status v1 reasons; this is not the complete effective engine state.
+///
+/// Internal media quiet is deliberately omitted to preserve the v1 wire shape.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuietReasons {
@@ -52,7 +55,9 @@ pub struct QuietReasons {
 }
 
 impl QuietReasons {
-    /// False only removes the quiet gate; it does not authorize playback.
+    /// Evaluate only the reasons represented in quiet-status v1.
+    ///
+    /// Use [`QuietState::is_quiet`] to check the effective engine quiet gate.
     pub fn is_quiet(self) -> bool {
         self.manual_paused || self.snoozed || self.microphone
     }
@@ -63,6 +68,7 @@ impl QuietReasons {
 pub struct QuietState {
     manual_paused: bool,
     microphone: bool,
+    media: bool,
     snooze_deadline: Option<Duration>,
 }
 
@@ -75,12 +81,18 @@ impl QuietState {
         }
     }
 
+    /// Return the stable quiet-status v1 reasons, excluding internal media quiet.
     pub fn reasons(&self) -> QuietReasons {
         QuietReasons {
             manual_paused: self.manual_paused,
             snoozed: self.snooze_deadline.is_some(),
             microphone: self.microphone,
         }
+    }
+
+    /// Effective engine quiet includes internal reasons omitted from quiet-status v1.
+    pub fn is_quiet(&self) -> bool {
+        self.reasons().is_quiet() || self.media
     }
 
     /// Resume clears manual Pause only.
@@ -96,6 +108,11 @@ impl QuietState {
     /// The detector policy owns observation validity and feature enablement.
     pub fn set_microphone_quiet(&mut self, quiet: bool) {
         self.microphone = quiet;
+    }
+
+    /// Track media activity independently from user-controlled quiet reasons.
+    pub fn set_media_quiet(&mut self, quiet: bool) {
+        self.media = quiet;
     }
 
     /// Replace the previous deadline, even when shorter.
@@ -192,6 +209,44 @@ mod tests {
     }
 
     #[test]
+    fn media_quiet_is_independent_from_manual_pause_snooze_and_microphone() {
+        for manual in [false, true] {
+            for snoozed in [false, true] {
+                for microphone in [false, true] {
+                    let mut state = QuietState::new(manual);
+                    state.set_microphone_quiet(microphone);
+                    if snoozed {
+                        state.snooze(Duration::ZERO, minutes(1)).unwrap();
+                    }
+
+                    let original_reasons = state.reasons();
+                    state.set_media_quiet(true);
+                    assert_eq!(state.reasons(), original_reasons);
+                    assert!(state.is_quiet());
+                    state.set_media_quiet(false);
+                    assert_eq!(state.reasons(), original_reasons);
+                    assert_eq!(state.is_quiet(), manual || snoozed || microphone);
+
+                    state.set_media_quiet(true);
+                    state.set_manual_paused(false);
+                    assert!(state.is_quiet());
+
+                    state.set_media_quiet(false);
+                    assert_eq!(state.is_quiet(), snoozed || microphone);
+
+                    state.set_media_quiet(true);
+                    if snoozed {
+                        assert!(state.expire_snooze(Duration::from_secs(60)));
+                        assert!(state.is_quiet());
+                    }
+                    state.set_media_quiet(false);
+                    assert_eq!(state.is_quiet(), microphone);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn expiry_preserves_later_manual_pause_and_microphone_quiet() {
         let mut state = QuietState::default();
         state.snooze(Duration::ZERO, minutes(1)).unwrap();
@@ -275,8 +330,9 @@ mod tests {
         let mut old = QuietState::new(true);
         old.snooze(Duration::ZERO, minutes(1440)).unwrap();
         old.set_microphone_quiet(true);
+        old.set_media_quiet(true);
         let fresh = QuietState::default();
-        assert!(!fresh.reasons().is_quiet());
-        assert!(QuietState::new(true).reasons().manual_paused);
+        assert!(!fresh.is_quiet());
+        assert!(QuietState::new(true).is_quiet());
     }
 }

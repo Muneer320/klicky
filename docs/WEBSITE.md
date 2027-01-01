@@ -9,6 +9,7 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 | [Landing template](../packaging/apt/index.html) | Mascot-led introduction, sound room, OS setup and archive links |
 | [Field guide](../packaging/apt/guide.html) | On-site installation, CLI/configuration, architecture and troubleshooting |
 | [Privacy policy](../packaging/apt/privacy.html) | Input handling, local data, diagnostics and hosting |
+| [Changelog template](../packaging/apt/changelog.html) | Template for the generated release history page; the builder fills it from CHANGELOG.md |
 | [Styles](../assets/website/site.css) | Shared responsive light/dark design and reduced-motion behavior |
 | [Small enhancement script](../assets/website/site.js) | Install tabs (including links such as `#windows-scoop`), copy buttons and one-preview-at-a-time audio |
 | [Website media](../assets/website) | Optimized illustrations, sound previews and locally hosted Nunito font/license |
@@ -22,11 +23,90 @@ Each Share link points to its own preview. A plain click starts native sharing w
 
 Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and `FINGERPRINT`. The builder escapes dynamic metadata. Preserve relative links to `klicky.sources`, both signing-key formats and `dists/stable/InRelease`; the site must work at `/` and `/klicky/`.
 
-`copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
+`copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The changelog page is rendered separately from its template and then joins the same asset-versioning pass. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
 
 The shared social poster keeps the complete illustration, wordmark and tagline visible, with side padding to fit the 2:1 card format. Use the same artwork for the README and repository social preview; update the image descriptions when the composition changes.
 
 The homepage contributor portraits use GitHub profile URLs, with lazy loading and no local image copies. Keep their profile links and accessible names paired; written credits and contribution summaries live in [CONTRIBUTORS.md](../CONTRIBUTORS.md). The portraits stay in one row. When they overflow, a slow strip moves behind soft edge fades. Hover pauses movement; keyboard focus and reduced-motion preferences use manual scrolling. Without JavaScript the row remains manually scrollable.
+
+## Changelog page
+
+`packaging/apt/changelog.html` is a template, not a page. `build_repository`
+renders `changelog.html` from the canonical [CHANGELOG.md](../CHANGELOG.md) on
+every build, so the page and the release notes share one source. The template
+markers are `LATEST_VERSION`, `RELEASE_COUNT`, `TOC`, `RELEASES`, `UNRELEASED`
+and `EARLIER`, replaced in a single pass so a marker written inside release notes
+stays literal text.
+
+- Only `## <version>` and `## <version> - <date>` headings are releases; the date
+  is optional and a release without one says "Date not recorded". `## Unreleased`
+  renders in its own development section, and any other heading, an impossible
+  date or a repeated version is skipped instead of published.
+- Released history is the published stable package list, newest first. Each
+  `.deb` version is matched by its upstream version, so `0.9.0-1` matches the
+  `0.9.0` heading.
+- A published release's notes are read from `CHANGELOG.md` at that release's
+  `v<version>` tag, so editing a released section after the fact cannot change
+  what the page says shipped. There is no working-copy fallback: when
+  `CHANGELOG.md` at that tag cannot be read at all, because the tag is missing,
+  the file is absent from it, or its text cannot be decoded, that release shows
+  an explicit unavailable state and none of its working-copy text is published.
+  When the file at the tag is readable but has no section for the version, the
+  page reports that instead. The release link stays in both cases, because the
+  package exists whether or not its notes can be read.
+- A changelog section older than the first published package is kept under
+  "Earlier history" and is not a stable release. A newer heading with no
+  published package behind it is shown nowhere: it is neither a release nor
+  history.
+- Values are escaped. Only http(s), in-page and repository-relative links render;
+  repository-relative links resolve on GitHub at the revision the notes were read
+  from: the release tag for a published release, and the recorded commit, or
+  `master` when the build recorded none, for development and earlier history. A
+  malformed or unsafe destination stays plain text, a link written inside
+  backticks stays code, and a code span inside a link label keeps the whole link
+  clickable with a code-formatted label.
+  The page needs no JavaScript: releases are native `<details>` disclosures with a
+  direct anchor per version, and the newest stable release starts open.
+- The builder rejects a template with a marker it cannot substitute, or with one
+  of the six markers missing, so an unresolved marker cannot reach the page. A
+  marker written inside release notes stays literal text, because substitution is
+  a single pass over the template.
+- Links stay relative, so the page works at `/` and `/klicky/`. `SITE_PAGES` in
+  the builder keeps it in the asset-versioning pass, and it is listed in
+  `packaging/apt/sitemap.xml` and in both website checkers.
+- The Unreleased section names the commit it was read at. `--source-commit` sets
+  it; without that flag the build records `git rev-parse HEAD`, and it says the
+  commit is not recorded only when git detection fails.
+
+The APT workflow's push path list does not yet include `CHANGELOG.md`, so a push
+that only edits release notes does not republish this page. That publication
+change is a separate proposal with its own review; this page does not depend on
+it, because the tag reading works from the history the existing checkout provides
+once it fetches tags.
+
+### Qualified Edge extension point
+
+No Edge section is rendered and no Edge download is offered. The contract a future
+section must read, verified against [the Edge builder](../scripts/edge.py), is:
+
+- The selected build is `history[0]` of `current.json` on the `edge-index` branch
+  (read at `contents/current.json?ref=edge-index`). An entry carries `revision`
+  (40-character commit), `version`, `qualified_at`, `manifest` (the `EDGE.json`
+  URL under the `edge-<revision>` release), `sha256` of that manifest, and
+  `downloads` per platform. `watermark` names the current revision.
+- `EDGE.json` repeats `channel`, `schema`, `revision`, `tree`, `version`, `tag`,
+  `qualified_at`, `run`, `attempt`, `qualification_sha256`, `windows_signing`
+  and an `assets` inventory keyed by platform, each entry carrying `name`,
+  `sha256` and `bytes`.
+- The changelog snapshot for that view is `CHANGELOG.md` at the same `revision`,
+  read with `git show <revision>:CHANGELOG.md`. The stable reader uses the same
+  `git show` mechanism but reads a release tag, `v<version>`; the Edge reader
+  reads an exact commit, so the snapshot is bound to the manifest's revision and
+  tree.
+- `assets` is a build payload inventory, not a feature list. A future section may
+  therefore present entries as "in this snapshot", never as enabled features,
+  and must state the manifest's limits, including `windows_signing: "unsigned"`
+  and that the build is a prerelease.
 
 ## Artwork
 
@@ -74,7 +154,7 @@ python -m playwright install chromium
 python -B scripts/check-website.py
 ```
 
-The checker exercises landing/guide at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
+The checker exercises landing, field guide and changelog at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. It validates the changelog template markers separately from the note text, because a note may mention a marker literally. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
 
 To rebuild sound examples:
 
