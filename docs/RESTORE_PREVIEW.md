@@ -33,6 +33,9 @@ under `packs/<id>/`. Sizes are expanded bytes. Required user files are
 `config.json` (1 MiB) and `sound.ogg` (32 MiB). Optional `license` and
 `provenance` sizes describe `LICENSE.txt` and `PROVENANCE.txt` (64 KiB each).
 Bundled packs require an exact installed reference and carry no files.
+A user pack can overlay a bundled pack of the same spelling without replacing
+it. Existing local names need not be portable, but still participate in folded
+name and destination alias checks.
 Limits include 64 KiB of manifest, 64 packs, 257 entries and 256 MiB total
 including metadata. IDs are single portable components up to 255 UTF-8 bytes.
 

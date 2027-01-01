@@ -78,6 +78,26 @@ pub enum Error {
     Unresolved,
 }
 
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Manifest => "invalid, unsupported or oversized restore manifest",
+            Self::InventoryLimit => "restore inventory exceeds 257 entries",
+            Self::Inventory => "invalid or unexpected restore inventory entry",
+            Self::Budget => "declared restore size exceeds 256 MiB",
+            Self::Payload => "pack files are missing, oversized or inconsistent with the manifest",
+            Self::UnsafeName => "pack name is not a safe portable component",
+            Self::DuplicatePack => "duplicate pack reference in the manifest",
+            Self::Conflict => "pack destination conflicts with an existing or planned name",
+            Self::Uncertain => "destination name equivalence could not be established",
+            Self::InvalidDecision => "restore decision has no matching user pack target",
+            Self::Unresolved => "selected or bundled pack could not be resolved",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
@@ -157,6 +177,10 @@ fn packs<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Object<Pack>>, D::Error>
     d.deserialize_seq(Packs)
 }
 
+fn fold(id: &str) -> impl Iterator<Item = char> + '_ {
+    id.nfc().default_case_fold().nfc()
+}
+
 fn key(id: &str) -> Result<String, Error> {
     if id.is_empty()
         || id.len() > 255
@@ -166,7 +190,7 @@ fn key(id: &str) -> Result<String, Error> {
     {
         return Err(Error::UnsafeName);
     }
-    let folded: String = id.nfc().default_case_fold().nfc().collect();
+    let folded: String = fold(id).collect();
     let stem = folded.split('.').next().unwrap().trim_end_matches(' ');
     let device = stem
         .strip_prefix("com")
@@ -255,7 +279,7 @@ pub fn preview(
         volume: manifest.volume,
     };
     let mut seen = Vec::new();
-    let mut targets: Vec<(&str, String)> = Vec::new();
+    let mut targets: Vec<(Kind, &str, String)> = Vec::new();
     for Object(pack) in &manifest.packs {
         let source = &pack.reference.0;
         key(&source.id)?;
@@ -290,8 +314,11 @@ pub fn preview(
             _ => id,
         };
         let folded = key(target)?;
-        let collides = |name: &str, other: &str| {
-            if folded == other {
+        let collides = |kind: Kind, name: &str, same_key: bool| {
+            // Exact user overrides live in a separate root from bundled packs.
+            if kind != source.kind && name == target {
+                Ok(false)
+            } else if same_key {
                 Ok(true)
             } else {
                 aliases(target, name).ok_or(Error::Uncertain)
@@ -299,19 +326,23 @@ pub fn preview(
         };
         let mut exact = false;
         for current in existing {
-            if collides(&current.id, &key(&current.id)?)? {
+            if collides(
+                current.kind,
+                &current.id,
+                fold(&current.id).eq(folded.chars()),
+            )? {
                 if exact || current != source || target != id {
                     return Err(Error::Conflict);
                 }
                 exact = true;
             }
         }
-        for (name, other) in &targets {
-            if collides(name, other)? {
+        for (kind, name, other) in &targets {
+            if collides(*kind, name, folded == *other)? {
                 return Err(Error::Conflict);
             }
         }
-        targets.push((target, folded));
+        targets.push((source.kind, target, folded));
         if source.kind == Kind::Bundled {
             if !exact {
                 return Err(Error::Unresolved);

@@ -242,6 +242,77 @@ fn names_and_aliases() {
 }
 
 #[test]
+fn preview_errors_propagate_with_a_message() {
+    fn parse() -> anyhow::Result<Plan> {
+        Ok(check("{}")?)
+    }
+    let error = parse().unwrap_err();
+    assert_eq!(error.downcast_ref::<Error>(), Some(&Error::Manifest));
+    assert!(error.to_string().contains("manifest"));
+}
+
+#[test]
+fn overlays_keep_user_ownership_and_typed_selection() {
+    let mut doc = json!({"version":1,"packs":[user("x")]});
+    let installed = [reference(Kind::Bundled, "x"), reference(Kind::User, "x")];
+    assert_eq!(
+        run(doc.clone(), &installed[..1], &[], distinct)
+            .unwrap()
+            .actions["x"],
+        Action::Create("x".into())
+    );
+    assert_eq!(
+        run(doc.clone(), &installed, &[], distinct),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        run(
+            doc.clone(),
+            &installed,
+            &[("x", Decision::Replace)],
+            distinct
+        )
+        .unwrap()
+        .actions["x"],
+        Action::Replace
+    );
+    let bundled = json!({"kind":"bundled","id":"x"});
+    doc["selection"] = bundled.clone();
+    for packs in [
+        json!([user("x"),{"ref":bundled}]),
+        json!([{"ref":bundled},user("x")]),
+    ] {
+        doc["packs"] = packs;
+        assert_eq!(
+            run(doc.clone(), &installed[..1], &[], distinct)
+                .unwrap()
+                .selection
+                .as_ref(),
+            Some(&installed[0])
+        );
+    }
+}
+
+#[test]
+fn existing_local_names_still_obey_alias_checks() {
+    let doc = json!({"version":1,"packs":[user("felt")]});
+    let local = [reference(Kind::User, "aux.txt")];
+    run(doc.clone(), &local, &[], distinct).unwrap();
+    assert_eq!(
+        run(doc.clone(), &local, &[], |_, _| None),
+        Err(Error::Uncertain)
+    );
+    assert_eq!(
+        run(doc.clone(), &local, &[], |_, _| Some(true)),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        run(doc, &[reference(Kind::User, "FELT")], &[], distinct),
+        Err(Error::Conflict)
+    );
+}
+
+#[test]
 fn typed_conflicts() {
     let existing = [reference(Kind::User, "x")];
     let mut doc =
@@ -264,7 +335,7 @@ fn typed_conflicts() {
     let bundle = [reference(Kind::Bundled, "x")];
     assert_eq!(
         run(doc.clone(), &bundle, &[("x", Decision::Replace)], distinct),
-        Err(Error::Conflict)
+        Err(Error::InvalidDecision)
     );
     doc["selection"]["kind"] = json!("bundled");
     assert_eq!(
