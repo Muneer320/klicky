@@ -200,3 +200,37 @@ class InventoryCLITest(unittest.TestCase):
                 self.assertEqual(
                     mocked.call_args_list, self.expected_calls()[:2]
                 )
+
+    def test_metadata_failure_emits_no_partial_report(self):
+        responses = (
+            [self.ENGINE] * 4
+            + [self.TRAY]
+            + [self.QUALIFICATION] * 2
+            + [f"rustc 1.90.0\nhost: {self.HOST}\n"]
+        )
+        expected = self.expected_calls()
+
+        for index in (7, 8):
+            for args in ([], ["--json"]):
+                with self.subTest(command=expected[index], args=args):
+                    stdout = io.StringIO()
+                    stderr = io.StringIO()
+                    failure = subprocess.CalledProcessError(
+                        101, expected[index].args[0]
+                    )
+
+                    with patch(
+                        "sys.argv", ["dependency_inventory.py", *args]
+                    ), patch(
+                        "scripts.dependency_inventory.subprocess.check_output",
+                        side_effect=responses[:index] + [failure],
+                    ) as mocked, redirect_stdout(stdout), redirect_stderr(stderr):
+                        with self.assertRaises(subprocess.CalledProcessError) as raised:
+                            main()
+
+                    self.assertEqual(raised.exception.returncode, 101)
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertEqual(stderr.getvalue(), "")
+                    self.assertEqual(
+                        mocked.call_args_list, expected[:index + 1]
+                    )
