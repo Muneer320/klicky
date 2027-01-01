@@ -194,11 +194,12 @@ A running process is not the same as a responsive daemon. The current status com
 
 On stable v0.9.0, use the [file locations for your platform](CONFIGURATION.md#file-locations) to find `config.toml` and check the pack folder for [Linux](SOUND_PACKS.md#linux), [macOS](SOUND_PACKS.md#macos) or [Windows](WINDOWS.md#files-and-custom-sounds).
 
-On a source build that includes the unreleased command, run `klicky paths` to see the settings file and sound folders. For scripts, use `klicky paths --json` (see the [CLI schema](CLI.md#configuration-and-sound-locations)). Both are read-only and report where Klicky looks, without checking whether those locations exist or are accessible. Replace private paths with placeholders such as `<home>` before sharing output.
+On source builds with the unreleased `klicky paths` command, run it to see where Klicky looks. For scripts, use [`klicky paths --json`](CLI.md#configuration-and-sound-locations). Both are read-only. A reported location may be missing or inaccessible. Replace private paths with placeholders such as `<home>` before sharing output.
 
-On Windows, the settings and user sound paths are logical. Microsoft Store installs redirect new files to package-private storage. Older files can remain in the shared folder. The report cannot tell which copy Windows will read.
+On Windows, the settings and user sound paths are logical. Microsoft Store installs redirect new files to package-private storage. Older files may remain in the shared folder. The report cannot tell which copy Windows will read.
 
-Klicky searches user sounds before bundled sounds. If a pack is in `<user_sounds_dir>/<pack>` but still doesn't appear, [check the pack layout](SOUND_PACKS.md#directory-layout) and [validate the pack](SOUND_PACKS.md#validate-a-pack).
+- **Pack missing from the list?** Klicky searches user sounds before bundled sounds. Check the actual folder name and confirm it sits directly under the resolved sound directory, then refresh the list or restart Klicky.
+- **Pack listed but won't load?** Check the [pack layout](SOUND_PACKS.md#directory-layout). Use `klicky validate-pack DIRECTORY` on [Windows v0.9.0](CLI.md#windows-only-controls) or [Linux and macOS builds with offline validation](CLI.md#offline-pack-validation). You can leave the service running.
 
 </details>
 
