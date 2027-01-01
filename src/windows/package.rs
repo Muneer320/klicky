@@ -1,7 +1,8 @@
 //! Package identity comes from Windows, never from a marker or an environment flag.
 use std::time::{Duration, Instant};
 
-use ::windows::ApplicationModel::{StartupTask, StartupTaskState};
+use ::windows::ApplicationModel::Activation::ActivationKind;
+use ::windows::ApplicationModel::{AppInstance, StartupTask, StartupTaskState};
 use ::windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
 use ::windows::Win32::Storage::Packaging::Appx::{
     GetCurrentPackageFamilyName, GetCurrentPackageFullName,
@@ -37,6 +38,21 @@ pub(crate) fn family_name() -> Result<String> {
         "invalid Windows package family length"
     );
     String::from_utf16(&name[..length as usize - 1]).context("decode Windows package family")
+}
+
+/// Detect MSIX StartupTask activation so login launches stay background without
+/// suppressing the first-run notice for ordinary interactive Store launches.
+pub(super) fn launched_as_startup_task() -> bool {
+    if !matches!(current(), Ok(true)) {
+        return false;
+    }
+    let Ok(_apartment) = Apartment::new() else {
+        return false;
+    };
+    let Ok(args) = AppInstance::GetActivatedEventArgs() else {
+        return false;
+    };
+    matches!(args.Kind(), Ok(ActivationKind::StartupTask))
 }
 
 struct Apartment;

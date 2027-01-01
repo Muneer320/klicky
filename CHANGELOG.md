@@ -8,6 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Require a one-time, versioned Windows global keyboard input notice before registering Raw Input, with separate standalone and Store acknowledgement markers, fail-closed IPC/Retry/quiet gating, paused/background tray review actions, clean cancellation and an accessible standard Win32 dialog ([#541](https://github.com/Muneer320/klicky/issues/541)).
 - Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pull/529)).
 - Show assignment durations in the contributor tracker and refresh twice daily ([#523](https://github.com/Muneer320/klicky/issues/523)).
 - Document the published WinGet package and add its Windows install, upgrade and removal commands to the website ([#93](https://github.com/Muneer320/klicky/issues/93)).

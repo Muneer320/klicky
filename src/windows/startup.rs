@@ -8,31 +8,31 @@ use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ::windows::core::{w, Interface, PCWSTR};
-use ::windows::Win32::Foundation::HANDLE;
-use ::windows::Win32::Storage::FileSystem::{
+use anyhow::{bail, Context, Result};
+use windows::core::{w, Interface, PCWSTR};
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{
     FileDispositionInfo, MoveFileExW, SetFileInformationByHandle, DELETE, FILE_DISPOSITION_INFO,
     FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
     MOVEFILE_WRITE_THROUGH,
 };
-use ::windows::Win32::System::Com::{
+use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, IPersistStream,
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
-use ::windows::Win32::UI::Shell::{
+use windows::Win32::UI::Shell::{
     FOLDERID_Startup, IShellLinkDataList, IShellLinkW, SHCreateMemStream, ShellLink,
     KF_FLAG_DONT_VERIFY, SLDF_ALLOW_LINK_TO_LINK, SLDF_HAS_DARWINID, SLDF_HAS_EXP_ICON_SZ,
     SLDF_HAS_EXP_SZ, SLDF_PREFER_ENVIRONMENT_PATH, SLDF_RUNAS_USER, SLDF_RUN_IN_SEPARATE,
     SLDF_RUN_WITH_SHIMLAYER, SLGP_RAWPATH,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use anyhow::{bail, Context, Result};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::{bundle, files, Paths};
 
 pub(super) fn open_settings() -> Result<()> {
     let _com = Com::new()?;
-    use ::windows::Win32::UI::Shell::{
+    use windows::Win32::UI::Shell::{
         ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
     };
     let mut launch = SHELLEXECUTEINFOW {
@@ -49,7 +49,47 @@ pub(super) fn open_settings() -> Result<()> {
 }
 
 const DESCRIPTION: &str = "Klicky per-user login startup; owner klicky.windows.v1";
+const BACKGROUND_ARG: &str = "--background";
 const MAX_LINK_BYTES: u64 = 64 * 1024;
+
+/// Detect a pre-existing or new login-folder Klicky.lnk launch via STARTF_TITLEISLINKNAME
+/// without treating Desktop/Start-menu shortcuts or direct double-clicks as background.
+pub(super) fn launched_from_startup_shortcut() -> bool {
+    use windows::Win32::System::Threading::{
+        GetStartupInfoW, STARTF_TITLEISLINKNAME, STARTUPINFOW,
+    };
+    let mut info = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetStartupInfoW(&mut info) };
+    if (info.dwFlags & STARTF_TITLEISLINKNAME).0 == 0 || info.lpTitle.is_null() {
+        return false;
+    }
+    let Ok(title) = (unsafe { info.lpTitle.to_string() }) else {
+        return false;
+    };
+    let Ok(folder) = startup_folder() else {
+        return false;
+    };
+    matches_startup_shortcut(Path::new(&title), &folder)
+}
+
+fn normalized_shortcut_key(path: &Path) -> String {
+    let raw = path.to_string_lossy().replace('/', "\\");
+    let stripped = raw
+        .strip_prefix(r"\\?\")
+        .filter(|rest| {
+            let bytes = rest.as_bytes();
+            bytes.len() >= 2 && bytes[1] == b':'
+        })
+        .unwrap_or(&raw);
+    stripped.trim_end_matches('\0').to_lowercase()
+}
+
+fn matches_startup_shortcut(title: &Path, folder: &Path) -> bool {
+    normalized_shortcut_key(title) == normalized_shortcut_key(&folder.join("Klicky.lnk"))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Status {
@@ -187,8 +227,10 @@ impl Startup {
             link.GetWorkingDirectory(&mut directory)?;
             link.GetIconLocation(&mut icon, &mut icon_index)?;
         }
+        let argument_units = units(&arguments)?;
+        let background_units: Vec<_> = BACKGROUND_ARG.encode_utf16().collect();
         if units(&description)? != DESCRIPTION.encode_utf16().collect::<Vec<_>>()
-            || !units(&arguments)?.is_empty()
+            || (!argument_units.is_empty() && argument_units != background_units.as_slice())
             || !units(&icon)?.is_empty()
             || icon_index != 0
             || unsafe { link.GetHotkey()? } != 0
@@ -219,7 +261,7 @@ impl Startup {
         unsafe {
             link.SetPath(PCWSTR(target.as_ptr()))?;
             link.SetWorkingDirectory(PCWSTR(directory.as_ptr()))?;
-            link.SetArguments(w!(""))?;
+            link.SetArguments(w!("--background"))?;
             link.SetHotkey(0)?;
             link.SetShowCmd(SW_SHOWNORMAL)?;
             link.SetIconLocation(w!(""), 0)?;
@@ -399,5 +441,87 @@ mod tests {
         assert_eq!(fs::read(path)?, b"another owner");
         assert_eq!(fs::read_dir(&startup.folder)?.count(), 1);
         Ok(())
+    }
+
+    fn write_test_shortcut(startup: &Startup, arguments: &[u16]) -> Result<Vec<u8>> {
+        fs::create_dir_all(&startup.folder)?;
+        let path = startup.folder.join("Klicky.lnk");
+        let _com = Com::new()?;
+        let link: IShellLinkW =
+            unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)? };
+        let target = shell_path(&startup.paths.bundle_dir().join(bundle::DESKTOP_EXE));
+        let directory = shell_path(startup.paths.bundle_dir());
+        let description: Vec<_> = DESCRIPTION.encode_utf16().chain(Some(0)).collect();
+        unsafe {
+            link.SetPath(PCWSTR(target.as_ptr()))?;
+            link.SetWorkingDirectory(PCWSTR(directory.as_ptr()))?;
+            link.SetArguments(PCWSTR(arguments.as_ptr()))?;
+            link.SetHotkey(0)?;
+            link.SetShowCmd(SW_SHOWNORMAL)?;
+            link.SetIconLocation(w!(""), 0)?;
+            link.SetDescription(PCWSTR(description.as_ptr()))?;
+        }
+        let persist: IPersistFile = link.cast()?;
+        let link_path = shell_path(&path);
+        unsafe { persist.Save(PCWSTR(link_path.as_ptr()), true)? };
+        drop(persist);
+        drop(link);
+        Ok(fs::read(path)?)
+    }
+
+    #[test]
+    fn legacy_empty_argument_shortcut_stays_owned_without_rewrite() -> Result<()> {
+        let root = TestRoot::new();
+        let startup = fixture(&root);
+        let path = startup.folder.join("Klicky.lnk");
+        let legacy = write_test_shortcut(&startup, &[0])?;
+        assert_eq!(startup.set_standalone(true)?, Status::Registered);
+        assert_eq!(fs::read(&path)?, legacy);
+        assert_eq!(startup.set_standalone(false)?, Status::Absent);
+        assert!(!path.try_exists()?);
+
+        let foreign_args: Vec<_> = "--other".encode_utf16().chain(Some(0)).collect();
+        let foreign = write_test_shortcut(&startup, &foreign_args)?;
+        assert!(startup
+            .set_standalone(true)
+            .unwrap_err()
+            .is::<ForeignShortcut>());
+        assert_eq!(fs::read(&path)?, foreign);
+        Ok(())
+    }
+
+    #[test]
+    fn startup_shortcut_title_matching_is_scoped_to_startup_folder() {
+        let startup = Path::new(
+            r"C:\Users\Example\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup",
+        );
+        assert!(matches_startup_shortcut(
+            Path::new(
+                r"C:\Users\Example\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Klicky.lnk"
+            ),
+            startup
+        ));
+        assert!(matches_startup_shortcut(
+            Path::new(
+                r"\\?\c:/users/example/appdata/roaming/microsoft/windows/start menu/programs/startup/klicky.lnk"
+            ),
+            startup
+        ));
+        assert!(!matches_startup_shortcut(
+            Path::new(r"C:\Users\Example\Desktop\Klicky.lnk"),
+            startup
+        ));
+        assert!(!matches_startup_shortcut(
+            Path::new(
+                r"C:\Users\Example\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Other.lnk"
+            ),
+            startup
+        ));
+        assert!(!matches_startup_shortcut(
+            Path::new(
+                r"C:\Users\Example\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Sub\Klicky.lnk"
+            ),
+            startup
+        ));
     }
 }

@@ -145,6 +145,23 @@ Bundled sounds resolve beside the executable, not from the current working direc
 
 Klicky initially follows the default multimedia output. You can choose a remembered output instead; Retry audio reopens the requested device. Playback pauses outside the verified active/unlocked desktop and discards obsolete input on session transitions. Input is passive Raw Input: it does not suppress keys or synthesize text. [Troubleshooting](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md)
 
+## Global keyboard input notice
+
+Windows gives classic desktop apps default access to passive Raw Input without an OS permission prompt. Before registering Raw Input, Klicky requires a one-time acknowledgement stored in a separate versioned file (`input-notice.json`) beside `config.toml`:
+
+- Standalone, portable and Scoop copies store `%LOCALAPPDATA%\Klicky\input-notice.json`.
+- Microsoft Store packages store `input-notice.json` inside their redirected package-private data folder. Standalone acknowledgement is not reused for a Store installation.
+
+Upgrades from releases without `input-notice.json` (including v0.9.0) and missing, corrupt or outdated markers fail closed and require acknowledgement while preserving existing `config.toml` settings and startup registrations.
+
+- Ordinary interactive launches (`klicky start`, portable `klicky-desktop.exe`, and launching Klicky from the Microsoft Store app tile on an unlocked desktop) open the modeless notice window (default focus is **Quit without enabling**).
+- Login startup shortcuts created by this version pass `--background`; pre-existing v0.9.0 `Klicky.lnk` login shortcuts (empty arguments) and Microsoft Store `StartupTask` activations are detected as background launches without modifying existing startup registrations. Together with explicitly paused launches (`--paused`, including the installer Start Menu shortcut and post-install launch), `klicky service start` (`--background`), and locked sessions, they stay paused without stealing focus or auto-opening the window. They expose **Review keyboard input notice...** and **Resume (review input notice)...** in the tray menu, and accepting the notice keeps manual Pause active until you choose **Resume**.
+- Choosing **Quit without enabling**, pressing `Esc`, or closing the displayed notice cancels any in-flight save before commit when possible and exits cleanly without creating `config.toml` or changing startup registrations. If a durable write already completed before shutdown finished, Klicky reports that explicitly while keeping Raw Input disabled for that session.
+- Before acknowledgement, Raw Input is not registered (`diagnostics` reports `input: null`). Read-only status queries (`klicky status`, `klicky audio status`, `klicky quiet status`, `klicky diagnostics`) stay responsive while sound-changing playback/settings mutations fail closed; pause, snooze, cancel-snooze, stop, and update-preparation controls remain available. After acknowledgement, Raw Input stays registered while Klicky runs, and playback is gated off (events are discarded) when locked, disconnected, suspended, or paused.
+- If the marker is valid but startup fails (for example due to a corrupt pack or invalid output preference), Klicky preserves recovery controls (`Switch`, `Retry audio`, `Follow system default`) instead of locking you behind the notice gate.
+
+See [SECURITY.md](https://github.com/Muneer320/klicky/blob/master/SECURITY.md) for the full input and privacy model.
+
 ## Diagnostics
 
 ```powershell

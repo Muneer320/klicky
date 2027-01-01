@@ -140,6 +140,7 @@ pub fn run() -> Result<()> {
         } => super::desktop::run(Options {
             benchmark,
             paused,
+            background: false,
             duration: seconds.map(Duration::from_secs),
         }),
         Commands::Stop => match Client::current()?.stop(deadline()) {

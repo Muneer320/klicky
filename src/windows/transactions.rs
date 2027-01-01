@@ -17,6 +17,7 @@ use crate::{Config, SoundPack};
 #[derive(Clone, Debug)]
 pub enum Change {
     Bootstrap,
+    AcknowledgeNotice,
     Switch(String),
     Volume(f32),
     Output(crate::audio::OutputPreference),
@@ -80,11 +81,24 @@ impl PlaybackChange {
 pub enum Prepared {
     Playback(PlaybackChange),
     Outputs(crate::audio::OutputList),
+    NoticeRequired {
+        config: Option<Config>,
+        config_error: Option<String>,
+        status: super::notice::Status,
+    },
+    BootstrapFailed {
+        error: String,
+    },
+    NoticeAcknowledged,
+    NoticeSaveCancelled {
+        durable: bool,
+    },
 }
 
 pub enum Target {
     Settings,
     Outputs,
+    Notice,
 }
 
 pub enum Completion {
@@ -178,13 +192,31 @@ impl Worker {
                     let expired = job.ticket.is_cancelled() || Instant::now() >= job.deadline;
                     let phase = job.ticket.phase();
                     job.ticket.phase.store(2, Ordering::Release);
-                    let target = if matches!(job.change, Change::Outputs) { Target::Outputs } else { Target::Settings };
+                    let target = match job.change {
+                        Change::Outputs => Target::Outputs,
+                        Change::AcknowledgeNotice => Target::Notice,
+                        _ => Target::Settings,
+                    };
                     let completion = match result {
+                        Ok(Prepared::NoticeSaveCancelled { durable }) => {
+                            Completion::Ready(Prepared::NoticeSaveCancelled { durable })
+                        }
+                        Ok(Prepared::NoticeAcknowledged) if expired => {
+                            let durable = super::notice::load(&paths).is_acknowledged();
+                            Completion::Ready(Prepared::NoticeSaveCancelled { durable })
+                        }
                         Ok(prepared) if expired => {
                             drop(prepared); // Prepared PCM is freed on its worker.
                             Completion::Cancelled(target)
                         }
                         Ok(prepared) => Completion::Ready(prepared),
+                        Err(error) if matches!(target, Target::Notice) && expired => {
+                            if super::notice::load(&paths).is_acknowledged() {
+                                Completion::Ready(Prepared::NoticeSaveCancelled { durable: true })
+                            } else {
+                                Completion::Failed { target, phase, error }
+                            }
+                        }
                         Err(error) => Completion::Failed { target, phase, error },
                     };
                     if sender.send(completion).is_err() {
@@ -334,29 +366,70 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
     };
     match &job.change {
         Change::Bootstrap => {
-            let mut config = store.load()?;
-            check()?;
-            let mut fallback = false;
-            if paths.resolve_sound_pack(&config.sound_pack)?.is_none() {
-                config.sound_pack = paths
-                    .available_sound_packs()?
-                    .into_iter()
-                    .next()
-                    .context("no sound packs found")?;
-                fallback = true;
+            let notice = super::notice::load(paths);
+            if !notice.is_acknowledged() {
+                check()?;
+                let (config, config_error) = match store.load_read_only() {
+                    Ok((config, _)) => (Some(config), None),
+                    Err(error) => (None, Some(format!("{error:#}"))),
+                };
+                return Ok(Prepared::NoticeRequired {
+                    config,
+                    config_error,
+                    status: notice,
+                });
             }
-            let directory = paths
-                .resolve_sound_pack(&config.sound_pack)?
-                .context("selected sound pack disappeared")?;
-            let pack = SoundPack::load_bounded(&directory, &cancelled)?;
-            if fallback {
-                let name = config.sound_pack.clone();
-                config = persist(&mut |config| {
-                    config.sound_pack.clone_from(&name);
-                    Ok(())
-                })?;
+            let result = (|| -> Result<PlaybackChange> {
+                let mut config = store.load()?;
+                check()?;
+                let mut fallback = false;
+                if paths.resolve_sound_pack(&config.sound_pack)?.is_none() {
+                    config.sound_pack = paths
+                        .available_sound_packs()?
+                        .into_iter()
+                        .next()
+                        .context("no sound packs found")?;
+                    fallback = true;
+                }
+                let directory = paths
+                    .resolve_sound_pack(&config.sound_pack)?
+                    .context("selected sound pack disappeared")?;
+                let pack = SoundPack::load_bounded(&directory, &cancelled)?;
+                if fallback {
+                    let name = config.sound_pack.clone();
+                    config = persist(&mut |config| {
+                        config.sound_pack.clone_from(&name);
+                        Ok(())
+                    })?;
+                }
+                Ok(PlaybackChange::Pack { config, pack })
+            })();
+            match result {
+                Ok(change) => Ok(Prepared::Playback(change)),
+                Err(error) if cancelled() => Err(error),
+                Err(error) => Ok(Prepared::BootstrapFailed {
+                    error: format!("{error:#}"),
+                }),
             }
-            Ok(Prepared::Playback(PlaybackChange::Pack { config, pack }))
+        }
+        Change::AcknowledgeNotice => {
+            if cancelled() {
+                return Ok(Prepared::NoticeSaveCancelled {
+                    durable: super::notice::load(paths).is_acknowledged(),
+                });
+            }
+            job.ticket.phase.store(1, Ordering::Release);
+            match super::notice::acknowledge_cancellable(paths, &cancelled)? {
+                super::notice::SaveOutcome::Committed => Ok(Prepared::NoticeAcknowledged),
+                super::notice::SaveOutcome::CancelledBeforeCommit => {
+                    Ok(Prepared::NoticeSaveCancelled { durable: false })
+                }
+                super::notice::SaveOutcome::CommittedDuringCancel => {
+                    Ok(Prepared::NoticeSaveCancelled {
+                        durable: super::notice::load(paths).is_acknowledged(),
+                    })
+                }
+            }
         }
         Change::Switch(name) => {
             let directory = paths

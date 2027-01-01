@@ -22,6 +22,54 @@ impl State {
             && !active.ticket.is_cancelled()
             && Instant::now() < active.deadline;
         match completion {
+            Completion::Ready(Prepared::NoticeRequired {
+                config,
+                config_error,
+                status,
+            }) => {
+                self.notice_checked = true;
+                self.notice_acknowledged = false;
+                self.notice_required = true;
+                self.notice_saving = false;
+                // Preserve manual Pause for explicitly paused, background/login, or locked launches
+                // so accepting later from the tray never implicitly starts playback.
+                if self.options.paused
+                    || self.options.background
+                    || (self.shared.desktop_checked.load(Ordering::Acquire)
+                        && !self.shared.desktop_active.load(Ordering::Acquire))
+                {
+                    self.quiet.set_manual_paused(true);
+                }
+                if let Some(config) = config {
+                    self.config = config;
+                }
+                if let Some(error) = config_error {
+                    self.startup_error = Some(error);
+                }
+                self.notice_error = match status {
+                    crate::windows::notice::Status::Invalid(reason) => Some(reason),
+                    _ => None,
+                };
+            }
+            Completion::Ready(Prepared::BootstrapFailed { error }) => {
+                // Marker verification succeeded; keep recovery commands (Switch/Retry/Audio)
+                // available while leaving Raw Input unregistered until playback loads.
+                self.notice_checked = true;
+                self.notice_acknowledged = true;
+                self.notice_required = false;
+                self.notice_saving = false;
+                self.notice_error = None;
+                self.startup_error = Some(error);
+            }
+            Completion::Ready(Prepared::NoticeAcknowledged) if activate => {
+                self.commit_notice_acknowledged();
+            }
+            Completion::Ready(Prepared::NoticeAcknowledged) => {
+                self.reconcile_notice_save(true);
+            }
+            Completion::Ready(Prepared::NoticeSaveCancelled { durable }) => {
+                self.reconcile_notice_save(durable);
+            }
             Completion::Ready(Prepared::Outputs(outputs)) => {
                 if let Some(pending) = active.pending {
                     pending.respond(if activate {
@@ -51,6 +99,9 @@ impl State {
                 self.deferred(active.pending);
             }
             Completion::Cancelled(Target::Settings) => self.deferred(active.pending),
+            Completion::Cancelled(Target::Notice) => {
+                self.reconcile_notice_save(false);
+            }
             Completion::Cancelled(Target::Outputs) => {
                 if let Some(pending) = active.pending {
                     pending.respond(failure(ErrorCode::Timeout, "Output query expired"));
@@ -62,6 +113,13 @@ impl State {
                 error,
             } => {
                 let message = format!("{error:#}");
+                if matches!(target, Target::Notice) {
+                    self.notice_saving = false;
+                    self.notice_acknowledged = false;
+                    self.notice_required = true;
+                    self.notice_error = Some(message);
+                    return;
+                }
                 if matches!(target, Target::Settings) {
                     self.last_error = Some(message.clone());
                     if self.pack.is_none() && self.stopping.is_none() {
@@ -95,8 +153,64 @@ impl State {
         }
     }
 
+    fn commit_notice_acknowledged(&mut self) {
+        self.notice_checked = true;
+        self.notice_acknowledged = true;
+        self.notice_required = false;
+        self.notice_saving = false;
+        self.notice_error = None;
+        // Preserve manual Pause on paused, background or locked launches.
+        if let Err(error) = self.ensure_input_started() {
+            self.fault = Some(format!("{error:#}"));
+            return;
+        }
+        if self.pack.is_none() {
+            if let Err(error) =
+                self.submit(Change::Bootstrap, None, Instant::now() + super::BOOT_LIMIT)
+            {
+                self.startup_error = Some(format!("{error:#}"));
+            }
+        }
+    }
+
+    fn reconcile_notice_save(&mut self, durable: bool) {
+        if self.stopping.is_some() {
+            self.notice_saving = false;
+            if durable {
+                self.notice_checked = true;
+                self.notice_acknowledged = true;
+                self.notice_required = false;
+                self.notice_error = None;
+                self.failure.get_or_insert_with(|| {
+                    "Acknowledgement completed on disk before shutdown finished; Raw Input remained disabled for this session".into()
+                });
+            } else {
+                self.notice_acknowledged = false;
+                self.notice_required = true;
+            }
+            return;
+        }
+        if durable {
+            self.commit_notice_acknowledged();
+        } else {
+            self.notice_saving = false;
+            self.notice_acknowledged = false;
+            self.notice_required = true;
+            self.notice_error = Some(
+                "Acknowledgement timed out before saving; Raw Input remains disabled. Please retry."
+                    .into(),
+            );
+        }
+    }
+
     fn activate_playback(&mut self, change: PlaybackChange) -> std::result::Result<(), String> {
         self.config_loaded = true;
+        // Mark durable notice verification before preference validation so recovery
+        // commands (FollowDefault, Select, Switch, RetryAudio) remain usable.
+        self.notice_checked = true;
+        self.notice_acknowledged = true;
+        self.notice_required = false;
+        self.notice_error = None;
         if let Err(error) = audio::devices::validate_preference(&change.config().audio_output) {
             self.config = change.config().clone();
             self.clear_output();
@@ -111,6 +225,11 @@ impl State {
         }
         match change {
             PlaybackChange::Pack { config, pack } => {
+                if let Err(error) = self.ensure_input_started() {
+                    let message = format!("{error:#}");
+                    self.fault = Some(message.clone());
+                    return Err(message);
+                }
                 if let Some(output) = &self.output {
                     output.discard_voices();
                 }
@@ -203,7 +322,9 @@ impl State {
             let audio = self.audio.as_ref().context("audio owner unavailable")?;
             let changed = audio.set_preference(&self.config.audio_output)?;
             audio.set_active(
-                self.config_loaded && self.shared.desktop_active.load(Ordering::Acquire),
+                self.config_loaded
+                    && self.notice_acknowledged
+                    && self.shared.desktop_active.load(Ordering::Acquire),
             );
             changed
         };

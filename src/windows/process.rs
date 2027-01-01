@@ -40,9 +40,9 @@ pub(super) fn spawn_desktop(paths: &super::Paths, paused: bool) -> Result<Launch
     // Application name is an explicit full path; no shell or PATH search. Only
     // argv[0] and our fixed optional flag are passed in the mutable command line.
     let command = if paused {
-        "klicky-desktop.exe --paused"
+        "klicky-desktop.exe --background --paused"
     } else {
-        "klicky-desktop.exe"
+        "klicky-desktop.exe --background"
     };
     let mut command: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
     let startup = STARTUPINFOW {

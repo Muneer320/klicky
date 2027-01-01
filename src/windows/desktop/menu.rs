@@ -16,6 +16,7 @@ const CHECK_UPDATES: u32 = 10;
 const OPEN_UPDATE: u32 = 11;
 const REFRESH_OUTPUTS: u32 = 12;
 const FOLLOW_DEFAULT: u32 = 13;
+const NOTICE_REVIEW: u32 = 14;
 const OUTPUT_BASE: u32 = 2000;
 
 struct Snapshot {
@@ -101,18 +102,43 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             command: crate::audio::AudioCommand::FollowDefault,
         },
     );
-    menu.item(
-        0,
-        &format!("Klicky: {}", label(view.snapshot.state)),
-        MF_GRAYED,
-    )?;
+    let status_line = if view.notice_required {
+        format!(
+            "Klicky: Input notice required ({})",
+            label(view.snapshot.state)
+        )
+    } else {
+        format!("Klicky: {}", label(view.snapshot.state))
+    };
+    menu.item(0, &status_line, MF_GRAYED)?;
+    if view.notice_saving {
+        menu.item(0, "Saving keyboard input acknowledgement...", MF_GRAYED)?;
+    }
+    if view.notice_required {
+        let review_flags = if view.notice_saving || view.finished {
+            MF_GRAYED
+        } else {
+            MF_ENABLED
+        };
+        menu.item(
+            NOTICE_REVIEW,
+            "Review keyboard input notice...",
+            review_flags,
+        )?;
+    }
+    if let Some(notice_error) = &view.notice_error {
+        if error.as_deref() != Some(notice_error.as_str()) {
+            menu.item(0, &menu_text(notice_error), MF_GRAYED)?;
+        }
+    }
     if view.finished {
         menu.item(0, "Finishing startup work before closing", MF_GRAYED)?;
     }
     if let Some(error) = error {
         menu.item(0, &menu_text(&error), MF_GRAYED)?;
     }
-    let disabled = if busy || view.snapshot.state == EngineState::Stopping {
+    let notice_gate = view.notice_required || !view.notice_checked;
+    let disabled = if busy || notice_gate || view.snapshot.state == EngineState::Stopping {
         MF_GRAYED
     } else {
         MF_ENABLED
@@ -233,7 +259,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
         volume.item(VOLUME_BASE + step, &format!("{}%", step * 10), checked)?;
     }
     menu.submenu("Volume", volume, disabled)?;
-    let live_controls = if view.snapshot.state == EngineState::Stopping {
+    let live_controls = if notice_gate || view.snapshot.state == EngineState::Stopping {
         MF_GRAYED
     } else {
         MF_ENABLED
@@ -247,15 +273,24 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             live_controls
         },
     )?;
-    menu.item(
-        RESUME,
-        "Resume",
-        if view.paused {
-            live_controls
-        } else {
+    if view.notice_required {
+        let resume_flags = if view.notice_saving || view.finished {
             MF_GRAYED
-        },
-    )?;
+        } else {
+            MF_ENABLED
+        };
+        menu.item(RESUME, "Resume (review input notice)...", resume_flags)?;
+    } else {
+        menu.item(
+            RESUME,
+            "Resume",
+            if view.paused {
+                live_controls
+            } else {
+                MF_GRAYED
+            },
+        )?;
+    }
     menu.item(RETRY, "Retry audio", live_controls)?;
     menu.item(
         REFRESH,
@@ -412,11 +447,18 @@ impl Drop for Menu {
 
 pub(super) fn show_menu(hwnd: HWND) -> Result<()> {
     update_view(hwnd)?;
-    refresh_outputs(hwnd);
+    let can_refresh_outputs = {
+        let state = state_ref(hwnd).borrow();
+        state.view.notice_checked && !state.view.notice_required
+    };
+    if can_refresh_outputs {
+        refresh_outputs(hwnd);
+    }
     let snapshot = Snapshot::capture(hwnd);
     if snapshot.menu_open {
         return Ok(());
     }
+    let notice_required = snapshot.view.notice_required;
     let update_route = snapshot.update_check.as_ref().map(|check| check.route);
     let Built { menu, mut commands } = build(snapshot)?;
     let mut point = POINT::default();
@@ -446,6 +488,10 @@ pub(super) fn show_menu(hwnd: HWND) -> Result<()> {
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
     }
     state_ref(hwnd).borrow_mut().menu_open = false;
+    if selected == NOTICE_REVIEW || (selected == RESUME && notice_required) {
+        open_notice_dialog(hwnd);
+        return Ok(());
+    }
     if selected == REFRESH_OUTPUTS {
         refresh_outputs(hwnd);
         return Ok(());
@@ -573,6 +619,10 @@ mod tests {
                     can_retry: false,
                 },
                 paused: false,
+                notice_checked: true,
+                notice_required: false,
+                notice_saving: false,
+                notice_error: None,
                 busy: false,
                 last_error: None,
                 finished: false,
@@ -773,5 +823,52 @@ mod tests {
             output_items.iter().any(|s| s == &expected_err),
             "truncated error mismatch: {output_items:?}"
         );
+    }
+
+    #[test]
+    fn unacknowledged_notice_exposes_review_and_resume_gate_and_grays_controls() {
+        let mut snapshot = base_snapshot();
+        snapshot.view.snapshot.state = EngineState::Paused;
+        snapshot.view.paused = true;
+        snapshot.view.notice_checked = true;
+        snapshot.view.notice_required = true;
+        snapshot.view.notice_error = Some("corrupt marker".to_owned());
+
+        let built = build(snapshot).expect("build unacknowledged menu");
+        let items = read_menu_items(built.menu.0);
+        assert!(items
+            .iter()
+            .any(|s| s == "Klicky: Input notice required (Paused)"));
+        assert!(items.iter().any(|s| s == "Review keyboard input notice..."));
+        assert!(items.iter().any(|s| s == "Resume (review input notice)..."));
+        assert!(items.iter().any(|s| s == "corrupt marker"));
+
+        for (id, expected_enabled) in [
+            (NOTICE_REVIEW, true),
+            (RESUME, true),
+            (PAUSE, false),
+            (RETRY, false),
+            (QUIT, true),
+        ] {
+            let state = unsafe { GetMenuState(built.menu.0, id, MF_BYCOMMAND) };
+            let grayed = (state & (MF_GRAYED.0 | MF_DISABLED.0)) != 0;
+            assert_eq!(
+                !grayed, expected_enabled,
+                "menu item {id} enabled state mismatch: {state:#x}"
+            );
+        }
+    }
+
+    #[test]
+    fn unacknowledged_failed_startup_shows_failed_not_paused() {
+        let mut snapshot = base_snapshot();
+        snapshot.view.snapshot.state = EngineState::Failed;
+        snapshot.view.notice_checked = true;
+        snapshot.view.notice_required = true;
+        let built = build(snapshot).expect("build failed unacknowledged menu");
+        let items = read_menu_items(built.menu.0);
+        assert!(items
+            .iter()
+            .any(|s| s == "Klicky: Input notice required (Failed)"));
     }
 }

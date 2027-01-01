@@ -1,8 +1,10 @@
 //! Native tray frontend. Filesystem work and command waits stay off its callbacks.
 mod menu;
+mod notice_dialog;
 mod pending;
 mod startup_worker;
 use menu::{label, show_menu};
+use notice_dialog::NoticeDialog;
 use pending::Pending;
 use std::cell::RefCell;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -39,9 +41,10 @@ const REPLY_TIMER: usize = 3;
 pub fn run(options: Options) -> Result<()> {
     let paths = Paths::discover()?;
     super::bundle::hold_for_process(&paths)?;
+    let (paused, background) = (options.paused, options.background);
     let mut host = Host::spawn(paths.clone(), options)?;
     let controller = host.controller();
-    let result = run_ui(paths, controller.clone());
+    let result = run_ui(paths, controller.clone(), paused, background);
     controller.request_stop();
     // Even a failed frontend cannot abandon workers while releasing the process lease.
     // Keep the process alive until the actual native coordinator thread has exited.
@@ -69,14 +72,23 @@ pub fn run_entry() -> Result<()> {
     struct Args {
         #[arg(long)]
         paused: bool,
+        #[arg(long, hide = true)]
+        background: bool,
         #[arg(long)]
         benchmark: bool,
         #[arg(long, value_parser = clap::value_parser!(u64).range(1..=3600))]
         seconds: Option<u64>,
     }
     let args = Args::parse();
+    // Keep ordinary no-argument launches (portable double-click and Store main app)
+    // interactive while treating explicit --background, MSIX StartupTask activations,
+    // and legacy/new Startup-folder Klicky.lnk launches as background.
+    let background = args.background
+        || super::package::launched_as_startup_task()
+        || super::startup::launched_from_startup_shortcut();
     run(Options {
         paused: args.paused,
+        background,
         benchmark: args.benchmark,
         duration: args.seconds.map(Duration::from_secs),
     })
@@ -208,6 +220,10 @@ struct State {
     icon_added: bool,
     icon_failure: Option<(Instant, String)>,
     fatal: Option<String>,
+    paused_launch: bool,
+    background_launch: bool,
+    auto_notice_handled: bool,
+    notice_dialog: Option<NoticeDialog>,
 }
 
 struct Window {
@@ -229,7 +245,12 @@ impl Drop for Window {
     }
 }
 
-fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
+fn run_ui(
+    paths: Paths,
+    controller: Controller,
+    paused_launch: bool,
+    background_launch: bool,
+) -> Result<()> {
     let instance = HINSTANCE(unsafe { GetModuleHandleW(None)? }.0);
     let class = WNDCLASSW {
         lpfnWndProc: Some(window_proc),
@@ -298,6 +319,10 @@ fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
         icon_added: false,
         icon_failure: None,
         fatal: None,
+        paused_launch,
+        background_launch,
+        auto_notice_handled: false,
+        notice_dialog: None,
     }));
     let state_pointer = (&*state as *const RefCell<State>) as isize;
     window.state = Some(state);
@@ -359,6 +384,17 @@ fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
             if message.message == WM_QUIT {
                 controller.request_stop();
                 continue;
+            }
+            let notice_hwnd = state_ref(hwnd)
+                .borrow()
+                .notice_dialog
+                .as_ref()
+                .filter(|dialog| !dialog.is_closed())
+                .map(NoticeDialog::hwnd);
+            if let Some(dialog_hwnd) = notice_hwnd {
+                if unsafe { IsDialogMessageW(dialog_hwnd, &message) }.as_bool() {
+                    continue;
+                }
             }
             unsafe {
                 let _ = TranslateMessage(&message);
@@ -549,17 +585,91 @@ fn update_view(hwnd: HWND) -> Result<()> {
     if changed {
         update_icon(hwnd)?;
     }
+    let open_notice = {
+        let mut state = state_ref(hwnd).borrow_mut();
+        if !state.view.notice_required || state.view.finished {
+            state.notice_dialog.take();
+            false
+        } else if let Some(dialog) = &state.notice_dialog {
+            if dialog.is_closed() {
+                state.notice_dialog.take();
+            } else {
+                dialog.update(
+                    state.view.paused,
+                    state.view.notice_saving,
+                    state.view.notice_error.clone(),
+                );
+            }
+            false
+        } else if state.view.notice_checked && !state.auto_notice_handled {
+            state.auto_notice_handled = true;
+            !state.paused_launch && !state.background_launch && state.session.active()
+        } else {
+            false
+        }
+    };
+    if open_notice {
+        open_notice_dialog(hwnd);
+    }
     let preload = {
         let state = state_ref(hwnd).borrow();
         !state.outputs_requested
             && !state.view.busy
             && state.view.audio.requested.is_some()
             && !state.view.finished
+            && state.view.notice_checked
+            && !state.view.notice_required
     };
     if preload {
         refresh_outputs(hwnd);
     }
     Ok(())
+}
+
+pub(super) fn open_notice_dialog(hwnd: HWND) {
+    let existing = {
+        let mut state = state_ref(hwnd).borrow_mut();
+        if state
+            .notice_dialog
+            .as_ref()
+            .is_some_and(NoticeDialog::is_closed)
+        {
+            state.notice_dialog.take();
+        }
+        state.notice_dialog.as_ref().map(NoticeDialog::hwnd)
+    };
+    if existing.is_some() {
+        let state = state_ref(hwnd).borrow();
+        if let Some(dialog) = &state.notice_dialog {
+            dialog.bring_to_front();
+        }
+        return;
+    }
+    let (controller, stay_paused, saving, error, allowed) = {
+        let state = state_ref(hwnd).borrow();
+        (
+            state.controller.clone(),
+            state.view.paused
+                || state.paused_launch
+                || state.background_launch
+                || !state.session.active(),
+            state.view.notice_saving,
+            state.view.notice_error.clone(),
+            state.view.notice_required && !state.view.finished,
+        )
+    };
+    if !allowed {
+        return;
+    }
+    match NoticeDialog::show(controller, stay_paused, saving, error) {
+        Ok(dialog) => {
+            state_ref(hwnd).borrow_mut().notice_dialog = Some(dialog);
+        }
+        Err(error) => {
+            state_ref(hwnd).borrow_mut().operation_error =
+                Some(format!("Could not open input notice: {error:#}"));
+        }
+    }
 }
 
 fn refresh_outputs(hwnd: HWND) {
@@ -705,15 +815,20 @@ fn update_icon(hwnd: HWND) -> Result<()> {
 fn try_icon(hwnd: HWND) -> Result<()> {
     let (added, tip) = {
         let state = state_ref(hwnd).borrow();
-        (
-            state.icon_added,
+        let tip = if state.view.notice_required {
+            format!(
+                "Klicky: Input notice required | {}",
+                label(state.view.snapshot.state)
+            )
+        } else {
             format!(
                 "Klicky: {} | {} | {:.0}%",
                 label(state.view.snapshot.state),
                 state.view.snapshot.sound_pack,
                 state.view.snapshot.volume * 100.0
-            ),
-        )
+            )
+        };
+        (state.icon_added, tip)
     };
     let mut data = icon_data(hwnd);
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;

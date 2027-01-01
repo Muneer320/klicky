@@ -98,7 +98,8 @@ begin
     Link.GetWorkingDirectory(Directory, Length(Directory));
     Link.GetIconLocation(Icon, Length(Icon), IconIndex);
     Result := (RecoveryText(Description) = 'Klicky per-user login startup; owner klicky.windows.v1') and
-      (RecoveryText(Arguments) = '') and (RecoveryText(Icon) = '') and
+      ((RecoveryText(Arguments) = '') or (RecoveryText(Arguments) = '--background')) and
+      (RecoveryText(Icon) = '') and
       (IconIndex = 0) and (Link.GetHotkey = 0) and (Link.GetShowCmd = SW_SHOWNORMAL) and
       (RecoveryText(Target) = ExpandConstant('{app}\klicky-desktop.exe')) and
       (RecoveryText(Directory) = ExpandConstant('{app}'));
