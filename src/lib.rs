@@ -26,6 +26,7 @@ mod path_report;
 mod playback;
 mod player;
 pub mod quiet;
+pub mod restore_preview;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod service;
 mod soundpack;
