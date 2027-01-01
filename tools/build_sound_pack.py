@@ -66,16 +66,44 @@ def audio_length_ms(audio, ffprobe):
         "-show_entries", "stream=codec_name,duration_ts,time_base",
         "-of", "json", str(audio),
     ])
-    streams = json.loads(entries)["streams"]
-    if len(streams) != 1 or streams[0].get("codec_name") != "vorbis":
-        raise ValueError("expected one Vorbis audio stream in the OGG file")
+
     try:
-        stream = streams[0]
-        length = int(stream["duration_ts"]) * Fraction(stream["time_base"]) * 1000
-    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        metadata = json.loads(entries)
+    except (json.JSONDecodeError, TypeError) as error:
+        raise ValueError("could not parse ffprobe metadata") from error
+
+    if not isinstance(metadata, dict):
+        raise ValueError("invalid ffprobe metadata")
+
+    streams = metadata.get("streams")
+    if not isinstance(streams, list) or len(streams) != 1:
+        raise ValueError("expected one Vorbis audio stream in the OGG file")
+
+    stream = streams[0]
+    if not isinstance(stream, dict) or stream.get("codec_name") != "vorbis":
+        raise ValueError("expected one Vorbis audio stream in the OGG file")
+    # ffprobe writes duration_ts as a JSON number; bool is excluded by type().
+    if type(stream.get("duration_ts")) not in (int, str) or not isinstance(
+        stream.get("time_base"), str
+    ):
+        raise ValueError("could not determine the OGG duration")
+    try:
+        length = (
+            int(stream["duration_ts"])
+            * Fraction(stream["time_base"])
+            * 1000
+        )
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        ZeroDivisionError,
+        OverflowError,
+    ) as error:
         raise ValueError("could not determine the OGG duration") from error
     if length <= 0:
         raise ValueError("the OGG file has no positive duration")
+
     return length
 
 

@@ -1,4 +1,5 @@
 """Focused tests for the optional sound-pack authoring tool."""
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -58,3 +59,138 @@ class SliceTableTests(unittest.TestCase):
                 build_sound_pack.publish_pack(staging, destination)
         self.assertFalse(destination.exists())
         self.assertEqual((staging / "sound.ogg").read_bytes(), b"audio bytes")
+
+
+class AudioMetadataTests(unittest.TestCase):
+    def test_valid_vorbis_metadata_uses_fraction_arithmetic(self):
+        with patch.object(
+            build_sound_pack,
+            "run_check",
+            return_value='{"streams":[{"codec_name":"vorbis","duration_ts":"48000","time_base":"1/48000"}]}',
+        ):
+            self.assertEqual(
+                build_sound_pack.audio_length_ms(Path("audio.ogg"), "ffprobe"),
+                1000,
+            )
+
+    def test_integer_duration_from_real_ffprobe_is_accepted(self):
+        with patch.object(
+            build_sound_pack,
+            "run_check",
+            return_value='{"streams":[{"codec_name":"vorbis","duration_ts":500,"time_base":"1/1000"}]}',
+        ):
+            self.assertEqual(
+                build_sound_pack.audio_length_ms(Path("audio.ogg"), "ffprobe"),
+                500,
+            )
+
+    def test_malformed_metadata_is_rejected(self):
+        invalid_metadata = (
+            "not json",
+            "[]",
+            "null",
+            "{}",
+            '{"streams":null}',
+            '{"streams":"invalid"}',
+            '{"streams":[null]}',
+            '{"streams":[[]]}',
+            '{"streams":[{}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"bad","time_base":"1/48000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"48000","time_base":"0/1"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100","time_base":null}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100","time_base":123}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100","time_base":"invalid"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100","time_base":"1/0"}]}',
+            '{"streams":[{"codec_name":"vorbis","time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":null,"time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":1e999,"time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"100","time_base":"1/1000"},{"codec_name":"vorbis","duration_ts":"100","time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"opus","duration_ts":"100","time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":"0","time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":1.5,"time_base":"1/1000"}]}',
+            '{"streams":[{"codec_name":"vorbis","duration_ts":true,"time_base":"1/1000"}]}',
+        )
+
+        for metadata in invalid_metadata:
+            with self.subTest(metadata=metadata):
+                with patch.object(
+                    build_sound_pack, "run_check", return_value=metadata
+                ):
+                    with self.assertRaises(ValueError):
+                        build_sound_pack.audio_length_ms(
+                            Path("audio.ogg"), "ffprobe"
+                        )
+
+
+class BuildPackMetadataTests(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory(prefix="klicky-build-tests-")
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name)
+
+        self.audio = self.root / "input.ogg"
+        self.audio.write_bytes(b"synthetic audio")
+
+        self.table = self.root / "slices.csv"
+        self.table.write_text(
+            "key,start_ms,duration_ms\nKeyA,0,100\n",
+            encoding="utf-8",
+        )
+
+        self.destination = self.root / "sound-pack"
+
+    def test_malformed_ffprobe_metadata_does_not_publish_destination(self):
+        with patch.object(
+            build_sound_pack,
+            "run_check",
+            return_value='{"streams":null}',
+        ) as run_check:
+            with self.assertRaisesRegex(ValueError, "Vorbis audio stream"):
+                build_sound_pack.build_pack(
+                    self.audio,
+                    self.table,
+                    self.destination,
+                    "klicky",
+                    "ffprobe",
+                )
+
+        self.assertFalse(self.destination.exists())
+        self.assertEqual(run_check.call_count, 1)
+        self.assertEqual(list(self.root.glob(".klicky-pack-*")), [])
+
+    def test_cli_reports_malformed_metadata_without_traceback(self):
+        class TestStream(io.StringIO):
+            def reconfigure(self, **kwargs):
+                pass
+
+        stdout = TestStream()
+        stderr = TestStream()
+
+        with (
+            patch.object(
+                build_sound_pack.sys,
+                "argv",
+                [
+                    "build_sound_pack.py",
+                    str(self.audio),
+                    str(self.table),
+                    str(self.destination),
+                ],
+            ),
+            patch.object(build_sound_pack.sys, "stdout", stdout),
+            patch.object(build_sound_pack.sys, "stderr", stderr),
+            patch.object(
+                build_sound_pack,
+                "run_check",
+                return_value='{"streams":null}',
+            ),
+            self.assertRaises(SystemExit) as error,
+        ):
+            build_sound_pack.main()
+
+        self.assertEqual(error.exception.code, 1)
+        self.assertIn("Could not create sound pack:", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
+        self.assertFalse(self.destination.exists())
+        self.assertEqual(stdout.getvalue(), "")
