@@ -11,6 +11,7 @@ Start with the [project overview](../README.md) or the [visual field guide](http
 | Change settings or find my files | [Configuration](CONFIGURATION.md) |
 | Fix sound, permission or startup problems | [Troubleshooting](TROUBLESHOOTING.md) |
 | Add or create a sound pack | [Sound packs](SOUND_PACKS.md) |
+| Review the proposed restore manifest and conflict rules | [Read-only restore preview](RESTORE_PREVIEW.md) |
 | Set up Klicky Bar | [Omarchy integration](OMARCHY.md) |
 | Use a Linux tray | [Optional Linux tray](LINUX_TRAY.md) |
 | Add controls to a Linux bar | [Waybar](../packaging/waybar/README.md) · [i3blocks](../packaging/i3blocks/README.md) · [Polybar](../packaging/polybar/README.md) |

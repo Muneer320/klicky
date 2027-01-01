@@ -30,8 +30,8 @@ as `User` after confirming ownership. Return `Some(true)` for additional aliases
 
 The inventory includes `manifest.json` and exactly the declared regular files
 under `packs/<id>/`. Sizes are expanded bytes. Required user files are
-`config.json` (1 MiB) and `sound.ogg` (32 MiB). Optional `license` and
-`provenance` sizes describe `LICENSE.txt` and `PROVENANCE.txt` (64 KiB each).
+`config.json` (up to 1 MiB) and `sound.ogg` (up to 32 MiB). Optional `license` and
+`provenance` sizes describe `LICENSE.txt` and `PROVENANCE.txt` (up to 64 KiB each).
 Bundled packs require an exact installed reference and carry no files.
 A user pack can overlay a bundled pack of the same spelling without replacing
 it. Existing local names need not be portable, but still participate in folded
