@@ -477,6 +477,7 @@ mod ogg_tests {
 
     const FIRST: u8 = 2;
     const LAST: u8 = 4;
+    const CONTINUED: u8 = 1;
 
     // One lacing value per page. Test framing independently of Vorbis decoding.
     fn page(number: u32, flags: u8, length: u8) -> Vec<u8> {
@@ -493,6 +494,26 @@ mod ogg_tests {
 
     fn rejection(bytes: &[u8]) -> String {
         validate_ogg(bytes, &|| false).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn packet_continuation_matches_lacing_across_pages() {
+        let stream = |length, flags, number| {
+            [page(0, FIRST, length), page(number, flags | LAST, 1)].concat()
+        };
+        validate_ogg(&stream(255, CONTINUED, 1), &|| false).unwrap();
+        validate_ogg(&stream(254, 0, 1), &|| false).unwrap();
+        for bytes in [stream(255, 0, 1), stream(254, CONTINUED, 1)] {
+            assert_eq!(rejection(&bytes), "discontinuous Ogg packet continuation");
+        }
+        assert_eq!(
+            rejection(&stream(255, CONTINUED, 2)),
+            "discontinuous Ogg page sequence"
+        );
+        assert_eq!(
+            rejection(&page(0, FIRST | LAST, 255)),
+            "unfinished final Ogg packet"
+        );
     }
 
     #[test]
