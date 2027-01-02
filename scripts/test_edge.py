@@ -129,6 +129,12 @@ class EdgeTests(unittest.TestCase):
                 self.stage()
             read.assert_called_once()
         self.assertFalse(self.dist.exists())
+        self.stage()
+        staged = (self.dist / edge.MANIFEST).read_bytes()
+        with patch.object(Path, "read_bytes", return_value=staged + b" ") as read:
+            with self.assertRaisesRegex(ValueError, "Edge manifest changed"):
+                edge.verify(self.dist, self.env["VERIFIED_EDGE"], REV)
+            read.assert_called_once()
 
     def test_duplicate_fields_are_rejected_even_with_matching_digest(self):
         self.stage()
