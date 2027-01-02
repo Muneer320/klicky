@@ -1,10 +1,11 @@
 import importlib.util
+import os
+import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
 
 MODULE_PATH = Path(__file__).with_name("check-docs.py")
 spec = importlib.util.spec_from_file_location("check_docs", MODULE_PATH)
@@ -19,6 +20,7 @@ class MarkdownLinkTests(unittest.TestCase):
         self._root = check_docs.ROOT
         self._directory = tempfile.TemporaryDirectory()
         check_docs.ROOT = Path(self._directory.name)
+        subprocess.run(["git", "init", "-q"], cwd=check_docs.ROOT, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
 
     def tearDown(self):
         check_docs.ROOT = self._root
@@ -27,7 +29,11 @@ class MarkdownLinkTests(unittest.TestCase):
     def write(self, name, text=""):
         path = check_docs.ROOT / name
         path.parent.mkdir(parents=True, exist_ok=True)
+        if not text and name.endswith(".md"):
+            text = "# Usage\n\n## Details\n"
         path.write_text(text, encoding="utf-8")
+        check_docs._ANCHOR_CACHE.clear()
+        subprocess.run(["git", "add", "-f", "--", name], cwd=check_docs.ROOT, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
         return path
 
     def errors_for(self, markdown):
@@ -69,7 +75,8 @@ class MarkdownLinkTests(unittest.TestCase):
 
     def test_fragment_and_external_links_are_unchanged(self):
         errors = self.errors_for(
-            "[Section](#usage)\n[Site](https://example.com/missing.md)")
+            "# Usage\n\n[Section](#usage)\n[Site](https://example.com/missing.md)"
+        )
         self.assertEqual(errors, [])
 
     def test_protocol_relative_url_never_reaches_the_filesystem(self):
@@ -114,6 +121,7 @@ class MarkdownLinkTests(unittest.TestCase):
     def documentation_errors(self):
         errors = []
         check_docs.check_em_dashes(errors)
+        check_docs.check_markdown_structure(errors)
         check_docs.check_markdown_links(errors)
         check_docs.check_svg(errors)
         return errors
@@ -125,6 +133,12 @@ class MarkdownLinkTests(unittest.TestCase):
         )
         self.write(".venv/Lib/site-packages/vendor/broken.svg", "<svg")
         self.assertEqual(self.documentation_errors(), [])
+
+    def test_agents_file_is_included_in_documentation_checks(self):
+        self.write("AGENTS.md", "[missing](absent.md)")
+        self.assertIn(
+            "broken link: AGENTS.md -> absent.md", self.documentation_errors()
+        )
 
     def test_only_the_root_venv_is_excluded(self):
         for directory in ("src/env", "src/.venv"):
@@ -178,7 +192,9 @@ class MarkdownLinkTests(unittest.TestCase):
             '[Gone](gone.md "A \\"quoted\\" title")',
         ):
             self.assertEqual(
-                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+                self.errors_for(markdown),
+                ["broken link: README.md -> gone.md"],
+                markdown,
             )
 
     def test_unfinished_links_finish_quickly(self):
@@ -203,7 +219,9 @@ class MarkdownLinkTests(unittest.TestCase):
             self.errors_for('[Guide](guide.md "Example: [text](missing.md)")'), []
         )
         self.assertEqual(
-            self.errors_for('[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'),
+            self.errors_for(
+                '[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'
+            ),
             ["broken link: README.md -> gone.md"],
         )
 
@@ -215,19 +233,27 @@ class MarkdownLinkTests(unittest.TestCase):
             '[Guide](guide.md "unfinished\\\n\n[Gone](gone.md)\n")',
         ):
             self.assertEqual(
-                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+                self.errors_for(markdown),
+                ["broken link: README.md -> gone.md"],
+                markdown,
             )
         self.assertEqual(self.errors_for('[Guide](guide.md "two\nlines")'), [])
 
     def test_link_around_a_linked_image_label_is_checked(self):
         self.write("badge.svg")
         markdown = "[![badge](badge.svg)](guide.md)"
-        self.assertEqual(self.errors_for(markdown), ["broken link: README.md -> guide.md"])
+        self.assertEqual(
+            self.errors_for(markdown), ["broken link: README.md -> guide.md"]
+        )
         self.write("guide.md")
         self.assertEqual(self.errors_for(markdown), [])
 
     def test_nested_and_escaped_brackets_in_a_label_are_checked(self):
-        for label in ("a [nested] label", "an escaped \\] label", "a trailing backslash \\\\"):
+        for label in (
+            "a [nested] label",
+            "an escaped \\] label",
+            "a trailing backslash \\\\",
+        ):
             self.assertEqual(
                 self.errors_for(f"[{label}](gone.md)"),
                 ["broken link: README.md -> gone.md"],
@@ -246,6 +272,340 @@ class MarkdownLinkTests(unittest.TestCase):
                 before,
             )
 
+    def test_reference_style_links_are_checked(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for(
+                "[Guide][g] and [guide][]\n\n[g]: guide.md#usage\n[guide]: guide.md\n"
+            ),
+            [],
+        )
+        errors = self.errors_for("[Guide][g]\n\n[g]: missing.md\n")
+        self.assertEqual(errors, ["broken link: README.md -> missing.md"])
+
+    def test_undefined_and_duplicate_link_references_are_reported(self):
+        errors = self.errors_for("[Guide][nope]\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("undefined link reference: README.md:1 [nope]", errors[0])
+        self.write("guide.md")
+        errors = self.errors_for("[Guide][g]\n\n[g]: guide.md\n[G]: guide.md\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("duplicate link reference", errors[0])
+
+    def test_html_links_and_images_are_checked(self):
+        self.write("guide.md")
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                '<a href="guide.md#usage">Guide</a> '
+                '<img src="assets/logo.png" srcset="assets/logo.png 1x">'
+            ),
+            [],
+        )
+        errors = self.errors_for('<a href="missing.md">Gone</a> <img src="gone.png">')
+        self.assertEqual(
+            errors,
+            [
+                "broken link: README.md -> missing.md",
+                "broken link: README.md -> gone.png",
+            ],
+        )
+
+    def test_anchors_must_match_headings_or_explicit_ids(self):
+        self.write(
+            "guide.md",
+            "# Guide\n\n## Install & run!\n\n## Install & run!\n\n"
+            '<a id="custom"></a>\n',
+        )
+        self.assertEqual(
+            self.errors_for(
+                "[a](guide.md#install--run) [b](guide.md#install--run-1) "
+                "[c](guide.md#custom)"
+            ),
+            [],
+        )
+        errors = self.errors_for("[a](guide.md#nope) [b](#also-nope)")
+        self.assertEqual(
+            errors,
+            [
+                "broken anchor: README.md -> guide.md#nope",
+                "broken anchor: README.md -> #also-nope",
+            ],
+        )
+
+    def test_reference_and_html_links_in_code_are_ignored(self):
+        self.assertEqual(
+            self.errors_for(
+                '`[Guide][g]` `<a href="missing.md">x</a>`\n\n'
+                "```md\n[Guide][g]\n[g]: missing.md\n```\n"
+            ),
+            [],
+        )
+
+    def test_unclosed_fenced_code_block_is_reported(self):
+        self.write("README.md", "# Title\n\n```python\nprint(1)\n")
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, ["unclosed fenced code block: README.md:3"])
+
+    def test_empty_alt_reference_and_escaped_brackets(self):
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                "![][logo] \\[not a link][missing]\n\n[logo]: assets/logo.png\n"
+            ),
+            [],
+        )
+
+    def test_multiline_html_and_mixed_srcset_are_checked(self):
+        self.write("guide.md")
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for(
+                '<a\n  href="guide.md#usage">Guide</a> '
+                '<img srcset="data:image/png;base64,iVBORw0KGgo= 1x, assets/logo.png 2x">'
+            ),
+            [],
+        )
+        errors = self.errors_for('<a\n href="missing.md">Gone</a>')
+        self.assertEqual(errors, ["broken link: README.md -> missing.md"])
+
+    def test_heading_slug_collision_and_unquoted_id(self):
+        self.write(
+            "guide.md",
+            "# Guide\n\n## Install\n\n## Install 1\n\n## Install\n\n"
+            "<a id=custom></a>\n",
+        )
+        self.assertEqual(
+            self.errors_for(
+                "[a](guide.md#install) [b](guide.md#install-1) "
+                "[c](guide.md#install-2) [d](guide.md#custom)"
+            ),
+            [],
+        )
+
+    def test_inline_examples_in_code_and_comments_are_ignored(self):
+        self.assertEqual(
+            self.errors_for(
+                "`[example](#placeholder)` and `[x](missing.md)`\n\n"
+                "```md\n[y](missing.md)\n```\n\n"
+                "<!-- [z](missing.md) -->\n"
+            ),
+            [],
+        )
+
+    def test_data_attributes_are_not_link_attributes(self):
+        self.write("assets/logo.png")
+        self.assertEqual(
+            self.errors_for('<img data-src="missing.png" src="assets/logo.png">'),
+            [],
+        )
+
+    def test_fence_inside_html_comment_is_ignored(self):
+        self.write("README.md", "<!--\n```text\n-->\n# Actual\n\n[x](#actual)\n")
+        self.assertEqual(self.documentation_errors(), [])
+
+    def test_link_after_multiline_comment_close_is_checked(self):
+        self.write("guide.md")
+        markdown = "<!-- start\nstill comment\n--> [Guide](guide.md)\n"
+        self.assertEqual(self.errors_for(markdown), [])
+        broken = "<!-- start\nstill comment\n--> [Guide](missing.md)\n"
+        errors = self.errors_for(broken)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("missing.md", errors[0])
+
+    def test_html_img_src_and_srcset_are_both_checked(self):
+        self.write("ok.png", "png")
+        errors = self.errors_for('<img src="ok.png" srcset="missing.png 1x">\n')
+        self.assertEqual(len(errors), 1)
+        self.assertIn("missing.png", errors[0])
+        errors = self.errors_for('<img src="missing.png" srcset="ok.png 1x">\n')
+        self.assertEqual(len(errors), 1)
+        self.assertIn("missing.png", errors[0])
+
+    def test_html_quoted_attribute_text_is_not_a_link(self):
+        self.write("guide.md")
+        markdown = '<a title="href=\'missing.md\'" href="guide.md">Guide</a>\n'
+        self.assertEqual(self.errors_for(markdown), [])
+
+    def test_html_duplicate_attribute_first_wins(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for('<a href="guide.md" href="missing.md">G</a>\n'),
+            [],
+        )
+        errors = self.errors_for('<a href="missing.md" href="guide.md">G</a>\n')
+        self.assertEqual(len(errors), 1)
+
+    def test_renamed_target_must_be_tracked(self):
+        path = self.write("guide.md")
+        path.rename(check_docs.ROOT / "renamed.md")
+        errors = self.errors_for("[Guide](renamed.md)\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("renamed.md", errors[0])
+
+    def test_deleted_tracked_target_is_broken(self):
+        path = self.write("guide.md")
+        path.unlink()
+        errors = self.errors_for("[Guide](guide.md)\n")
+        self.assertEqual(len(errors), 1)
+
+    def test_local_path_case_must_match_tracked_path(self):
+        self.write("Guide.md")
+        errors = self.errors_for("[Guide](guide.md)\n")
+        self.assertEqual(len(errors), 1)
+
+    def test_local_path_escaping_repository_is_broken(self):
+        outside = check_docs.ROOT.parent / (check_docs.ROOT.name + "-outside.md")
+        outside.write_text("# Outside\n", encoding="utf-8")
+        try:
+            errors = self.errors_for(f"[Outside](../{outside.name})\n")
+        finally:
+            outside.unlink(missing_ok=True)
+        self.assertEqual(len(errors), 1)
+
+    def test_tracked_directory_link_is_valid(self):
+        self.write("docs/guide.md")
+        self.assertEqual(self.errors_for("[Docs](docs/)\n"), [])
+
+    def test_untracked_files_are_ignored(self) -> None:
+        # Never git-added: tracked-only policy must ignore them.
+        (Path(self._directory.name) / "untracked.md").write_text(
+            "Bad \u2014 [x](missing.md)\n```\nunclosed\n",
+            encoding="utf-8",
+        )
+        (Path(self._directory.name) / "untracked.svg").write_text(
+            "<svg><", encoding="utf-8"
+        )
+        self.write("README.md", "Clean.\n")
+        errors: list[str] = []
+        check_docs.check_em_dashes(errors)
+        check_docs.check_markdown_links(errors)
+        check_docs.check_markdown_structure(errors)
+        check_docs.check_svg(errors)
+        self.assertEqual(errors, [])
+        names = {path.name for path in check_docs.repository_files("*.md")}
+        self.assertIn("README.md", names)
+        self.assertNotIn("untracked.md", names)
+
+    def test_fence_after_multiline_comment_closes(self) -> None:
+        text = "<!-- start\nstill comment\n" "--> ```python\nprint(1)\n```\n"
+        self.write("README.md", text)
+        errors: list[str] = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+        unclosed = "<!-- start\nstill comment\n" "--> ```python\nprint(1)\n"
+        self.write("README.md", unclosed)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("README.md:3", errors[0])
+        self.assertIn("unclosed fenced code block", errors[0])
+
+    def test_blockquote_reference_definition_resolves(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for("[Guide][g]\n\n> [g]: guide.md\n"), []
+        )
+
+    def test_reference_definition_destination_cannot_cross_blank_line(self):
+        errors = self.errors_for("[Guide][x]\n\n[x]:\n\nnotes\n")
+        self.assertEqual(
+            errors, ["undefined link reference: README.md:1 [x]"]
+        )
+
+    def test_list_fence_line_inside_top_level_fence_is_literal(self):
+        markdown = (
+            "```\n- ```\n[hidden](missing.md)\n```\n\n"
+            "[shown](missing2.md)\n"
+        )
+        self.assertEqual(
+            self.errors_for(markdown),
+            ["broken link: README.md -> missing2.md"],
+        )
+        self.write("README.md", markdown)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+
+    def test_links_after_blockquote_fence_are_checked(self):
+        markdown = "> ```\n> code\n\n[shown](missing.md)\n"
+        self.assertEqual(
+            self.errors_for(markdown),
+            ["broken link: README.md -> missing.md"],
+        )
+        self.write("README.md", markdown)
+        errors = []
+        check_docs.check_markdown_structure(errors)
+        self.assertEqual(errors, [])
+
+    def test_plain_id_text_is_not_an_anchor(self):
+        errors = self.errors_for("id=ghost\n\n[x](#ghost)\n")
+        self.assertEqual(errors, ["broken anchor: README.md -> #ghost"])
+        self.assertEqual(
+            self.errors_for('<a id=ghost></a>\n\n[x](#ghost)\n'), []
+        )
+
+    def test_inline_code_heading_anchor(self):
+        self.assertEqual(
+            self.errors_for("# `Install`\n\n[x](#install)\n"), []
+        )
+
+    def test_setext_heading_with_pipe_anchor(self):
+        self.assertEqual(
+            self.errors_for(
+                "Install | Setup\n---\n\n[x](#install--setup)\n"
+            ),
+            [],
+        )
+
+    def test_inline_code_comment_opener_in_heading_is_not_a_comment(self):
+        self.write("guide.md")
+        markdown = "# `<!--` Install\n\n[Guide](guide.md)\n"
+        self.assertEqual(self.errors_for(markdown), [])
+        broken = "# `<!--` Install\n\n[Guide](missing.md)\n"
+        self.assertEqual(
+            self.errors_for(broken),
+            ["broken link: README.md -> missing.md"],
+        )
+
+    def test_command_example_script_paths_are_checked(self):
+        path = check_docs.ROOT / "README.md"
+        errors = []
+        check_docs._check_command_examples_file(
+            path,
+            "```bash\npython3 scripts/missing.py\n```\n",
+            errors,
+            tracked=({"scripts/check-docs.py"}, {"scripts"}),
+        )
+        self.assertEqual(
+            errors,
+            ["missing script in command example: README.md:2 -> scripts/missing.py"],
+        )
+        errors = []
+        check_docs._check_command_examples_file(
+            path,
+            "```powershell\npy -3 scripts/check-docs.py\n```\n",
+            errors,
+            tracked=({"scripts/check-docs.py"}, {"scripts"}),
+        )
+        self.assertEqual(errors, [])
+    def test_reference_inside_inline_title_ignored(self):
+        self.write("guide.md")
+        self.assertEqual(self.errors_for('[guide](guide.md "example [x][y]")'), [])
+
+    def test_escaped_bracket_reference(self):
+        self.write("guide.md")
+        self.assertEqual(self.errors_for(r"[x][a\]b]" + "\n\n" + r"[a\]b]: guide.md"), [])
+
+    def test_user_content_anchors(self):
+        self.write("guide.md", "# Install\n\n<a id=\"user-content-custom\"></a>\n")
+        self.assertEqual(self.errors_for("[a](guide.md#user-content-install) [b](guide.md#user-content-custom)"), [])
+
+    def test_html_entity_not_double_decoded(self):
+        self.write("a&copy;.md")
+        self.assertEqual(self.errors_for('<a href="a&amp;copy;.md">x</a>'), [])
 
 if __name__ == "__main__":
     unittest.main()
+
