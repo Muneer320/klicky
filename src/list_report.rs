@@ -71,18 +71,18 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn windows_isolated_roots_report_empty_multi_unicode_and_overrides() -> anyhow::Result<()> {
-        let base = std::env::temp_dir().join(format!(
-            "klicky-list-json-win-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("klicky-list-json-win-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let paths = crate::windows::Paths::isolated(base.clone());
         let user_sounds = base.join("sounds");
         let bundled = base.join("bundled");
+        let previous = std::env::var_os("KLICKY_SYSTEM_SOUNDS_DIR");
 
-        // Empty when no roots exist
-        let empty = format_json(&paths.available_sound_packs()?)?;
-        assert_eq!(empty, r#"{"schema_version":1,"packs":[]}"#);
+        // Empty when no roots exist (isolate KLICKY_SYSTEM_SOUNDS_DIR first)
+        std::env::set_var("KLICKY_SYSTEM_SOUNDS_DIR", &bundled);
+        let empty = paths.available_sound_packs();
+        assert_eq!(format_json(&empty?)?, r#"{"schema_version":1,"packs":[]}"#);
 
         // Create user and bundled packs with Unicode, spaces, and case-insensitive override
         std::fs::create_dir_all(user_sounds.join("Mój pack"))?;
@@ -92,9 +92,11 @@ mod tests {
         // A plain file is not a pack directory
         std::fs::write(user_sounds.join("ignore-me.txt"), b"x")?;
 
-        std::env::set_var("KLICKY_SYSTEM_SOUNDS_DIR", &bundled);
         let result = paths.available_sound_packs();
-        std::env::remove_var("KLICKY_SYSTEM_SOUNDS_DIR");
+        match previous {
+            Some(val) => std::env::set_var("KLICKY_SYSTEM_SOUNDS_DIR", val),
+            None => std::env::remove_var("KLICKY_SYSTEM_SOUNDS_DIR"),
+        }
         let _ = std::fs::remove_dir_all(&base);
 
         let packs = result?;

@@ -38,7 +38,10 @@ fn empty_roots_emit_versioned_empty_array_and_keep_plain_output() {
     configure(&mut plain_cmd);
     let plain = plain_cmd.output().unwrap();
     assert!(plain.status.success(), "{plain:?}");
-    assert_eq!(String::from_utf8(plain.stdout).unwrap(), "No sound packs found\n");
+    assert_eq!(
+        String::from_utf8(plain.stdout).unwrap(),
+        "No sound packs found\n"
+    );
     assert!(plain.stderr.is_empty());
 
     let mut json_cmd = list_cmd();
@@ -141,7 +144,11 @@ fn unreadable_root_exits_nonzero_without_partial_json() {
     let _ = std::fs::remove_dir_all(&home);
 
     assert!(!output.status.success(), "{output:?}");
-    assert!(output.stdout.is_empty(), "unexpected stdout: {:?}", output.stdout);
+    assert!(
+        output.stdout.is_empty(),
+        "unexpected stdout: {:?}",
+        output.stdout
+    );
     assert!(!output.stderr.is_empty(), "expected stderr diagnostic");
 }
 
@@ -154,6 +161,10 @@ fn windows_invalid_system_sounds_override_never_prints_partial_json() {
         .output()
         .unwrap();
     assert!(!output.status.success(), "{output:?}");
-    assert!(output.stdout.is_empty(), "unexpected stdout: {:?}", output.stdout);
+    assert!(
+        output.stdout.is_empty(),
+        "unexpected stdout: {:?}",
+        output.stdout
+    );
     assert!(!output.stderr.is_empty(), "expected stderr diagnostic");
 }

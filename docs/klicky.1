@@ -115,8 +115,12 @@ array lists shared locations that may still hold older files.
 For other installations, package_private_root is null and legacy_roots
 is empty.
 .TP
-.B list
-List user and system sound packs.
+.BI list " [\-\-json]"
+List user and system sound packs. With \fB\-\-json\fR (unreleased, source-only),
+print schema-versioned JSON \fB{"schema_version":1,"packs":[...]}\fR without
+starting the engine, reading or writing configuration, accessing the network,
+or opening audio/input devices. Errors exit nonzero with stderr diagnostics
+and no partial stdout.
 .TP
 .BI validate-pack " [\-\-bounded] DIRECTORY"
 Validate a sound-pack directory offline. Report success or exit nonzero with
