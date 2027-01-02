@@ -66,6 +66,7 @@ Please keep credits factual and limited to the work being contributed. You can r
 
 ## Contribution board
 
+
 The pinned [contributor tracker](https://github.com/Muneer320/klicky/issues/396)
 lists open tasks, descriptions, labels, assignments and pull requests. Its generated
 section refreshes on issue and PR changes and roughly twice daily. Discussion
@@ -75,6 +76,18 @@ Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
 find available work and check its current status. Keep discussion on the original
 issue or pull request and link related work to avoid duplicates. Submit pull
 requests to this repository using the workflow above.
+
+
+### Documentation drift audit
+
+The documentation drift and release-alignment audit workflow (`.github/workflows/docs-drift-audit.yml` and `scripts/docs_drift_audit.py`) runs on manual `workflow_dispatch` only until baseline reconciliation (`#219`) closes. It generates a single bounded triage checklist issue rather than editing documentation or Wiki pages automatically.
+
+- **Scope:** Generates a structured checklist covering `README.md`, `docs/CONFIGURATION.md`, `docs/INSTALLATION.md`, `docs/WINDOWS.md`, `docs/TROUBLESHOOTING.md`, `docs/WEBSITE.md`, `CHANGELOG.md`, and external field-guide links against the latest stable release tag and `master` commit SHA.
+- **Deduplication and safety:** Searches all open issues across paginated responses for the hidden `<!-- docs-drift-audit -->` marker from trusted audit authors (so renamed or relabeled audit issues do not create duplicates), skips archived repositories, derives pre-baseline vs post-baseline status from `#219`, and fails closed on GitHub API errors.
+- **Verification:** Run `$env:PYTHONUTF8 = '1'; python -B -m unittest scripts/test_docs_drift_audit.py` and `python -B scripts/docs_drift_audit.py --sample` before editing the workflow or audit script.
+
+
+
 
 ## Development setup
 
@@ -297,3 +310,7 @@ Only submit recordings you created or have permission to redistribute. Include t
 ## Style
 
 Public documentation uses direct technical language, minimal emoji, and no em dashes. Prefer short paragraphs and concrete claims backed by code or measurements. Include details the intended reader needs; link to the canonical guide rather than repeating it or explaining unrelated implementation internals.
+
+## Documentation drift and release-alignment audit
+
+Maintainers can run `.github/workflows/docs-drift-audit.yml` via `workflow_dispatch` (or inspect a local sample with `python3 -B scripts/docs_drift_audit.py --sample` and run offline tests with `python3 -B -m unittest scripts/test_docs_drift_audit.py`) to open a single bounded triage issue (or skip if one is already open) marked `[Pre-baseline]` until `#219` closes.
