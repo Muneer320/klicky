@@ -8,6 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add opt-in `klicky list --json` outputting schema-versioned `{"schema_version":1,"packs":[...]}` on Linux, macOS and Windows, preserving plain `list` output and offline read-only behavior ([#546](https://github.com/Muneer320/klicky/issues/546)).
 - Add opt-in static Bash completions for Linux/macOS commands, with per-command flags, directory-only `validate-pack` suggestions and manual installation/removal instructions ([#545](https://github.com/Muneer320/klicky/issues/545)).
 - Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pull/529)).
 - Show assignment durations in the contributor tracker and refresh twice daily ([#523](https://github.com/Muneer320/klicky/issues/523)).
