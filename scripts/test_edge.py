@@ -62,7 +62,7 @@ class EdgeTests(unittest.TestCase):
         self.assertFalse(edge.relevant(["docs/CLI.md", "CHANGELOG.md"]))
         for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock",
                      "scripts/assemble-release.py", "scripts/install.sh", "scripts/install-macos.sh",
-                     "scripts/uninstall.sh"):
+                     "scripts/uninstall.sh", "scripts/install-linux.sh", "scripts/uninstall-linux.sh"):
             self.assertTrue(edge.relevant([path]))
         for key, value in (("GITHUB_REPOSITORY", "fork/klicky"), ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/tags/v1"), ("GITHUB_REF_PROTECTED", "false")):
@@ -135,6 +135,20 @@ class EdgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Edge manifest changed"):
                 edge.verify(self.dist, self.env["VERIFIED_EDGE"], REV)
             read.assert_called_once()
+
+    def test_manifest_parser_uses_the_verified_snapshot(self):
+        self.stage()
+        for path in (self.manifest, self.dist / edge.MANIFEST):
+            with self.subTest(path=path.name):
+                original = path.read_bytes()
+                checksum = edge.digest(path)
+                # A second open would see a different, still valid JSON document.
+                path.write_bytes(b'{}')
+                with patch.object(Path, "read_bytes", side_effect=[original]) as read:
+                    parsed, actual = edge.verified_manifest(path, checksum, "changed")
+                read.assert_called_once()
+                self.assertEqual(actual, checksum)
+                self.assertEqual(parsed, json.loads(original))
 
     def test_duplicate_fields_are_rejected_even_with_matching_digest(self):
         self.stage()
