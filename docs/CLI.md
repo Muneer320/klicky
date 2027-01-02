@@ -91,6 +91,67 @@ complete -C 'klicky audio select --backend '
 complete -C 'klicky service autostart '
 ```
 
+## Bash completions
+
+**Unreleased.** The Bash completion file is available only from a Klicky source
+checkout. Packages and installers do not include it. To preview it in the current
+Bash session, run this from the checkout root:
+
+```bash
+source packaging/completions/klicky.bash
+```
+
+Try `klicky au<Tab>` and `klicky service autostart <Tab>`. The preview ends with
+the session.
+
+To keep it, copy it to your user completion directory:
+
+```bash
+completions="${BASH_COMPLETION_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion}/completions"
+mkdir -p "$completions"
+cp packaging/completions/klicky.bash "$completions/klicky"
+```
+
+What happens next depends on your Bash:
+
+- With [bash-completion](https://github.com/scop/bash-completion) 2 active, new
+  sessions load the file when you first complete `klicky`. If
+  `BASH_COMPLETION_USER_DIR` lists several directories separated by colons, copy the
+  file into the `completions` folder of one of them.
+- Bash 3.2, which macOS provides as `/bin/bash`, cannot use bash-completion 2. Load
+  the copy yourself by adding this line to `~/.bash_profile` on macOS, or `~/.bashrc`
+  on Linux. Use your own path if you changed the directory above. This also works
+  without bash-completion:
+
+  ```bash
+  source ~/.local/share/bash-completion/completions/klicky
+  ```
+
+Completion covers Unix commands and flags without running Klicky, reading audio
+devices or accessing the network. `validate-pack` suggests directories, never files.
+Typed text is not evaluated, so a path that starts with a variable such as `$HOME`
+gets no suggestions; `~/` works. Enter pack names, volumes and device IDs yourself.
+Windows is not covered.
+
+Bash 3.2 adds a space after a suggested directory. Delete the space to continue into
+a subdirectory.
+
+To remove it, delete the `source` line if you added one, then remove the copy and
+start a new Bash session:
+
+```bash
+rm "${BASH_COMPLETION_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion}/completions/klicky"
+```
+
+Klicky does not change shell-startup files. Refresh the copy after upgrading Klicky.
+Contributors changing `src/cli.rs`, `AudioCommand` in `src/audio.rs` or the quiet
+commands in `src/quiet/control.rs` should update the static command tree and check:
+
+```bash
+bash -n packaging/completions/klicky.bash
+python3 -B -m unittest scripts/test_bash_completions.py
+```
+
 ## Which build do you have?
 
 The examples describe [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0). Run `klicky --version` to check your installed build, and `klicky help COMMAND` to check its options. Older releases can expose fewer commands. [Release notes](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) record the platform qualification and remaining limits.

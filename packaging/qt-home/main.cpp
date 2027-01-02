@@ -418,6 +418,9 @@ private:
     }
 };
 
+#ifdef KLICKY_TEST_HOME
+#include "refresh_test.h"
+#else
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName("Klicky Home");
@@ -448,5 +451,7 @@ int main(int argc, char **argv) {
     engine.load(QUrl("qrc:/KlickyHome/Home.qml"));
     return engine.rootObjects().isEmpty() ? 1 : app.exec();
 }
+
+#endif
 
 #include "main.moc"
