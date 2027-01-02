@@ -36,8 +36,10 @@ stable `v*` release path.
    can substitute an older artifact or a green but skipped package job.
 2. Inspect the run's `edge-<SHA>-<attempt>` artifact, retained for 14 days.
    The release assembler passes a digest of its manifest to staging. Staging
-   independently checks the three selected payloads and produces `EDGE.json`
-   with sizes, SHA-256 checksums, qualification time in UTC, tree, run ID and
+   checks the three copied payloads against the release manifest before
+   writing `EDGE.json`. Both manifest readers reject duplicate JSON fields
+   and parse the same bytes they hash. The Edge manifest records payload
+   sizes, SHA-256 checksums, qualification time in UTC, tree, run ID and
    attempt. The revision comes from Git HEAD and must match the push SHA.
    `qualification_sha256` is the verified digest of `RELEASE-MANIFEST.json`.
    Each asset exposes only its filename, byte count and SHA-256 digest.

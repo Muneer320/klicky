@@ -61,7 +61,8 @@ class EdgeTests(unittest.TestCase):
     def test_scope_and_push_identity(self):
         self.assertFalse(edge.relevant(["docs/CLI.md", "CHANGELOG.md"]))
         for path in ("sounds/LICENSE.md", "src/main.rs", "docs/klicky.1", "Cargo.lock",
-                     "scripts/assemble-release.py"):
+                     "scripts/assemble-release.py", "scripts/install.sh", "scripts/install-macos.sh",
+                     "scripts/uninstall.sh", "scripts/install-linux.sh", "scripts/uninstall-linux.sh"):
             self.assertTrue(edge.relevant([path]))
         for key, value in (("GITHUB_REPOSITORY", "fork/klicky"), ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/tags/v1"), ("GITHUB_REF_PROTECTED", "false")):
@@ -121,6 +122,47 @@ class EdgeTests(unittest.TestCase):
             pr["merge_commit_sha"] = OLD
             self.assertFalse(edge.plan(self.env))
 
+    def test_manifest_bytes_are_verified_before_parsing(self):
+        original = self.manifest.read_bytes()
+        with patch.object(Path, "read_bytes", return_value=original + b" ") as read:
+            with self.assertRaisesRegex(ValueError, "qualification manifest changed"):
+                self.stage()
+            read.assert_called_once()
+        self.assertFalse(self.dist.exists())
+        self.stage()
+        staged = (self.dist / edge.MANIFEST).read_bytes()
+        with patch.object(Path, "read_bytes", return_value=staged + b" ") as read:
+            with self.assertRaisesRegex(ValueError, "Edge manifest changed"):
+                edge.verify(self.dist, self.env["VERIFIED_EDGE"], REV)
+            read.assert_called_once()
+
+    def test_manifest_parser_uses_the_verified_snapshot(self):
+        self.stage()
+        for path in (self.manifest, self.dist / edge.MANIFEST):
+            with self.subTest(path=path.name):
+                original = path.read_bytes()
+                checksum = edge.digest(path)
+                # A second open would see a different, still valid JSON document.
+                path.write_bytes(b'{}')
+                with patch.object(Path, "read_bytes", side_effect=[original]) as read:
+                    parsed, actual = edge.verified_manifest(path, checksum, "changed")
+                read.assert_called_once()
+                self.assertEqual(actual, checksum)
+                self.assertEqual(parsed, json.loads(original))
+
+    def test_duplicate_fields_are_rejected_even_with_matching_digest(self):
+        self.stage()
+        for path in (self.manifest, self.dist / edge.MANIFEST):
+            with self.subTest(path=path.name):
+                raw = path.read_bytes().replace(b'"bytes":', b'"bytes": 0, "bytes":', 1)
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "duplicate manifest field"):
+                    if path == self.manifest:
+                        edge.stage(self.root, self.root / "other", edge.digest(path),
+                                   REV, TREE, VERSION, "42", "1")
+                    else:
+                        edge.verify(self.dist, edge.digest(path), REV)
+
     def test_reject_other_source_with_matching_digest(self):
         source = json.loads(self.manifest.read_bytes())
         for field in ("source_revision", "source_tree"):
@@ -140,6 +182,15 @@ class EdgeTests(unittest.TestCase):
         (self.root / edge.names(VERSION)["linux-amd64-extract"]).write_bytes(b"partial")
         with self.assertRaisesRegex(ValueError, "changed candidate"):
             self.stage()
+
+    def test_corrupt_copy_cannot_produce_an_edge_manifest(self):
+        def corrupt(source, target):
+            target.write_bytes(b"x" * source.stat().st_size)
+
+        with patch.object(edge.shutil, "copyfile", side_effect=corrupt):
+            with self.assertRaisesRegex(ValueError, "changed candidate"):
+                self.stage()
+        self.assertFalse((self.dist / edge.MANIFEST).exists())
 
     def test_staged_tampering_and_unapproved_routes(self):
         self.stage()

@@ -79,6 +79,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Include installer changes in Edge qualification and verify the copied payloads and exact manifest bytes before handoff ([#498](https://github.com/Muneer320/klicky/issues/498)).
+
 - Track Explorer across Windows login measurement trials and withhold route comparisons when Explorer is missing or unstable ([#62](https://github.com/Muneer320/klicky/issues/62)).
 
 - Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
