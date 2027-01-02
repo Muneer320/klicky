@@ -79,6 +79,15 @@ struct Shared {
 pub struct Controller {
     shared: Arc<Shared>,
 }
+impl Shared {
+    fn active_epoch(&self, epoch: u64) -> bool {
+        // Read the generation last so observing a reactivated desktop
+        // cannot validate a generation sampled before the lock or suspend.
+        self.desktop_active.load(Ordering::Acquire)
+            && self.desktop_epoch.load(Ordering::Acquire) == epoch
+    }
+}
+
 impl Controller {
     fn new(paused: bool) -> Result<(Self, Receiver<()>)> {
         let changed = unsafe { CreateEventW(None, true, false, None)? };
@@ -130,7 +139,34 @@ impl Controller {
             .map_err(|_| anyhow::anyhow!("runtime view lock poisoned"))
     }
     pub fn command(&self, command: Command, deadline: Instant) -> Result<Receiver<Outcome>> {
-        let (pending, reply) = PendingCommand::local(command, deadline)?;
+        self.enqueue(command, deadline, None)
+    }
+
+    pub(super) fn desktop_epoch(&self) -> u64 {
+        self.shared.desktop_epoch.load(Ordering::Acquire)
+    }
+
+    pub(super) fn tray_quiet(
+        &self,
+        command: Command,
+        deadline: Instant,
+        epoch: u64,
+    ) -> Result<Receiver<Outcome>> {
+        anyhow::ensure!(
+            matches!(command, Command::Quiet { .. } | Command::Pause { .. }),
+            "Expected a quiet command"
+        );
+        self.enqueue(command, deadline, Some(epoch))
+    }
+
+    fn enqueue(
+        &self,
+        command: Command,
+        deadline: Instant,
+        tray_epoch: Option<u64>,
+    ) -> Result<Receiver<Outcome>> {
+        let (mut pending, reply) = PendingCommand::local(command, deadline)?;
+        pending.tray_epoch = tray_epoch;
         let sender = self
             .shared
             .commands
@@ -138,6 +174,9 @@ impl Controller {
             .map_err(|_| anyhow::anyhow!("runtime command lock poisoned"))?
             .clone()
             .context("runtime control is not available")?;
+        if let Some(epoch) = tray_epoch {
+            anyhow::ensure!(self.shared.active_epoch(epoch), "Desktop session changed");
+        }
         sender
             .try_send(pending)
             .map_err(|_| anyhow::anyhow!("runtime is busy or stopping"))?;
@@ -732,6 +771,14 @@ impl State {
             pending.respond(failure(ErrorCode::Unavailable, "Klicky is stopping"));
             return;
         }
+        // A session can change after admission, while this request is queued.
+        if pending
+            .tray_epoch
+            .is_some_and(|epoch| !self.shared.active_epoch(epoch))
+        {
+            pending.respond(failure(ErrorCode::Unavailable, "Desktop session changed"));
+            return;
+        }
         match command {
             Command::Quiet { command } => match self.apply_quiet(&command) {
                 Ok(quiet) => {
@@ -786,20 +833,17 @@ impl State {
                 }
             }
             Command::Pause { paused } => {
-                if self.quiet.reasons().manual_paused == paused {
-                    pending.respond(self.success());
-                    return;
-                }
-                self.quiet.set_manual_paused(paused);
-                match self.fence_quiet() {
-                    Ok(()) => {
-                        pending.respond(self.success());
-                    }
-                    Err(error) => {
-                        self.fault = Some(format!("{error:#}"));
-                        pending.respond(failure(ErrorCode::Unavailable, &format!("{error:#}")));
-                    }
-                }
+                // Local tray callers need a single authoritative quiet outcome.
+                // Keep the existing snapshot reply for CLI and other callers.
+                let result = if pending.tray_epoch.is_some() {
+                    self.set_tray_pause(paused)
+                        .map(|quiet| Outcome::Quiet { quiet })
+                } else {
+                    self.set_manual_pause(paused).map(|()| self.success())
+                };
+                pending.respond(result.unwrap_or_else(|error| {
+                    failure(ErrorCode::Unavailable, &format!("{error:#}"))
+                }));
             }
             Command::Switch { pack } => {
                 let deadline = pending.deadline;

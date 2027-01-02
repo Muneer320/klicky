@@ -1,6 +1,10 @@
 //! Build menus from one immutable view; retain command identities across the native loop.
 use super::*;
+use crate::quiet::control::{Command as Quiet, Status};
 use crate::windows::paths::same_name;
+const CUSTOM: u32 = 14;
+const CANCEL: u32 = 15;
+const PRESET: u32 = 16;
 const PACK_BASE: u32 = 1000;
 const VOLUME_BASE: u32 = 100;
 const PAUSE: u32 = 1;
@@ -19,6 +23,8 @@ const FOLLOW_DEFAULT: u32 = 13;
 const OUTPUT_BASE: u32 = 2000;
 
 struct Snapshot {
+    quiet: Option<Status>,
+    session_notice: Option<String>,
     view: View,
     packs: Vec<String>,
     error: Option<String>,
@@ -40,14 +46,17 @@ struct Release {
     route: crate::update::Route,
 }
 impl Snapshot {
-    fn capture(hwnd: HWND) -> Self {
-        let state = state_ref(hwnd).borrow();
+    fn capture(hwnd: HWND, quiet: Option<Status>) -> Self {
+        let mut state = state_ref(hwnd).borrow_mut();
         Self {
+            quiet,
+            session_notice: state.session_notice.take(),
             view: state.view.clone(),
             packs: state.packs.clone(),
             error: state
-                .operation_error
-                .clone()
+                .quiet_error
+                .take()
+                .or_else(|| state.operation_error.clone())
                 .or(state.view.last_error.clone())
                 .or(state.startup_error.clone())
                 .or(state.packs_error.clone()),
@@ -75,6 +84,8 @@ struct Built {
 }
 fn build(snapshot: Snapshot) -> Result<Built> {
     let Snapshot {
+        quiet,
+        session_notice,
         view,
         packs,
         error,
@@ -108,6 +119,9 @@ fn build(snapshot: Snapshot) -> Result<Built> {
     )?;
     if view.finished {
         menu.item(0, "Finishing startup work before closing", MF_GRAYED)?;
+    }
+    if let Some(notice) = session_notice {
+        menu.item(0, &menu_text(&notice), MF_GRAYED)?;
     }
     if let Some(error) = error {
         menu.item(0, &menu_text(&error), MF_GRAYED)?;
@@ -238,24 +252,55 @@ fn build(snapshot: Snapshot) -> Result<Built> {
     } else {
         MF_ENABLED
     };
+    let available = quiet
+        .as_ref()
+        .filter(|_| !view.finished && view.snapshot.state != EngineState::Stopping);
+    let enabled = |yes| if yes { MF_ENABLED } else { MF_GRAYED };
+    if let Some(status) = available {
+        menu.item(
+            0,
+            &format!("At menu open: {}", snooze::summary(status)),
+            MF_GRAYED,
+        )?;
+    } else {
+        menu.item(
+            0,
+            "Quiet status unavailable. Check engine and reopen menu.",
+            MF_GRAYED,
+        )?;
+    }
     menu.item(
         PAUSE,
         "Pause",
-        if view.paused {
-            MF_GRAYED
-        } else {
-            live_controls
-        },
+        enabled(available.is_some_and(|q| !q.reasons.manual_paused)),
     )?;
     menu.item(
         RESUME,
         "Resume",
-        if view.paused {
-            live_controls
-        } else {
-            MF_GRAYED
-        },
+        enabled(available.is_some_and(|q| q.reasons.manual_paused)),
     )?;
+    let durations = Menu::new()?;
+    for (i, minutes) in [5, 15, 30, 60].into_iter().enumerate() {
+        let id = PRESET + i as u32;
+        durations.item(id, &format!("{minutes} minutes"), MF_ENABLED)?;
+        commands.insert(
+            id,
+            Command::Quiet {
+                command: Quiet::Snooze { minutes },
+            },
+        );
+    }
+    durations.item(CUSTOM, "Custom...", MF_ENABLED)?;
+    if available.is_some_and(|q| q.reasons.snoozed) {
+        durations.item(CANCEL, "Cancel Snooze", MF_ENABLED)?;
+        commands.insert(
+            CANCEL,
+            Command::Quiet {
+                command: Quiet::CancelSnooze {},
+            },
+        );
+    }
+    menu.submenu("Snooze", durations, enabled(available.is_some()))?;
     menu.item(RETRY, "Retry audio", live_controls)?;
     menu.item(
         REFRESH,
@@ -410,14 +455,15 @@ impl Drop for Menu {
     }
 }
 
-pub(super) fn show_menu(hwnd: HWND) -> Result<()> {
+pub(super) fn show_menu(hwnd: HWND, quiet: Option<Status>) -> Result<()> {
     update_view(hwnd)?;
     refresh_outputs(hwnd);
-    let snapshot = Snapshot::capture(hwnd);
+    let snapshot = Snapshot::capture(hwnd, quiet);
     if snapshot.menu_open {
         return Ok(());
     }
     let update_route = snapshot.update_check.as_ref().map(|check| check.route);
+    let epoch = state_ref(hwnd).borrow().controller.desktop_epoch();
     let Built { menu, mut commands } = build(snapshot)?;
     let mut point = POINT::default();
     unsafe {
@@ -446,6 +492,12 @@ pub(super) fn show_menu(hwnd: HWND) -> Result<()> {
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
     }
     state_ref(hwnd).borrow_mut().menu_open = false;
+    if state_ref(hwnd).borrow().controller.desktop_epoch() != epoch {
+        return Ok(());
+    }
+    if selected == CUSTOM {
+        return snooze::custom(hwnd);
+    }
     if selected == REFRESH_OUTPUTS {
         refresh_outputs(hwnd);
         return Ok(());
@@ -492,6 +544,9 @@ pub(super) fn show_menu(hwnd: HWND) -> Result<()> {
     if selected == QUIT {
         state_ref(hwnd).borrow().controller.request_stop();
     } else if let Some(command) = commands.remove(&selected) {
+        if matches!(command, Command::Quiet { .. } | Command::Pause { .. }) {
+            return snooze::start(hwnd, command);
+        }
         submit(hwnd, command)?;
     }
     Ok(())
@@ -554,6 +609,116 @@ mod tests {
         sub
     }
 
+    #[test]
+    fn snooze_menu_uses_confirmed_reasons_and_exact_preset_commands() {
+        let mut snapshot = base_snapshot();
+        let mut quiet = crate::quiet::QuietState::new(true);
+        quiet
+            .apply(&Quiet::Snooze { minutes: 30 }, Duration::ZERO)
+            .unwrap();
+        snapshot.quiet = Some(quiet.status(Duration::from_secs(1)));
+        let built = build(snapshot).unwrap();
+        let root = built.menu.0;
+        assert!(read_menu_items(root)
+            .iter()
+            .any(|s| s.contains("manual Pause, Snooze (30 min left)")));
+        let submenu = find_submenu(root, "Snooze");
+        let items = read_menu_items(submenu);
+        assert_eq!(
+            items,
+            [
+                "5 minutes",
+                "15 minutes",
+                "30 minutes",
+                "60 minutes",
+                "Custom...",
+                "Cancel Snooze"
+            ]
+        );
+        for (index, expected) in [5, 15, 30, 60].into_iter().enumerate() {
+            let native = unsafe { GetMenuItemID(submenu, index as i32) };
+            assert_eq!(native, PRESET + index as u32);
+            assert!(
+                matches!(built.commands[&native], Command::Quiet { command: Quiet::Snooze { minutes } } if minutes == expected)
+            );
+        }
+        assert!(matches!(
+            built.commands[&CANCEL],
+            Command::Quiet {
+                command: Quiet::CancelSnooze {}
+            }
+        ));
+        assert!(matches!(
+            built.commands[&RESUME],
+            Command::Pause { paused: false }
+        ));
+        unsafe {
+            assert_ne!(GetMenuState(root, PAUSE, MF_BYCOMMAND) & MF_GRAYED.0, 0);
+            assert_eq!(GetMenuState(root, RESUME, MF_BYCOMMAND) & MF_GRAYED.0, 0);
+        }
+    }
+
+    #[test]
+    fn confirmed_controls_survive_startup_and_audio_failure() {
+        for phase in [EngineState::Starting, EngineState::Failed] {
+            for paused in [true, false] {
+                let mut snapshot = base_snapshot();
+                snapshot.view.snapshot.state = phase;
+                let mut quiet = crate::quiet::QuietState::new(paused);
+                quiet
+                    .apply(&Quiet::Snooze { minutes: 5 }, Duration::ZERO)
+                    .unwrap();
+                snapshot.quiet = Some(quiet.status(Duration::ZERO));
+                let built = build(snapshot).unwrap();
+                let root = built.menu.0;
+                let submenu = find_submenu(root, "Snooze");
+                unsafe {
+                    assert_eq!(
+                        GetMenuState(root, PAUSE, MF_BYCOMMAND) & MF_GRAYED.0 != 0,
+                        paused
+                    );
+                    assert_eq!(
+                        GetMenuState(root, RESUME, MF_BYCOMMAND) & MF_GRAYED.0 != 0,
+                        !paused
+                    );
+                    assert_eq!(GetMenuState(submenu, CANCEL, MF_BYCOMMAND) & MF_GRAYED.0, 0);
+                    assert_eq!(GetMenuState(submenu, PRESET, MF_BYCOMMAND) & MF_GRAYED.0, 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn unavailable_or_stopped_has_no_cancel_and_disables_quiet_controls() {
+        for stopped in [false, true] {
+            let mut snapshot = base_snapshot();
+            if stopped {
+                snapshot.view.snapshot.state = EngineState::Stopping;
+                let mut quiet = crate::quiet::QuietState::new(false);
+                quiet
+                    .apply(&Quiet::Snooze { minutes: 5 }, Duration::ZERO)
+                    .unwrap();
+                snapshot.quiet = Some(quiet.status(Duration::ZERO));
+            }
+            let built = build(snapshot).unwrap();
+            assert!(!built.commands.contains_key(&CANCEL));
+            let root = built.menu.0;
+            let pos = read_menu_items(root)
+                .iter()
+                .position(|s| s == "Snooze")
+                .unwrap();
+            unsafe {
+                assert_ne!(
+                    GetMenuState(root, pos as u32, MF_BYPOSITION) & MF_GRAYED.0,
+                    0
+                );
+                for id in [PAUSE, RESUME] {
+                    assert_ne!(GetMenuState(root, id, MF_BYCOMMAND) & MF_GRAYED.0, 0);
+                }
+            }
+        }
+    }
+
     fn base_snapshot() -> Snapshot {
         Snapshot {
             view: View {
@@ -583,6 +748,8 @@ mod tests {
             error: None,
             busy: false,
             menu_open: false,
+            quiet: None,
+            session_notice: None,
             refreshing: false,
             login_status: None,
             login_busy: false,

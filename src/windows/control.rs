@@ -93,6 +93,8 @@ impl From<::windows::core::Error> for ControlError {
 }
 
 pub struct PendingCommand {
+    // Local tray requests only. Never accepted from an IPC peer.
+    pub(super) tray_epoch: Option<u64>,
     pub request: Request,
     pub deadline: Instant,
     reply: Sender<Outcome>,
@@ -110,6 +112,7 @@ impl PendingCommand {
                 deadline,
                 reply,
                 delivery: None,
+                tray_epoch: None,
             },
             receiver,
         ))
@@ -289,6 +292,7 @@ fn exchange(
                 deadline,
                 reply,
                 delivery: Some(receipt),
+                tray_epoch: None,
             }) {
                 Ok(()) => (),
                 Err(TrySendError::Full(_)) => {

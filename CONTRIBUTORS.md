@@ -37,6 +37,7 @@ Thank you to everyone helping Klicky grow, from its original macOS foundation to
 | [dmoulishaa-27](https://github.com/dmoulishaa-27) | Illustrated macOS menu bar walkthrough and verification on Apple Silicon | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3Admoulishaa-27) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=dmoulishaa-27) |
 | [Meenu55](https://github.com/Meenu55) | Contributor tracker assignment durations and tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AMeenu55) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Meenu55) |
 | [ApaarAg](https://github.com/ApaarAg) | Static Bash completions for the Linux/macOS CLI and tests | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3AApaarAg) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=ApaarAg) |
+| [Bhavnoor9407](https://github.com/Bhavnoor9407) | Windows tray Snooze controls and quiet status | [Merged PRs](https://github.com/Muneer320/klicky/pulls?q=is%3Apr+is%3Amerged+author%3ABhavnoor9407) · [Commits](https://github.com/Muneer320/klicky/commits/master/?author=Bhavnoor9407) |
 
 ## Join the contributors
 

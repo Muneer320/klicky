@@ -1,6 +1,7 @@
 //! Native tray frontend. Filesystem work and command waits stay off its callbacks.
 mod menu;
 mod pending;
+mod snooze;
 mod startup_worker;
 use menu::{label, show_menu};
 use pending::Pending;
@@ -199,6 +200,10 @@ struct State {
     packs_error: Option<String>,
     operation_error: Option<String>,
     pending: Pending,
+    quiet: Option<snooze::Request>,
+    prompt: Option<HWND>,
+    quiet_error: Option<String>,
+    session_notice: Option<String>,
     refreshing: bool,
     checking_updates: bool,
     update_check: Option<crate::update::Check>,
@@ -289,6 +294,10 @@ fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
         packs_error: None,
         operation_error: None,
         pending: Pending::default(),
+        quiet: None,
+        prompt: None,
+        quiet_error: None,
+        session_notice: None,
         refreshing: true,
         checking_updates: false,
         update_check: None,
@@ -436,6 +445,12 @@ unsafe extern "system" fn window_proc(
     }
 }
 
+fn interrupt_quiet(state: &mut State) {
+    if let Some(notice) = snooze::interrupt(&mut state.quiet) {
+        state.session_notice = Some(notice);
+    }
+}
+
 fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
     let taskbar = state_ref(hwnd).borrow().taskbar_created;
     if message == taskbar {
@@ -454,6 +469,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                 state.controller.clone()
             };
             controller.set_desktop_active(false);
+            interrupt_quiet(&mut state_ref(hwnd).borrow_mut());
             return Some(LRESULT(1));
         }
         WM_ENDSESSION => {
@@ -469,7 +485,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             }
         }
         WM_WTSSESSION_CHANGE | WM_POWERBROADCAST => {
-            let (controller, active) = {
+            {
                 let mut state = state_ref(hwnd).borrow_mut();
                 let changed = if message == WM_WTSSESSION_CHANGE {
                     state.session.change(wparam.0 as u32, lparam.0 as u32)
@@ -479,18 +495,38 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                 if !changed {
                     return Some(LRESULT(1));
                 }
-                (state.controller.clone(), state.session.active())
-            };
-            controller.set_desktop_active(active);
+                // Invalidate workers and queued commands before dropping the receipt.
+                let active = state.session.active();
+                state.controller.set_desktop_active(active);
+                if !active {
+                    interrupt_quiet(&mut state);
+                    if state.menu_open {
+                        unsafe {
+                            let _ =
+                                PostMessageW(Some(hwnd), WM_TIMER, WPARAM(MENU_TIMER), LPARAM(0));
+                        }
+                    }
+                }
+            }
             return Some(LRESULT(1));
         }
         WM_TIMER if wparam.0 == MENU_TIMER => {
             if let Err(error) = update_view(hwnd) {
                 fail(hwnd, error);
             }
-            if state_ref(hwnd).borrow().view.finished {
+            let state = state_ref(hwnd).borrow();
+            if state.view.finished
+                || !state.session.active()
+                || state.view.snapshot.state == EngineState::Stopping
+            {
+                let prompt = state.prompt;
+                drop(state);
                 unsafe {
-                    let _ = EndMenu();
+                    if let Some(dialog) = prompt {
+                        let _ = EndDialog(dialog, 0);
+                    } else {
+                        let _ = EndMenu();
+                    }
                 }
             }
         }
@@ -521,7 +557,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
         TRAY_MESSAGE => {
             let event = (lparam.0 as u32) & 0xffff;
             if event == WM_CONTEXTMENU || event == NIN_SELECT || event == KEY_SELECT {
-                if let Err(error) = show_menu(hwnd) {
+                if let Err(error) = snooze::open(hwnd) {
                     state_ref(hwnd).borrow_mut().operation_error = Some(format!("{error:#}"));
                 }
             }
@@ -645,6 +681,9 @@ fn take_metadata(hwnd: HWND) -> Result<()> {
 }
 
 fn poll_replies(hwnd: HWND) {
+    if let Err(error) = snooze::poll(hwnd) {
+        state_ref(hwnd).borrow_mut().operation_error = Some(format!("{error:#}"));
+    }
     let empty = {
         let mut state = state_ref(hwnd).borrow_mut();
         let settled = state.pending.poll(Instant::now());
@@ -659,7 +698,7 @@ fn poll_replies(hwnd: HWND) {
         if settled.error.is_some() {
             state.operation_error = settled.error;
         }
-        state.pending.is_empty()
+        state.pending.is_empty() && state.quiet.is_none()
     };
     if empty {
         unsafe {
@@ -758,6 +797,10 @@ fn submit(hwnd: HWND, command: Command) -> Result<()> {
         state.operation_error = None;
     }
     drop(state);
+    supervise(hwnd);
+    Ok(())
+}
+fn supervise(hwnd: HWND) {
     // A low-frequency timer exists only during user-requested command receipts.
     // It also runs inside the menu's nested loop; no permanent GUI polling.
     if unsafe { SetTimer(Some(hwnd), REPLY_TIMER, 100, None) } == 0 {
@@ -766,7 +809,6 @@ fn submit(hwnd: HWND, command: Command) -> Result<()> {
             anyhow::anyhow!("Cannot supervise command confirmation; stopping"),
         );
     }
-    Ok(())
 }
 
 fn wide(text: &str) -> Vec<u16> {

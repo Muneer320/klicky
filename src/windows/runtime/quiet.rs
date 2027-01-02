@@ -32,6 +32,26 @@ impl State {
         Ok(())
     }
 
+    // Return the confirmed reasons in the same coordinator turn. Explicit
+    // Pause/Resume must remain idempotent even if another client changed Pause.
+    pub(super) fn set_tray_pause(&mut self, paused: bool) -> Result<control::Status> {
+        let now = clock::now()?;
+        self.expire_quiet_at(now)?;
+        self.set_manual_pause(paused)?;
+        Ok(self.quiet.status(now))
+    }
+
+    pub(super) fn set_manual_pause(&mut self, paused: bool) -> Result<()> {
+        if self.quiet.reasons().manual_paused != paused {
+            self.quiet.set_manual_paused(paused);
+            if let Err(error) = self.fence_quiet() {
+                self.fault = Some(format!("{error:#}"));
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn apply_quiet(&mut self, command: &control::Command) -> Result<control::Status> {
         self.apply_quiet_at(command, clock::now()?)
     }
