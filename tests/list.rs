@@ -124,7 +124,9 @@ fn unreadable_root_exits_nonzero_without_partial_json() {
         return;
     }
 
-    let (home, _app_dir, bundled) = isolated_home("unreadable");
+    let (home, app_dir, bundled) = isolated_home("unreadable");
+    // Put a visible user pack first so early output would trip the empty-stdout assertion.
+    std::fs::create_dir_all(app_dir.join("sounds/visible")).unwrap();
     std::fs::create_dir_all(&bundled).unwrap();
     let original = std::fs::metadata(&bundled).unwrap().permissions();
     let mut blocked = original.clone();

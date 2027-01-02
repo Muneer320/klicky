@@ -71,16 +71,37 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn windows_isolated_roots_report_empty_multi_unicode_and_overrides() -> anyhow::Result<()> {
+        struct EnvGuard {
+            key: &'static str,
+            previous: Option<std::ffi::OsString>,
+        }
+
+        impl EnvGuard {
+            fn set(key: &'static str, value: &std::path::Path) -> Self {
+                let previous = std::env::var_os(key);
+                std::env::set_var(key, value);
+                Self { key, previous }
+            }
+        }
+
+        impl Drop for EnvGuard {
+            fn drop(&mut self) {
+                match &self.previous {
+                    Some(val) => std::env::set_var(self.key, val),
+                    None => std::env::remove_var(self.key),
+                }
+            }
+        }
+
         let base =
             std::env::temp_dir().join(format!("klicky-list-json-win-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let paths = crate::windows::Paths::isolated(base.clone());
         let user_sounds = base.join("sounds");
         let bundled = base.join("bundled");
-        let previous = std::env::var_os("KLICKY_SYSTEM_SOUNDS_DIR");
 
         // Empty when no roots exist (isolate KLICKY_SYSTEM_SOUNDS_DIR first)
-        std::env::set_var("KLICKY_SYSTEM_SOUNDS_DIR", &bundled);
+        let env_guard = EnvGuard::set("KLICKY_SYSTEM_SOUNDS_DIR", &bundled);
         let empty = paths.available_sound_packs();
         assert_eq!(format_json(&empty?)?, r#"{"schema_version":1,"packs":[]}"#);
 
@@ -93,10 +114,7 @@ mod tests {
         std::fs::write(user_sounds.join("ignore-me.txt"), b"x")?;
 
         let result = paths.available_sound_packs();
-        match previous {
-            Some(val) => std::env::set_var("KLICKY_SYSTEM_SOUNDS_DIR", val),
-            None => std::env::remove_var("KLICKY_SYSTEM_SOUNDS_DIR"),
-        }
+        drop(env_guard);
         let _ = std::fs::remove_dir_all(&base);
 
         let packs = result?;
