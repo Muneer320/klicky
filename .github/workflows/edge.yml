@@ -116,7 +116,7 @@ jobs:
         with:
           name: edge-${{ github.sha }}-${{ github.run_attempt }}
           path: edge-dist
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify qualified bytes before use
