@@ -54,7 +54,11 @@ enum Commands {
     /// Stop the klicky daemon
     Stop,
     /// List available sound packs
-    List,
+    List {
+        /// Print schema-versioned JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Validate a sound-pack directory without starting Klicky
     ValidatePack {
         /// Check the proposed Unix playback limits and report PCM usage
@@ -124,7 +128,7 @@ pub fn run() -> Result<()> {
         }
         Commands::Start { benchmark } => engine::run(benchmark)?,
         Commands::Stop => service::stop()?,
-        Commands::List => cmd_list()?,
+        Commands::List { json } => cmd_list(json)?,
         Commands::ValidatePack { directory, bounded } => {
             if !directory.is_dir() {
                 bail!("{} is not a directory", directory.display());
@@ -228,7 +232,10 @@ pub(crate) fn cmd_stop() -> Result<()> {
     Ok(())
 }
 
-fn cmd_list() -> Result<()> {
+fn cmd_list(json: bool) -> Result<()> {
+    if json {
+        return crate::list_report::run_unix_json();
+    }
     let sound_roots = config::sound_roots();
     let packs = config::available_sound_packs(&sound_roots)?;
     if packs.is_empty() {

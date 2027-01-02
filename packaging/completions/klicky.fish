@@ -58,6 +58,7 @@ complete -c klicky -n $root -a update -d 'Check for a release or open the update
 complete -c klicky -n $root -a start -d 'Start the daemon'
 complete -c klicky -n $root -a stop -d 'Stop the daemon'
 complete -c klicky -n $root -a list -d 'List sound packs'
+complete -c klicky -n '__fish_klicky_using list; and not contains -- -- (commandline -opc)' -l json -d 'Print structured sound-pack list'
 complete -c klicky -n $root -a switch -d 'Switch sound pack'
 complete -c klicky -n $root -a volume -d 'Set volume from 0.0 to 1.0'
 complete -c klicky -n $root -a paths -d 'Show configuration and sound locations'

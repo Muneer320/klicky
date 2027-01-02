@@ -65,7 +65,11 @@ enum Commands {
     /// Stop and confirm the verified instance has actually exited
     Stop,
     /// List installed and user sound packs
-    List,
+    List {
+        /// Print schema-versioned JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Check a sound-pack directory without starting Klicky or changing settings
     ValidatePack {
         /// Directory containing config.json and sound.ogg
@@ -156,11 +160,15 @@ pub fn run() -> Result<()> {
             }
             Err(error) => Err(error.into()),
         },
-        Commands::List => {
-            for name in Paths::discover()?.available_sound_packs()? {
-                println!("{name}");
+        Commands::List { json } => {
+            if json {
+                crate::list_report::run_windows_json()
+            } else {
+                for name in Paths::discover()?.available_sound_packs()? {
+                    println!("{name}");
+                }
+                Ok(())
             }
-            Ok(())
         }
         Commands::ValidatePack { directory } => validate_pack(&directory),
         Commands::Status => match Client::current()?.command(Command::Status {}, deadline()) {

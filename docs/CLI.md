@@ -213,6 +213,7 @@ Neither form starts an installer or changes playback.
 | `update --check` | Explicitly check the latest stable release and display the installation channel. |
 | `update` | Explain and confirm the installation-specific update handoff. `--yes` accepts the handoff, not installer terms or completion. |
 | `list` | List available user and system/bundled sound packs. |
+| `list --json` | Print available sound-pack folder names as schema-versioned JSON (**unreleased**, source-only). |
 | `switch NAME` | Request a live pack change, or save it for the next start if stopped. |
 | `volume LEVEL` | Set a finite value from `0.0` to `1.0`; zero mutes playback. |
 | `status` | Show current configuration and responsive live state. |
@@ -229,10 +230,37 @@ Neither form starts an installer or changes playback.
 
 ```bash
 klicky list
+klicky list --json
 klicky switch eg-oreo
 klicky volume 0.5
 klicky status
 ```
+
+### Structured pack list
+
+**Unreleased (source-only).** Run `klicky list --json` on Linux, macOS or Windows
+to print available sound-pack folder names as one versioned JSON object without
+starting the engine, reading or writing configuration, accessing the network, or
+opening audio/input devices. Plain `klicky list` output is unchanged on every
+platform.
+
+Schema version 1 contains:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `packs` | Deterministically sorted array of available pack directory names (empty array when none are found). |
+
+Example output:
+
+```json
+{"schema_version":1,"packs":["eg-oreo","my-pack"]}
+```
+
+Entries reflect existing platform directory discovery and override/deduplication
+rules, not successful decoding or confirmed live selection. Paths, runtime IDs
+and typed text are never included. Discovery or serialization failures exit
+nonzero with diagnostics on stderr and no partial stdout.
 
 A successful live pack/volume command confirms the change was prepared, saved and applied. An error or timeout means the change is not confirmed; inspect status and logs before retrying. Use controls rather than editing configuration while the app runs.
 

@@ -14,6 +14,8 @@ mod ipc;
 mod lifecycle;
 #[cfg(target_os = "linux")]
 mod linux_audio;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod list_report;
 mod listener;
 #[cfg(target_os = "macos")]
 mod macos_audio;

@@ -124,7 +124,7 @@ class BashCompletionTest(unittest.TestCase):
         self.check("service help autostart ", "enable", "disable", "help")
 
     def test_no_suggestions(self):
-        for line in ("list ", "switch ", "switch pa", "volume ", "quiet snooze ", "unknown ",
+        for line in ("switch ", "switch pa", "volume ", "quiet snooze ", "unknown ",
                      "status extra ", "help status ", "help help ", "help validate-pack ",
                      "-- ", "-- st", "--help ", "status --help ", "help --", "status -- --"):
             self.check(line)
@@ -132,7 +132,9 @@ class BashCompletionTest(unittest.TestCase):
     def test_options_depend_on_the_command(self):
         self.check("-", "-h", "--help", "-V", "--version")
         self.check("audio -", "-h", "--help")
-        self.check("list --", "--help")
+        self.check("list --", "--json", "--help")
+        self.check("list ", "--json")
+        self.check("list --json ")
         self.check("paths ", "--json")
         self.check("status ", "--json")
         self.check("start ", "--benchmark")
