@@ -235,11 +235,17 @@ jobs:
       - name: Check Polybar module
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_polybar_module.py
+      - name: Check Bash completions
+        if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
+        env:
+          KLICKY_TEST_BASH: /bin/bash
+        run: python3 -B -m unittest scripts/test_bash_completions.py
       - name: Check shell scripts
         if: matrix.os == 'ubuntu-latest'
         run: |
           for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
           shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
+          shellcheck packaging/completions/klicky.bash
           fish -n packaging/completions/klicky.fish
           fish --no-config <<'FISH'
           source packaging/completions/klicky.fish

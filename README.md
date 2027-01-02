@@ -275,6 +275,7 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/mourya-2007"><img src="https://github.com/mourya-2007.png?size=96" width="48" height="48" alt="mourya-2007" title="mourya-2007"></a>
 <a href="https://github.com/dmoulishaa-27"><img src="https://github.com/dmoulishaa-27.png?size=96" width="48" height="48" alt="dmoulishaa-27" title="dmoulishaa-27"></a>
 <a href="https://github.com/Meenu55"><img src="https://github.com/Meenu55.png?size=96" width="48" height="48" alt="Meenu55" title="Meenu55"></a>
+<a href="https://github.com/ApaarAg"><img src="https://github.com/ApaarAg.png?size=96" width="48" height="48" alt="ApaarAg" title="ApaarAg"></a>
 <!-- /contributor-avatars -->
 </p>
 
