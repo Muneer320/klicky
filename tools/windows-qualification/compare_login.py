@@ -106,6 +106,8 @@ def compare(paths, baseline):
     groups = {(c, r): [] for c in CONDITIONS for r in ROUTES}
     identity = None
     sessions = set()
+    explorer_sessions = set()
+    windows = []
     for path in paths:
         try:
             trial = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -120,12 +122,26 @@ def compare(paths, baseline):
             if session in sessions:
                 raise ValueError("repeated session baseline")
             sessions.add(session)
+            # A different manually supplied sign-in time must not allow one
+            # observed Explorer session to count twice.
+            if row["explorer_status"] == "single_observed":
+                explorer = timestamp(trial["explorer_started_utc"])
+                if explorer in explorer_sessions:
+                    raise ValueError("repeated Explorer session")
+                explorer_sessions.add(explorer)
+            windows.append((session, timestamp(trial["collector_finished_utc"]), path.name))
             key = (trial["condition"].lower(), trial["route"].lower())
             groups[key].append(row)
         except (KeyError, ValueError, TypeError, AttributeError) as error:
             raise ValueError(f"{path.name}: invalid trial ({error})") from error
     if not sessions:
         raise ValueError("no JSON trials found")
+    # Fresh logins on the same machine/account must not overlap. Check the
+    # full baseline-to-finish intervals, regardless of filename or route.
+    windows.sort()
+    for (_, previous_end, previous_name), (start, _, name) in zip(windows, windows[1:]):
+        if start < previous_end:
+            raise ValueError(f"{previous_name}, {name}: overlapping trial windows")
     report = {"baseline": baseline, "collector_schema_version": identity[0]}
     for condition in CONDITIONS:
         shortcut, task = (groups[condition, route] for route in ROUTES)

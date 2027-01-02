@@ -66,6 +66,45 @@ class LoginComparison(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
                 self.report(self.trial, dict(self.trial, **change))
 
+    def test_reject_reused_explorer_session_with_distinct_sign_in_baselines(self):
+        first = dict(self.trial, schema_version=2, explorer_status="single_observed")
+        second = dict(first, sign_in_utc="2026-01-01T00:00:00.500Z",
+                      route="logon-task")
+        # A different manually supplied sign-in time does not make the same
+        # observed Explorer process a new session.
+        with self.assertRaisesRegex(ValueError, "repeated Explorer session"):
+            self.report(first, second)
+
+    def test_reject_overlapping_trial_windows(self):
+        first = dict(self.trial, schema_version=2, explorer_status="single_observed")
+        second = json.loads(json.dumps(first).replace("T00:00:", "T00:01:")
+                            .replace("T00:03:", "T00:04:"))
+        second.update(route="logon-task", condition="loaded")
+        for baseline in ("sign_in_utc", "explorer_started_utc"):
+            for ordered in ((first, second), (second, first)):
+                with self.subTest(baseline=baseline, routes=[t["route"] for t in ordered]):
+                    with self.assertRaisesRegex(ValueError, "overlapping trial windows"):
+                        self.report(*ordered, baseline=baseline)
+
+    def test_reject_overlapping_sessions_even_when_collectors_do_not_overlap(self):
+        first = dict(self.trial, schema_version=2, explorer_status="single_observed")
+        second = json.loads(json.dumps(first).replace("T00:00:", "T00:04:")
+                            .replace("T00:03:", "T00:07:"))
+        second.update(route="logon-task", sign_in_utc="2026-01-01T00:02:00Z",
+                      explorer_started_utc="2026-01-01T00:02:01Z")
+        for baseline in ("sign_in_utc", "explorer_started_utc"):
+            with self.subTest(baseline=baseline), self.assertRaisesRegex(
+                    ValueError, "overlapping trial windows"):
+                self.report(first, second, baseline=baseline)
+
+    def test_non_overlapping_trial_windows_accept_out_of_order_files(self):
+        first = dict(self.trial, schema_version=2, explorer_status="single_observed")
+        second = json.loads(json.dumps(first).replace("2026-01-01", "2026-01-02"))
+        second["route"] = "logon-task"
+        result = self.report(second, first)
+        self.assertEqual(result["idle"]["shortcut"]["trials"], 1)
+        self.assertEqual(result["idle"]["logon-task"]["trials"], 1)
+
     def test_reject_non_integer_or_unsupported_schema_versions(self):
         for version in (True, False, 1.0, 2.0, "1", "2", None, 0, 3):
             trial = dict(self.trial, schema_version=version, explorer_status="single_observed")

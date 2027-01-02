@@ -79,7 +79,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Track Explorer across Windows login measurement trials and withhold route comparisons when Explorer is missing or unstable ([#62](https://github.com/Muneer320/klicky/issues/62)).
+- Track Explorer across Windows login measurement trials, withhold route comparisons when Explorer is missing or unstable, and reject repeated Explorer sessions and overlapping trial windows ([#62](https://github.com/Muneer320/klicky/issues/62)).
 
 - Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
 
