@@ -378,6 +378,35 @@ fn json_status_preserves_service_manager_errors() {
 }
 
 #[test]
+fn live_only_switch_cannot_save_after_engine_exits() {
+    let home = Home::new();
+    fs::create_dir_all(home.0.join("sounds/new-pack")).unwrap();
+    // Confirm playback, then dispatch only after the fixture listener has exited.
+    assert_live_status(&home);
+    fs::remove_file(home.runtime().join("klicky.pid")).unwrap();
+    fs::remove_file(home.runtime().join("klicky.sock")).unwrap();
+    let config = home.config().join("config.toml");
+    let saved = fs::read(&config).unwrap();
+    for (name, message) in [
+        ("new-pack", "no offline change was saved"),
+        ("missing-pack", "not found"),
+    ] {
+        let output = home.command(&["switch", "--live-only", "--", name]);
+        assert!(!output.status.success(), "{output:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(message),
+            "{output:?}"
+        );
+        assert_eq!(fs::read(&config).unwrap(), saved);
+        assert!(!home.runtime().join("klicky.lock").exists());
+    }
+
+    let output = home.command(&["switch", "--", "new-pack"]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(home.json_status()["sound_pack"], "new-pack");
+}
+
+#[test]
 fn switch_accepts_option_like_pack_names_after_terminator() {
     let home = Home::new();
     for pack in ["--help", "-custom"] {

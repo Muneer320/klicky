@@ -18,3 +18,17 @@ Windows uses Qt Quick software rendering by default to limit idle memory. An exp
 The window refreshes state while visible. Playback controls become available after the engine confirms its state. A failed or timed-out write triggers a fresh read before another change can be sent. Closing the window ends its queries while leaving the existing engine running.
 
 For the engine commands and status formats, see the [CLI reference](../../docs/CLI.md). For setup, see the [Windows guide](../../docs/WINDOWS.md) or [Linux installation guide](../../docs/INSTALLATION.md#linux-from-source).
+
+## Sound library
+
+Open **Sound library** and search by name, switch type or pack ID. **Refresh packs** reads the installed list again. Windows uses `klicky list`. Linux and macOS use the pack names from `klicky status --json`.
+
+On Windows, **Preview** and **Stop preview** play or stop a bundled sample without changing the active pack. A sample can be available even when its pack is not installed. Installed packs without a sample can still be selected. Search covers the full list, including packs beyond the first 32 cards. If refresh fails, the previous list stays visible and selection waits for a successful refresh.
+
+Choose **Use pack** to run `klicky switch --live-only -- NAME`. If the engine exits, Home never saves a selection for the next start. Older CLIs reject the flag, so use a matching CLI build. **Selected** and the Home heading follow the engine's confirmed state. If a change fails, check the message and the confirmed selection before retrying.
+
+### Check a rejected switch
+
+1. Start Home with a CLI fixture that reports a paused engine, lists two packs and rejects the first switch while continuing to answer status queries.
+2. Choose the second pack. Leave the library visible for six seconds (two automatic refreshes). Confirm that “The engine did not accept the change.” stays visible, the first pack remains selected and playback stays paused.
+3. Allow the switch and retry. Confirm that the error clears, the second pack becomes selected after confirmation and playback stays paused.

@@ -63,7 +63,12 @@ enum Commands {
         directory: PathBuf,
     },
     /// Switch to a different sound pack
-    Switch { name: String },
+    Switch {
+        /// Require a running engine and never save an offline selection
+        #[arg(long)]
+        live_only: bool,
+        name: String,
+    },
     /// Set volume (0.0 - 1.0)
     Volume { level: f32 },
     /// Show current status
@@ -145,7 +150,7 @@ pub fn run() -> Result<()> {
                 println!("Sound pack is valid: {}", directory.display());
             }
         }
-        Commands::Switch { name } => cmd_switch(name)?,
+        Commands::Switch { name, live_only } => cmd_switch(name, live_only)?,
         Commands::Volume { level } => cmd_volume(level)?,
         Commands::Status { json: false } => cmd_status()?,
         Commands::Status { json: true } => cmd_json_status()?,
@@ -248,7 +253,7 @@ fn cmd_list() -> Result<()> {
     Ok(())
 }
 
-fn cmd_switch(name: String) -> Result<()> {
+fn cmd_switch(name: String, live_only: bool) -> Result<()> {
     if config::resolve_sound_pack(&name, &config::sound_roots()).is_none() {
         bail!(
             "Sound pack '{}' not found. Run 'klicky list' to see available sound packs.",
@@ -258,7 +263,7 @@ fn cmd_switch(name: String) -> Result<()> {
 
     match ipc::send_command(&ipc::Command::Switch { pack: name.clone() }) {
         Ok(_) => println!("Switched to '{name}'"),
-        Err(error) if ipc::is_daemon_unavailable(&error) => {
+        Err(error) if !live_only && ipc::is_daemon_unavailable(&error) => {
             let _owner = offline_owner()?;
             let mut cfg = config::Config::load()?;
             cfg.sound_pack = name.clone();

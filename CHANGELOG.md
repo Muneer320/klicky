@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Search installed packs in Qt Home and switch with `switch --live-only` to avoid saving an offline selection if the engine exits ([#503](https://github.com/Muneer320/klicky/pull/503)).
+
 - Add opt-in static Bash completions for Linux/macOS commands, with per-command flags, directory-only `validate-pack` suggestions and manual installation/removal instructions ([#545](https://github.com/Muneer320/klicky/issues/545)).
 - Add a generated website changelog page rendered from `CHANGELOG.md`, with the published stable history, a development-only Unreleased section, parser and escaping fixtures and base-path and browser coverage ([#519](https://github.com/Muneer320/klicky/issues/519), [#529](https://github.com/Muneer320/klicky/pull/529)).
 - Show assignment durations in the contributor tracker and refresh twice daily ([#523](https://github.com/Muneer320/klicky/issues/523)).

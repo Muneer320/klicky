@@ -193,6 +193,7 @@ _klicky() {
     if [[ ! $helping && ( $current == -* || ! $candidates ) ]]; then
         case $command in
             validate-pack) options=--bounded ;;
+            switch) [[ $current == -* ]] && options=--live-only ;;
             paths | status) [[ $at_operands -eq 0 ]] && options=--json ;;
             start) [[ $at_operands -eq 0 ]] && options=--benchmark ;;
             'audio select') options='--backend --id' ;;
